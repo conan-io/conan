@@ -207,16 +207,24 @@ class _SystemPackageManagerTool:
     def _install(self, packages, update=False, check=True, host_package=True, **kwargs):
         # Packages are recorded in system_requires only when nothing failed, so failed attempts
         # (alternatives of install_substitutes(), exceptions captured by recipes) are not reported
+        def _record(missing=None):
+            pkgs = self._conanfile.system_requires.setdefault(self._active_tool, {})
+            install_pkgs = pkgs.setdefault("build_install" if self._build_only else "install", [])
+            install_pkgs.extend(p for p in orig_packages if p not in install_pkgs)
+            if missing is not None:
+                missing_pkgs = pkgs.setdefault("missing", [])
+                missing_pkgs.extend(p for p in missing if p not in missing_pkgs)
+
         orig_packages = packages
         if self._mode == self.mode_report:
-            self._record(orig_packages)
+            _record()
             return None
 
         missing = None
         if check or self._mode in (self.mode_check, self.mode_report_installed):
             missing = packages = self.check(packages, host_package=host_package)
         if self._mode == self.mode_report_installed:
-            self._record(orig_packages, missing)
+            _record(missing)
             return None
 
         result = None
@@ -242,16 +250,8 @@ class _SystemPackageManagerTool:
                 result = self._conanfile_run(command, self.accepted_install_codes, quiet=False)
         else:
             self._conanfile.output.info(f"System requirements: {' '.join(orig_packages)} already installed")
-        self._record(orig_packages, missing)
+        _record(missing)
         return result
-
-    def _record(self, packages, missing=None):
-        pkgs = self._conanfile.system_requires.setdefault(self._active_tool, {})
-        install_pkgs = pkgs.setdefault("build_install" if self._build_only else "install", [])
-        install_pkgs.extend(p for p in packages if p not in install_pkgs)
-        if missing is not None:
-            missing_pkgs = pkgs.setdefault("missing", [])
-            missing_pkgs.extend(p for p in missing if p not in missing_pkgs)
 
     def _update(self):
         # we just update the package manager database in case we are in 'install mode'
