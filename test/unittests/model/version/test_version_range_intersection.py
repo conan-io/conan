@@ -111,6 +111,9 @@ def test_range_intersection(range1, range2, result):
     ['=1.0', ">0.5", ["1.0"], ["0.9", "1.0.1", "1.1"]],
     ['0.1.0 || 0.2.0', "0.1.0", ["0.1.0"], ["0.2.0"]],
     ['>=1.0 <2.0 || >=2.1 <3 || =3.5', ">=2.3", ["2.3", "3.5"], ["1.5", "3.0", "3.6"]],
+    ['~1.2', "~1.2.3", ["1.2.3", "1.2.9"], ["1.2.2", "1.3.0"]],
+    ['~1.2', ">=1.2.5", ["1.2.5", "1.2.9"], ["1.2.4", "1.3.0"]],
+    ['~1', "<1.5", ["1.0", "1.4"], ["0.9", "1.5", "2.0"]],
 ])
 def test_range_intersection_contains(range1, range2, versions_in, versions_out):
     for inter in (VersionRange(range1).intersection(VersionRange(range2)),
@@ -135,6 +138,12 @@ incompatible_values = [
     ['>=2.0.0-rc.1', "<2.0.0-rc.1"],
     ['>=2.0.0-rc.1, include_prerelease', "<2.0.0-rc.1, include_prerelease"],
     ['>=1.2.0-rc.1, include_prerelease', "<1.2.0-rc.1, include_prerelease"],
+    # Tilde, its lower bound must not make the range look non-void (same as caret or >=)
+    ['~1', "~2"],
+    ['~1', "<1"],
+    ['~1.2', "~1.3"],
+    ['~1.2', "<1.2"],
+    ['^1', "~2"]
 ]
 
 
