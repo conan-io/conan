@@ -98,3 +98,15 @@ def test_merge_revision_and_no_revision_package_ids(revision_first):
     no_rev = ["zlib/1.3.1"]
     lists = [with_rev, no_rev] if revision_first else [no_rev, with_rev]
     assert _merge(*lists) == [("zlib/1.3.1#rev1", {"pid1": "prev1"})]
+
+
+@pytest.mark.parametrize("revision_first", [True, False])
+def test_merge_revision_and_no_revision_package_ids_in_no_revision(revision_first):
+    """ The opposite of the previous one: the package ids are in the revisionless entry, and the
+    revisioned one has none. The result is still the revision with the package ids,
+    independently of the order
+    """
+    with_rev = ["zlib/1.3.1#rev1"]
+    no_rev = [["zlib/1.3.1", {"pid1": "prev1"}]]
+    lists = [with_rev, no_rev] if revision_first else [no_rev, with_rev]
+    assert _merge(*lists) == [("zlib/1.3.1#rev1", {"pid1": "prev1"})]
