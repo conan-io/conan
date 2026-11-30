@@ -22,6 +22,8 @@ values = [
     ['^1.2',    [[['>=', '1.2-'], ['<', '2.0-']]],      ["1.2.1", "1.51"],  ["1", "2", "2.0.1"]],
     ['^1.2.3',	[[['>=', '1.2.3-'], ["<", '2.0.0-']]],  ["1.2.3", "1.2.4"], ["2", "2.1", "2.0.1"]],
     ['^0.1.2',  [[['>=', '0.1.2-'], ['<', '0.2.0-']]],  ["0.1.3", "0.1.44"], ["1", "0.3", "0.2.1"]],
+    ['^0',      [[['>=', '0-'], ['<', '1-']]],         ["0.3", "0.4"],     ["1", "2"]],
+    ['^0.0',    [[['>=', '0.0-'], ['<', '0.1-']]],      ["0.0.3", "0.0.4"], ["1", "0.1", "2"]],
     # Identity
     ['1.0.0',   [[["=", "1.0.0"]]],                   ["1.0.0"],          ["2", "1.0.1"]],
     ['=1.0.0',  [[["=", "1.0.0"]]],                   ["1.0.0"],          ["2", "1.0.1"]],
@@ -58,7 +60,13 @@ values = [
     # Build metadata
     ['>=1.0.0+2', [[['>=', '1.0.0+2']]], ["1.0.0+2", "1.0.0+3"], ["1.0.0+1"]],
     ['>=2.2.0+build.en.305 <2.2.0+build.en.306', [[['>=', '2.2.0+build.en.305'], ['<', '2.2.0+build.en.306']]],
-                                                 ["2.2.0+build.en.305", "2.2.0+build.en.305.1", "2.2.0+build.en.305.2"], ["2.2.0+build.en.306"]]
+                                                 ["2.2.0+build.en.305", "2.2.0+build.en.305.1", "2.2.0+build.en.305.2"], ["2.2.0+build.en.306"]],
+    # Tilde with build metadata, https://github.com/conan-io/conan/issues/20550
+    # It must be equivalent to ">=1.2.3+b1 <1.3-", not append a "-" to the build metadata
+    ['~1.2.3+b1', [[['>=', '1.2.3+b1'], ['<', '1.3-']]],
+                  ["1.2.3+b1", "1.2.3+b2", "1.2.4", "1.2.4+x"], ["1.2.2", "1.2.3", "1.2.3+a", "1.3.0", "1.3.0+b1"]],
+    ['>=1.2.3+b1 <1.3-', [[['>=', '1.2.3+b1'], ['<', '1.3-']]],
+                         ["1.2.3+b1", "1.2.3+b2", "1.2.4", "1.2.4+x"], ["1.2.2", "1.2.3", "1.2.3+a", "1.3.0", "1.3.0+b1"]],
 ]
 
 
@@ -130,6 +138,13 @@ def test_range_prereleases_conf(version_range, resolve_prereleases, versions_in,
         assert not r.contains(Version(v), resolve_prereleases), f"Expected '{version_range}' NOT to contain '{v}' (conf.ranges_resolve_prereleases={resolve_prereleases})"
 
 
+@pytest.mark.parametrize("expression", ["=1.0", ">1.0", ">=1.0", "<1.0", "<=1.0", "1.2.*", "1.2*",
+                                        "1.2.3+4.5.*"])
+def test_condition_str_can_be_parsed_back(expression):
+    condition = VersionRange(expression).condition_sets[0].conditions[0]
+    assert str(condition) == expression
+
+
 @pytest.mark.parametrize("version_range", [
     ">= 1.0",  # https://github.com/conan-io/conan/issues/12692
     ">=0.0.1 < 1.0",  # https://github.com/conan-io/conan/issues/14612
@@ -150,6 +165,14 @@ def test_wrong_range_option_syntax(version_range):
     but for now this test ensures we don't change it without realizing"""
     vr = VersionRange(version_range)
     assert all(cs.prerelease for cs in vr.condition_sets)
+
+
+@pytest.mark.parametrize("version_range", ["~1.2.3+b1", "^1.2.3+b1", ">=1.2.3+b1 <1.3.0"])
+def test_version_in_range_with_build_metadata(version_range):
+    # https://github.com/conan-io/conan/issues/20550
+    # The lower bound of a range with build metadata must match the version itself
+    assert Version("1.2.3+b1").in_range(version_range)
+    assert not Version("1.2.3").in_range(version_range)
 
 
 def test_version_range_error_ux():

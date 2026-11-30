@@ -43,6 +43,10 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
     nodes = [node for node in graph.nodes if should_add_node(node, add_build, add_tests)]
     if has_special_root_node:
         nodes = nodes[1:]
+    # visible=False can repeat a recipe. bom-ref includes package_id, so this keeps one node per binary.
+    # Same bom-ref merges dependsOn, whatever the package type.
+    depends_on_by_ref = _depends_on_by_ref(nodes, add_build, add_tests)
+    nodes = list({_calculate_bomref(node): node for node in nodes}.values())
 
     dependencies = []
     if has_special_root_node:
@@ -52,10 +56,7 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
         dependencies.append(deps)
     for c in nodes:
         deps = {"ref": _calculate_bomref(c)}
-        dep = [d for d in c.edges if should_add_node(d.dst, add_build, add_tests)]
-
-        depends_on = [_calculate_bomref(d.dst) for d in dep
-                      if should_add_node(d.dst, add_build, add_tests)]
+        depends_on = depends_on_by_ref[_calculate_bomref(c)]
         if depends_on:
             deps["dependsOn"] = depends_on
         dependencies.append(deps)
@@ -80,7 +81,7 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
         "metadata": {
             "component": {
                 "author": conanfile.author or "Unknown",
-                "bom-ref": special_id if has_special_root_node else _calculate_bomref(conanfile),
+                "bom-ref": special_id if has_special_root_node else _calculate_bomref(graph.root),
                 "name": name if name else name_default,
                 "type": "application" if conanfile.package_type == "application" else "library",
             },
@@ -143,6 +144,10 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
     nodes = [node for node in graph.nodes if should_add_node(node, add_build, add_tests)]
     if has_special_root_node:
         nodes = nodes[1:]
+    # visible=False can repeat a recipe. bom-ref includes package_id, so this keeps one node per binary.
+    # Same bom-ref merges dependsOn, whatever the package type.
+    depends_on_by_ref = _depends_on_by_ref(nodes, add_build, add_tests)
+    nodes = list({_calculate_bomref(node): node for node in nodes}.values())
 
     dependencies = []
     if has_special_root_node:
@@ -153,10 +158,7 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
         dependencies.append(deps)
     for c in nodes:
         deps = {"ref": _calculate_bomref(c)}
-        dep = [d for d in c.edges if should_add_node(d.dst, add_build, add_tests)]
-
-        depends_on = [_calculate_bomref(d.dst) for d in dep
-                      if should_add_node(d.dst, add_build, add_tests)]
+        depends_on = depends_on_by_ref[_calculate_bomref(c)]
         if depends_on:
             deps["dependsOn"] = depends_on
         dependencies.append(deps)
@@ -181,7 +183,7 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
         "metadata": {
             "component": {
                 **({"authors": [{"name": conanfile.author}]} if conanfile.author else {}),
-                "bom-ref": special_id if has_special_root_node else _calculate_bomref(conanfile),
+                "bom-ref": special_id if has_special_root_node else _calculate_bomref(graph.root),
                 "name": name if name else name_default,
                 "type": "application" if conanfile.package_type == "application" else "library"
             },
@@ -202,9 +204,26 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
     return sbom_cyclonedx_1_6
 
 
+_SPDX_OPERATORS = ("AND", "OR", "WITH", "and", "or", "with")
+
+
 def _is_expr(license_value):
-     v = license_value.upper()
-     return " AND " in v or " OR " in v or " WITH " in v
+    """ An SPDX expression has at least one operator (case-sensitive, all upper or all lower),
+    and everything else in it is a known SPDX license id (optionally with a ``+`` suffix) or a
+    LicenseRef. The exception after WITH is not checked, as there is no list of exceptions.
+    """
+    from conan.tools.sbom.spdx_licenses import NORMALIZED_VALID_SPDX_LICENSES
+
+    tokens = license_value.replace("(", " ").replace(")", " ").split()
+    if not any(t in _SPDX_OPERATORS for t in tokens):
+        return False
+    for i, token in enumerate(tokens):
+        if token in _SPDX_OPERATORS or (i and tokens[i - 1] in ("WITH", "with")):
+            continue
+        if not (token.startswith(("LicenseRef-", "DocumentRef-"))
+                or token.rstrip("+").lower() in NORMALIZED_VALID_SPDX_LICENSES):
+            return False
+    return True
 
 
 def _calculate_licenses(component):
@@ -222,7 +241,15 @@ def _calculate_licenses(component):
             field = "expression"
         else:
             field = "name"
-        result.append({"license": {field: lic}})
+        result.append({field: lic} if field == "expression" else {"license": {field: lic}})
+    # CycloneDX 1.6 licenseChoice is either a list of SPDX/named licenses or
+    # exactly one SPDX expression. Any expression forces that single expression.
+    if len(result) > 1 and any("expression" in lic for lic in result):
+        expression = " AND ".join(f"({lic})" for lic in licenses)
+        component.conanfile.output.warning(
+            f"Licenses were joined as '{expression}'. "
+            "The AND relationship is an assumption.", warn_tag="risk")
+        return [{"expression": expression}]
     return result
 
 
@@ -242,8 +269,23 @@ def _component_extra_info(extra_info, node):
 def _calculate_bomref(component):
     user = f"&user={component.ref.user}" if component.ref.user else ""
     channel = f"&channel={component.ref.channel}" if component.ref.channel else ""
-    return f"pkg:conan/{component.name}@{component.ref.version}?rrev={component.ref.revision}{user}{channel}"
+    package_id = f"&package_id={component.package_id}" if component.package_id else ""
+    return (f"pkg:conan/{component.name}@{component.ref.version}"
+            f"?rrev={component.ref.revision}{package_id}{user}{channel}")
 
 
 def should_add_node(node, add_build, add_tests):
     return (node.context == "host" or add_build) and (not node.test or add_tests)
+
+
+def _depends_on_by_ref(nodes, add_build, add_tests):
+    depends_on_by_ref = {}
+    for node in nodes:
+        ref = _calculate_bomref(node)
+        merged = depends_on_by_ref.setdefault(ref, [])
+        for edge in node.edges:
+            if should_add_node(edge.dst, add_build, add_tests):
+                dep_ref = _calculate_bomref(edge.dst)
+                if dep_ref not in merged:
+                    merged.append(dep_ref)
+    return depends_on_by_ref

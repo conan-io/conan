@@ -716,10 +716,12 @@ class TestBuildOrderReduce:
         c.run("graph build-order . --order-by=recipe --reduce --format=json",
               redirect_stdout="bo2.json")
         c.run(f"graph build-order-merge --file=bo1.json --file=bo2.json", assert_error=True)
-        assert "ERROR: Reduced build-order file cannot be merged: bo2.json"
+        assert "ERROR: Reduced build-order file cannot be merged: " in c.out
+        assert c.out.strip().endswith("bo2.json")  # absolute path of the file
         # different order
         c.run(f"graph build-order-merge --file=bo2.json --file=bo1.json", assert_error=True)
-        assert "ERROR: Reduced build-order file cannot be merged: bo2.json"
+        assert "ERROR: Reduced build-order file cannot be merged: " in c.out
+        assert c.out.strip().endswith("bo2.json")  # absolute path of the file
 
     def test_error_different_orders(self):
         c = TestClient()
@@ -741,7 +743,7 @@ class TestBuildOrderReduce:
         assert "ERROR: Cannot merge build-orders of configuration!=recipe" in c.out
 
     def test_merge_missing_error(self):
-        tc = TestClient(light=True)
+        tc = TestClient()
         tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0")})
         tc.run("export dep")
         tc.run("graph build-order --order=recipe --requires=dep/1.0 --format=json", assert_error=True, redirect_stdout="order.json")
@@ -750,7 +752,7 @@ class TestBuildOrderReduce:
         assert "IndexError: list index out of range" not in tc.out
 
     def test_merge_invalid_error(self):
-        tc = TestClient(light=True)
+        tc = TestClient()
         conanfile = textwrap.dedent("""
         from conan import ConanFile
         from conan.errors import ConanInvalidConfiguration
@@ -804,7 +806,7 @@ def test_multi_configuration_profile_args():
 
 
 def test_build_order_space_in_options():
-    tc = TestClient(light=True)
+    tc = TestClient()
     tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0").with_option("flags", ["ANY", None])
                                                            .with_option("extras", ["ANY", None]),
              "conanfile.txt": textwrap.dedent("""
@@ -906,7 +908,7 @@ def test_info_build_order_editable():
 def test_build_order_path_reqs_mixed_args():
     # This used not to crash in previous versions
     # Also make sure we can properly used them separately
-    tc = TestClient(light=True)
+    tc = TestClient()
     tc.run("graph build-order . --requires=foo/1.0 --order-by=recipe", assert_error=True)
     assert "ERROR: --requires and --tool-requires arguments are incompatible with [path] '.' argument" in tc.out
 
@@ -919,7 +921,7 @@ def test_build_order_path_reqs_mixed_args():
 
 def test_build_order_options():
     # Reproduces https://github.com/conan-io/conan/issues/19948
-    c = TestClient(light=True)
+    c = TestClient()
     c.save({
         "hello/conanfile.py": GenConanfile("hello", "1.0").with_shared_option(False),
         "pkg/conanfile.py": GenConanfile("pkg", "1.0").with_test_requires("hello/1.0"),
@@ -953,7 +955,7 @@ class TestBuildOrderOptions:
     @pytest.mark.parametrize("order_by", ["recipe", "configuration"])
     def test_build_order_transitive_options(self, order_by):
         # Reproduces https://github.com/conan-io/conan/issues/20314
-        c = TestClient(light=True)
+        c = TestClient()
         c.save({
             "leaf/conanfile.py": GenConanfile("leaf", "1.0").with_shared_option(False),
             "middle/conanfile.py": GenConanfile("middle", "1.0").with_shared_option(False)
@@ -994,7 +996,7 @@ class TestBuildOrderOptions:
     def test_build_order_options_diamond_precedence(self):
         # "leaf" is a diamond of "midb" (first, no request) and "mida" (second,
         # wants shared=True): "midb" wins, so "mida" must force "leaf" back to False.
-        c = TestClient(light=True)
+        c = TestClient()
         c.save({
             "leaf/conanfile.py": GenConanfile("leaf", "1.0").with_shared_option(False),
             "midb/conanfile.py": GenConanfile("midb", "1.0").with_requires("leaf/1.0"),
@@ -1027,7 +1029,7 @@ class TestBuildOrderOptions:
     def test_build_order_options_diamond_unaware(self):
         # Opposite of the previous test: "midb" (first) forces shared=True on "leaf",
         # "mida" (second) asks nothing at all, yet must still force it to reproduce it.
-        c = TestClient(light=True)
+        c = TestClient()
         c.save({
             "leaf/conanfile.py": GenConanfile("leaf", "1.0").with_shared_option(False),
             "midb/conanfile.py": GenConanfile("midb", "1.0").with_requires("leaf/1.0")
@@ -1060,7 +1062,7 @@ class TestBuildOrderOptions:
         # "leaf" drops its own "fPIC" once shared=True (like auto_shared_fpic). "mid"
         # wants both shared=True and fPIC=False on "leaf"; fPIC must not end up forced
         # to the literal "None".
-        c = TestClient(light=True)
+        c = TestClient()
         c.save({
             "leaf/conanfile.py": textwrap.dedent("""
                 from conan import ConanFile
@@ -1109,7 +1111,7 @@ class TestBuildOrderOptions:
         # "pkgc" and "pkge" must both force "pkga" back to False. "pkgf" doesn't need
         # to, since rebuilding it alone naturally re-expands "pkgd" first too, but
         # forcing it there redundantly (inherited from "pkge") is harmless.
-        c = TestClient(light=True)
+        c = TestClient()
         c.save({
             "pkga/conanfile.py": GenConanfile("pkga", "1.0").with_shared_option(False),
             "pkgb/conanfile.py": GenConanfile("pkgb", "1.0").with_requires("pkga/1.0"),
@@ -1154,7 +1156,7 @@ class TestBuildOrderOptions:
         # binary BINARY_SKIP (embedded in libcurl.so, no need to download/build it). It
         # never gets its own install reference, but its options still need to be forced
         # correctly on "libcurl"'s build_args, since they determine openssl's package_id.
-        c = TestClient(light=True)
+        c = TestClient()
         c.save({
             "openssl/conanfile.py": GenConanfile("openssl", "1.0").with_shared_option(False)
                                                                   .with_option("fPIC",
@@ -1190,7 +1192,7 @@ class TestBuildOrderOptions:
         # is the one that would freeze "leaf", and "top" must force it back to the real value.
         # The recipes asking for a dependency options must be aggregated respecting the graph
         # order, taking the first one that reaches it, not the last one
-        c = TestClient(light=True)
+        c = TestClient()
         c.save({
             "leaf/conanfile.py": GenConanfile("leaf", "1.0").with_shared_option(False),
             "mid1/conanfile.py": GenConanfile("mid1", "1.0").with_requires("leaf/1.0")
@@ -1237,7 +1239,7 @@ class TestBuildOrderOptions:
         # "sib" and "leaf" are siblings under "top", so whatever "sib" asks for "leaf" never
         # applies to it. It still has to be taken into account, as it would be applied again
         # when "top" is expanded again, but it cannot be assumed to be a usable value
-        c = TestClient(light=True)
+        c = TestClient()
         sib = GenConanfile("sib", "1.0").with_default_option(f"leaf/*:{option}",
                                                              f'"{sib_value}"')
         c.save({
@@ -1284,3 +1286,58 @@ def test_info_build_order_error_update():
     assert "pkg/1.1" in c2.out
     assert "pkg/1.0" not in c2.out
     assert "Downloaded (default)" in c2.out
+
+
+def test_build_order_profile_tool_requires_first_level():
+    # https://github.com/conan-io/conan/issues/20413
+    # The install command of "compiler" must not require "compiler-wrapper", which is only
+    # built later, and which is injected by the host profile [tool_requires]
+    c = TestClient()
+    host = textwrap.dedent("""\
+        [settings]
+        os=Linux
+        arch=x86_64
+        compiler=clang
+        compiler.version=22
+        compiler.libcxx=libstdc++11
+
+        [tool_requires]
+        *: compiler-wrapper/1.0
+        """)
+    build = textwrap.dedent("""\
+        [settings]
+        os=Linux
+        arch=x86_64
+        compiler=clang
+        compiler.version=21
+        compiler.libcxx=libstdc++11
+        """)
+    c.save({"compiler/conanfile.py": GenConanfile("compiler", "1.0")
+                                     .with_settings("os", "arch", "compiler"),
+            "wrapper/conanfile.py": GenConanfile("compiler-wrapper", "1.0")
+                                    .with_settings("os", "arch", "compiler")
+                                    .with_tool_requires("compiler/1.0"),
+            "host": host, "build": build})
+    c.run("export compiler")
+    c.run("export wrapper")
+
+    profiles = "-pr:h=host -pr:b=build"
+    c.run(f"graph build-order --tool-requires=compiler-wrapper/1.0 {profiles} --build=missing "
+          "--order-by=configuration --format=json")
+    print(c.out)
+    order = json.loads(c.stdout)
+    nodes = [node for level in order["order"] for node in level]
+    assert [n["ref"].split("#")[0] for n in nodes] == ["compiler/1.0", "compiler-wrapper/1.0"]
+    compiler, wrapper = nodes
+    assert compiler["depends"] == []
+    assert wrapper["depends"] == [compiler["pref"]]
+    assert compiler["info"]["settings"]["compiler.version"] == "21"
+
+    # Executing the generated command for the first node, from an empty cache
+    c.run(f"install {compiler['build_args']} {order['profiles']['self']['args']}")
+    assert "Missing" not in c.out
+    c.assert_listed_binary({"compiler/1.0": (compiler["package_id"], "Build")}, build=True)
+    assert "compiler-wrapper/1.0:" not in c.out
+
+    c.run(f"install {wrapper['build_args']} {order['profiles']['self']['args']}")
+    c.assert_listed_binary({"compiler-wrapper/1.0": (wrapper["package_id"], "Build")}, build=True)

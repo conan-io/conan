@@ -82,8 +82,7 @@ class WorkspaceAPI:
         self._conan_api = conan_api
         self._folder = _find_ws_folder()
         if self._folder:
-            ConanOutput().warning(f"Workspace found: {self._folder}")
-            ConanOutput().warning("The Workspace feature is experimental", warn_tag="experimental")
+            ConanOutput().info(f"Workspace (experimental feature) found: {self._folder}")
             self._ws = _load_workspace(self._folder, conan_api)  # Error if not loading
 
     def enable(self, value):
@@ -105,7 +104,7 @@ class WorkspaceAPI:
         @return: Returns {RecipeReference: {"path": full abs-path, "output_folder": abs-path}}
         """
         if not self._folder or not self._enabled:
-            return
+            return None
         packages = {}
         for editable_info in self._ws.packages():
             rel_path = editable_info["path"]
@@ -138,7 +137,7 @@ class WorkspaceAPI:
                     f"  - 'get_ref(folder)' method in conanws.py (typically needed when "
                     f"set_name/set_version are inherited from a python_requires, since "
                     f"python_requires are not resolved during workspace discovery)")
-            reference.validate_ref(reference)
+            reference.validate_ref()
             if reference in packages:
                 raise ConanException(f"Workspace package '{str(reference)}' already exists.")
             packages[reference] = {"path": path, "conanfile": conanfile}

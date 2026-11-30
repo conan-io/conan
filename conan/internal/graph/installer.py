@@ -181,11 +181,11 @@ class BinaryInstaller:
         download_source = conanfile.conf.get("tools.build:download_source", check_type=bool)
 
         if not download_source and (need_conf or node.binary != BINARY_BUILD):
-            return
+            return None
 
         conanfile = node.conanfile
         if node.binary in (BINARY_EDITABLE, BINARY_EDITABLE_BUILD):
-            return
+            return None
 
         ConanOutput().step(f"Source step")
 
@@ -260,9 +260,9 @@ class BinaryInstaller:
 
         ConanOutput().title("Installing packages")
 
-        package_count = sum([sum(len(install_reference.packages.values())
-                                 for level in install_order
-                                 for install_reference in level)])
+        package_count = sum(len(install_reference.packages)
+                            for level in install_order
+                            for install_reference in level)
         handled_count = 1
 
         self._download_bulk(install_order)
@@ -276,7 +276,7 @@ class BinaryInstaller:
                         ConanOutput().highlight(f"Building from source {pref}")
                         compact_dumps = package.nodes[0].conanfile.info.summarize_compact()
                         for line in compact_dumps:
-                            ConanOutput(scope=str(pref.ref)).info(line, fg=Color.BRIGHT_GREEN)
+                            ConanOutput().info(line, fg=Color.BRIGHT_GREEN)
                     recipe_layout = self._install_source(package.nodes[0], remotes)
                     self._handle_package(recipe_layout, package, install_reference, handled_count,
                                          package_count)
@@ -311,7 +311,7 @@ class BinaryInstaller:
         ConanOutput().subtitle(f"Downloading {download_count} package{plural}")
         parallel = self._global_conf.get("core.download:parallel", check_type=int,
                                          default=cpu_count())
-        if parallel and download_count:  # User can define core.download:parallel=0 to deactivate parallelism
+        if parallel > 1 and download_count > 1:  # User can define core.download:parallel=0 to deactivate parallelism
             thread_count = min(parallel, download_count)
             ConanOutput().info(f"Downloading binary packages in {thread_count} parallel threads")
             thread_pool = ThreadPool(thread_count)
@@ -454,7 +454,7 @@ class BinaryInstaller:
                 self._hook_manager.execute("pre_package_info", conanfile=conanfile)
 
                 if hasattr(conanfile, "package_info"):
-                    with conanfile_remove_attr(conanfile, ['info', "source_folder", "build_folder"],
+                    with conanfile_remove_attr(conanfile, ('info', "source_folder", "build_folder"),
                                                "package_info"):
                         MockInfoProperty.package = str(conanfile)
                         conanfile.package_info()
@@ -523,7 +523,7 @@ class BinaryInstaller:
                 mkdir(finalize_folder)
                 conanfile.output.highlight("Calling finalize()")
                 with conanfile_exception_formatter(conanfile, "finalize"):
-                    with conanfile_remove_attr(conanfile, ['cpp_info', 'settings', 'options'],
+                    with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
                                                'finalize'):
                         conanfile.finalize()
 

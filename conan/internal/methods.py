@@ -23,7 +23,7 @@ def run_source_method(conanfile, hook_manager):
         if hasattr(conanfile, "source"):
             scoped_output.highlight(f"Calling source() in {conanfile.source_folder}")
             with conanfile_exception_formatter(conanfile, "source", ref=old_display):
-                with conanfile_remove_attr(conanfile, ['info', 'settings', "options"], "source"):
+                with conanfile_remove_attr(conanfile, ('info', 'settings', "options"), "source"):
                     conanfile.source()
         hook_manager.execute("post_source", conanfile=conanfile)
     conanfile.display_name = old_display
@@ -36,17 +36,20 @@ def run_build_method(conanfile, hook_manager):
                              f"named: {conanfile.build_folder}")
     mkdir(conanfile.build_folder)
     mkdir(conanfile.package_metadata_folder)
+    old_display = conanfile.display_name
+    conanfile.display_name = ""
     with chdir(conanfile.build_folder):
         hook_manager.execute("pre_build", conanfile=conanfile)
         if hasattr(conanfile, "build"):
             conanfile.output.highlight("Calling build()")
-            with conanfile_exception_formatter(conanfile, "build"):
+            with conanfile_exception_formatter(conanfile, "build", ref=old_display):
                 try:
                     conanfile.build()
                 except Exception:
                     hook_manager.execute("post_build_fail", conanfile=conanfile)
                     raise
         hook_manager.execute("post_build", conanfile=conanfile)
+    conanfile.display_name = old_display
 
 
 def run_package_method(conanfile, package_id, hook_manager, ref):
@@ -72,7 +75,7 @@ def run_package_method(conanfile, package_id, hook_manager, ref):
         scoped_output.highlight("Calling package()")
         with conanfile_exception_formatter(conanfile, "package", ref=old_display):
             with chdir(conanfile.build_folder):
-                with conanfile_remove_attr(conanfile, ['info'], "package"):
+                with conanfile_remove_attr(conanfile, ('info',), "package"):
                     conanfile.package()
     hook_manager.execute("post_package", conanfile=conanfile)
 
@@ -142,6 +145,13 @@ def run_configure_method(conanfile, down_options, profile_options, ref):
     if hasattr(conanfile, "build_requirements"):
         with conanfile_exception_formatter(conanfile, "build_requirements"):
             conanfile.build_requirements()
+
+    # get_upstream_options() above consumed the dependencies options definitions, so anything
+    # defined now (like self.options["dep"].opt = value in requirements()) would be silently lost
+    if conanfile.options._deps_package_options:  # noqa
+        raise ConanException(f"{conanfile}: Dependencies options were defined incorrectly. Maybe "
+                             "you tried to define options values in 'requirements()' or other "
+                             "invalid place")
 
     if conanfile.build_requires._called:  # noqa
         conanfile.output.warning(
