@@ -668,3 +668,17 @@ def test_tools_apt_explicit_arch_suffix_multiple_packages():
             tool.install(packages, host_package=False)
     assert (tool._conanfile.command ==
             "apt-get install -y --no-install-recommends libc6:i386 libstdc++6:i386")
+
+
+@pytest.mark.parametrize("build_only, key", [(False, "install"), (True, "build_install")])
+def test_tools_install_build_only_recorded_separately(build_only, key):
+    conanfile = ConanFileMock()
+    conanfile.settings = Settings()
+    conanfile.conf.define("tools.system.package_manager:tool", "apt-get")
+    conanfile.conf.define("tools.system.package_manager:mode", "report")
+    if build_only:
+        conanfile._conan_build_system_requirements = True
+    with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
+        context_mock.return_value = "host"
+        Apt(conanfile).install(["cmake"])
+    assert conanfile.system_requires == {"apt-get": {key: ["cmake"]}}
