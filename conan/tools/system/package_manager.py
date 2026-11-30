@@ -207,7 +207,7 @@ class _SystemPackageManagerTool:
     def _install(self, packages, update=False, check=True, host_package=True, **kwargs):
         orig_packages = packages
         pkgs = self._conanfile.system_requires.setdefault(self._active_tool, {})
-        install_pkgs = pkgs.setdefault("install", [])
+        install_pkgs = pkgs.setdefault("build_install" if self._build_only else "install", [])
         install_pkgs.extend(p for p in packages if p not in install_pkgs)
         if self._mode == self.mode_report:
             return None
