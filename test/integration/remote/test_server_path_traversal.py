@@ -1,9 +1,6 @@
 """
 conan_server must never read or write files outside of its storage, whatever the path or the
 reference fields in the URL.
-
-GHSA-hcjc-vqhm-w6p2: file GET routes served any file to callers without an account
-GHSA-qrpq-hr9g-8jq9: file PUT routes created or replaced any file
 """
 import base64
 import http.client
@@ -89,7 +86,6 @@ class TestFilePathTraversal:
     @pytest.mark.parametrize("route, depth", [(RECIPE, RECIPE_DEPTH), (PACKAGE, PACKAGE_DEPTH)])
     @pytest.mark.parametrize("encoded", [False, True])
     def test_get_without_account(self, server, route, depth, encoded):
-        # GHSA-hcjc-vqhm-w6p2: default config has read permissions for everybody, no token
         launcher, client = server
         traversal = _up_to(launcher, depth, launcher.secret)
         if encoded:
@@ -110,7 +106,6 @@ class TestFilePathTraversal:
 
     @pytest.mark.parametrize("route, depth", [(RECIPE, RECIPE_DEPTH), (PACKAGE, PACKAGE_DEPTH)])
     def test_put_create_and_replace(self, server, route, depth):
-        # GHSA-qrpq-hr9g-8jq9
         launcher, client = server
         token = client.login()
         traversal = _up_to(launcher, depth, launcher.secret)

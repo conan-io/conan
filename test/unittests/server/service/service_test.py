@@ -133,7 +133,6 @@ class TestConanService:
                                           "//srv/share/escaped.txt"])
     def test_upload_path_traversal(self, filename):
         # Server upload must never create/replace files outside the package folder
-        # GHSA-qrpq-hr9g-8jq9
         victim = os.path.join(self.tmp_dir, "victim.txt")
         save(victim, "original")
         evil = "../" * 40 + victim.replace("\\", "/").lstrip("/")
