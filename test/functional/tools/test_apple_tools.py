@@ -3,7 +3,6 @@ import re
 import textwrap
 import os
 import pytest
-from unittest import mock
 
 from conan.test.assets.genconanfile import GenConanfile
 from conan.test.utils.tools import TestClient
