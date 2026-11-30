@@ -326,6 +326,22 @@ class TestAddRemove:
         c.run("workspace add . --name=Pkg --version=0.1", assert_error=True)
         assert "ERROR: Conan packages names 'Pkg/0.1' must be all lowercase" in c.out
 
+    def test_error_uppercase_discovery(self):
+        # https://github.com/conan-io/conan/issues/20553
+        # Uppercase names defined in conanws.yml must also be rejected during workspace discovery,
+        # not only by "workspace add"
+        c = TestClient()
+        c.save({"conanws.yml": "packages:\n  - path: pkg\n",
+                "pkg/conanfile.py": GenConanfile("Pkg", "0.1")})
+        c.run("workspace install", assert_error=True)
+        assert "ERROR: Conan packages names 'Pkg/0.1' must be all lowercase" in c.out
+
+        # Same if the reference is defined in the conanws.yml
+        c.save({"conanws.yml": "packages:\n  - path: pkg\n    ref: Pkg/0.1\n",
+                "pkg/conanfile.py": GenConanfile()})
+        c.run("workspace install", assert_error=True)
+        assert "ERROR: Conan packages names 'Pkg/0.1' must be all lowercase" in c.out
+
     def test_add_open_error(self):
         c = TestClient()
         c.save({"conanws.yml": "",
@@ -1746,6 +1762,19 @@ class TestCreate:
         assert "pkga/0.1" in c.out
         c.run("workspace create")
         assert "Workspace create pkga/0.1" in c.out
+
+    def test_create_pkg_builds_workspace_dependency(self):
+        # --pkg selecting only a consumer also creates its workspace dependencies without binary
+        c = TestClient()
+        c.save({"pkga/conanfile.py": GenConanfile("pkga", "0.1").with_build_msg("BUILD PKGA!"),
+                "pkgb/conanfile.py": GenConanfile("pkgb", "0.1").with_requires("pkga/0.1")
+               .with_build_msg("BUILD PKGB!")})
+        c.run("workspace init .")
+        c.run("workspace add pkga")
+        c.run("workspace add pkgb")
+        c.run("workspace create --pkg=pkgb/*")
+        assert "WARN: BUILD PKGA!" in c.out
+        assert "WARN: BUILD PKGB!" in c.out
 
     def test_host_build_require(self):
         c = TestClient()
