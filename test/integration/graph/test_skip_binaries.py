@@ -335,7 +335,7 @@ def test_skip_intermediate_static_complex():
 
 def test_skip_no_layout():
     # The layout() of a skipped binary is not called, it is never installed
-    c = TestClient(light=True)
+    c = TestClient()
     gtest = textwrap.dedent("""
         from conan import ConanFile
 
