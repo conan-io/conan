@@ -146,6 +146,10 @@ class ConanFileInterface:
         return self._conanfile.homepage
 
     @property
+    def embedded_components(self):
+        return self._conanfile.embedded_components
+
+    @property
     def url(self):
         return self._conanfile.url
 
