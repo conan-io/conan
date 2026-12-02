@@ -611,6 +611,7 @@ class ConfDefinition:
 
     def __init__(self):
         self._pattern_confs = {}
+        self._conanfile_confs = {}  # {(ref, is_consumer): Conf}, cache of get_conanfile_conf()
 
     def __bool__(self):
         return bool(self._pattern_confs)
@@ -656,17 +657,20 @@ class ConfDefinition:
             pattern, name = None, pattern_name
         return pattern, name
 
-    def get_conanfile_conf(self, ref, is_consumer=False):
+    def get_conanfile_conf(self, ref, is_consumer=False, read_only=False):
         """ computes package-specific Conf
-        it is only called when conanfile.buildenv is called
-        the last one found in the profile file has top priority
         """
-        result = Conf()
-        for pattern, conf in self._pattern_confs.items():
-            if pattern is None or ref_matches(ref, pattern, is_consumer):
-                # Latest declared has priority, copy() necessary to not destroy data
-                result = conf.copy().compose_conf(result)
-        return result
+        # the revision (repr_notime) can be matched too by the patterns
+        key = (ref.repr_notime() if ref else None, is_consumer)
+        result = self._conanfile_confs.get(key)
+        if result is None:
+            result = Conf()
+            for pattern, conf in self._pattern_confs.items():
+                if pattern is None or ref_matches(ref, pattern, is_consumer):
+                    # Latest declared has priority, copy() necessary to not destroy data
+                    result = conf.copy().compose_conf(result)
+            self._conanfile_confs[key] = result
+        return result if read_only else result.copy()
 
     def update_conf_definition(self, other):
         """
