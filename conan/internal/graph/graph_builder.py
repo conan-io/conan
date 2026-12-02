@@ -34,7 +34,8 @@ class DepsGraphBuilder:
         self._update = update
         self._check_update = check_update
         self._resolve_prereleases = global_conf.get('core.version_ranges:resolve_prereleases')
-        self._auto_lock = global_conf.get("core.lockfile:auto", check_type=bool)
+        embed = global_conf.get("core.lockfile:embed", default=[], check_type=list)
+        self._embed_read = "read" in embed
 
     def load_graph(self, root_node, profile_host, profile_build, graph_lock=None):
         assert profile_host is not None
@@ -256,8 +257,8 @@ class DepsGraphBuilder:
         result = self._proxy.get_recipe(ref, self._remotes, self._update, self._check_update)
         layout, recipe_status, remote = result
         conanfile_path = layout.conanfile()
-        # Bundle-Lockfile:  check if the recipe exported a "conan.lock", and if it is there, use it
-        if self._auto_lock and graph_lock is None:
+        # Embedded lock:  check if the recipe has a "conan.lock", and if it is there, use it
+        if self._embed_read and graph_lock is None:
             exported_lock = os.path.join(layout.metadata(), CONAN_METADATA_SUBFOLDER, "conan.lock")
             if os.path.isfile(exported_lock):
                 graph_lock = Lockfile.load(exported_lock)

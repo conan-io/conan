@@ -16,7 +16,9 @@ from conan.internal.errors import (conanfile_exception_formatter, ConanConnectio
 from conan.errors import ConanException
 from conan.internal.model.conanconfig import loadconanconfig
 from conan.internal.model.info import RequirementInfo, RequirementsInfo
+from conan.internal.model.lockfile import Lockfile
 from conan.internal.model.pkg_type import PackageType
+from conan.internal.paths import CONAN_METADATA_SUBFOLDER
 
 
 class GraphBinariesAnalyzer:
@@ -528,6 +530,43 @@ class GraphBinariesAnalyzer:
                     node.conanfile.layout()
 
         self._skip_binaries(deps_graph)
+        if tested_graph is None:  # not the test_package graph
+            self._update_embedded_lockfiles(deps_graph)
+
+    def _update_embedded_lockfiles(self, deps_graph):
+        """ The "update", "add" and "clean" modes of the "core.lockfile:embed" conf change the
+        lockfiles embedded in the recipes metadata with the current graph, without building:
+        - "clean": the existing lockfile is discarded, it is left empty
+        - "update": if there is a lockfile, the current graph is merged into it
+        - "add": if there is no lockfile, it is created from the current graph
+        Nodes to build are not updated nor added here, that is done by the "build" mode, which
+        always merges the current graph, after building them. "clean" empties the lockfile before
+        that, so only the current graph remains in it
+        """
+        modes = self._global_conf.get("core.lockfile:embed", default=[], check_type=list)
+        if not any(m in modes for m in ("update", "add", "clean")):
+            return
+        for node in deps_graph.nodes:
+            if node.recipe in (RECIPE_CONSUMER, RECIPE_VIRTUAL, RECIPE_EDITABLE, RECIPE_PLATFORM):
+                continue
+            path = os.path.join(node.conanfile.recipe_metadata_folder, CONAN_METADATA_SUBFOLDER,
+                                "conan.lock")
+            can_update = node.binary in (BINARY_CACHE, BINARY_DOWNLOAD, BINARY_UPDATE, BINARY_SKIP)
+            if os.path.isfile(path):
+                lockfile = Lockfile.load(path)
+                before = lockfile.dumps()
+                if "clean" in modes:
+                    lockfile = Lockfile()
+                if "update" in modes and can_update:
+                    lockfile.merge(Lockfile(node.subgraph()))
+                if lockfile.dumps() == before:  # avoid unnecessary changes of the metadata
+                    continue
+            elif "add" in modes and can_update:
+                lockfile = Lockfile(node.subgraph())
+            else:
+                continue
+            node.conanfile.output.info(f"Updating metadata lockfile")
+            lockfile.save(path)
 
     @staticmethod
     def _skip_binaries(graph):

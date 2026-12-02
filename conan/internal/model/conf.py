@@ -37,7 +37,7 @@ BUILT_IN_CONFS = {
     "core:default_build_profile": "Defines the default build profile ('default' by default)",
     "core:allow_uppercase_pkg_names": "Temporarily (will be removed in 2.X) allow uppercase names",
     "core.version_ranges:resolve_prereleases": "Whether version ranges can resolve to pre-releases or not",
-    "core.lockfile:auto": "(Experimental) Automatically store and use lockfiles in recipes metadata",
+    "core.lockfile:embed": "(Experimental) List of modes for the lockfiles embedded in the recipes metadata: 'read' uses the embedded lockfile when resolving the graph, 'build' merges the current graph into it after building the package from source, 'update' merges the current graph into the existing lockfiles, without building, 'add' creates the lockfile of the packages that don't have one, without building, 'clean' discards the existing lockfiles, leaving them empty, so 'update' or 'build' replace their contents",
     "core.upload:retry": "(int, default: 1) Number of retries in case of failure when uploading to Conan server",
     "core.upload:retry_wait": "(int, default: 5s) Seconds to wait between upload attempts to Conan server",
     "core.upload:parallel": "Number of concurrent threads to upload packages",
@@ -612,7 +612,6 @@ class ConfDefinition:
 
     def __init__(self):
         self._pattern_confs = {}
-        self._conanfile_confs = {}  # {(ref, is_consumer): Conf}, cache of get_conanfile_conf()
 
     def __bool__(self):
         return bool(self._pattern_confs)
@@ -658,20 +657,17 @@ class ConfDefinition:
             pattern, name = None, pattern_name
         return pattern, name
 
-    def get_conanfile_conf(self, ref, is_consumer=False, read_only=False):
+    def get_conanfile_conf(self, ref, is_consumer=False):
         """ computes package-specific Conf
+        it is only called when conanfile.buildenv is called
+        the last one found in the profile file has top priority
         """
-        # the revision (repr_notime) can be matched too by the patterns
-        key = (ref.repr_notime() if ref else None, is_consumer)
-        result = self._conanfile_confs.get(key)
-        if result is None:
-            result = Conf()
-            for pattern, conf in self._pattern_confs.items():
-                if pattern is None or ref_matches(ref, pattern, is_consumer):
-                    # Latest declared has priority, copy() necessary to not destroy data
-                    result = conf.copy().compose_conf(result)
-            self._conanfile_confs[key] = result
-        return result if read_only else result.copy()
+        result = Conf()
+        for pattern, conf in self._pattern_confs.items():
+            if pattern is None or ref_matches(ref, pattern, is_consumer):
+                # Latest declared has priority, copy() necessary to not destroy data
+                result = conf.copy().compose_conf(result)
+        return result
 
     def update_conf_definition(self, other):
         """

@@ -61,7 +61,6 @@ def test_invalid_target_triple():
 
 
 def test_custom_host_triple():
-    os.chdir(temp_folder())
     conanfile = ConanFileMock()
     conanfile.settings = MockSettings({"os": "Linux", "arch": "x86"})
     conanfile.settings_build = MockSettings({"os": "Linux", "arch": "x86_64"})
@@ -73,7 +72,6 @@ def test_custom_host_triple():
 
 
 def test_custom_build_triple():
-    os.chdir(temp_folder())
     conanfile = ConanFileMock()
     conanfile.settings = MockSettings({"os": "Linux", "arch": "x86"})
     conanfile.settings_build = MockSettings({"os": "Linux", "arch": "x86_64"})

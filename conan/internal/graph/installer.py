@@ -432,8 +432,8 @@ class BinaryInstaller:
             ConanOutput().success("Package folder %s" % node.conanfile.package_folder)
 
             # Create or update a lockfile inside the Conan .conan metadata recipe folder
-            if node.binary == BINARY_BUILD and self._global_conf.get("core.lockfile:auto",
-                                                                     check_type=bool):
+            embed = self._global_conf.get("core.lockfile:embed", default=[], check_type=list)
+            if "build" in embed:
                 partial_lockfile = Lockfile(node.subgraph())
                 metadata_folder = node.conanfile.recipe_metadata_folder
                 lockfile = os.path.join(metadata_folder, CONAN_METADATA_SUBFOLDER, "conan.lock")
