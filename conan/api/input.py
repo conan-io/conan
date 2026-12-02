@@ -25,7 +25,10 @@ class UserInput:
 
     def raw_input(self):
         self._raise_if_non_interactive()
-        return input()
+        try:
+            return input()
+        except EOFError:
+            raise ConanException("Unable to read user input, the standard input is closed")
 
     def request_login(self, remote_name, username=None):
         """Request user to input their name and password
