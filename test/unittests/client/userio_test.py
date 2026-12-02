@@ -29,7 +29,7 @@ class TestUserInput:
         # request_boolean() used to loop forever printing "is not a valid answer"
         with patch("sys.stdin", StringIO("")):
             user_input = UserInput(non_interactive=False)
-        with pytest.raises(ConanException) as exc:
-            user_input.request_string("Remove? (yes/no)")
+            with pytest.raises(ConanException) as exc:
+                user_input.request_string("Remove? (yes/no)")
         assert str(exc.value) == ("Unable to read user input, the standard input is closed. "
                                   "Use '-c' to skip confirmations")
