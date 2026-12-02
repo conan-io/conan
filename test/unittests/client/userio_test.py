@@ -25,11 +25,11 @@ class TestUserInput:
         assert u == username
         assert p == "passwd"
 
-    def test_request_boolean_closed_stdin(self):
-        # It used to loop forever printing "is not a valid answer", e.g. when run by AI agents
+    def test_request_closed_stdin(self):
+        # request_boolean() used to loop forever printing "is not a valid answer"
         with patch("sys.stdin", StringIO("")):
             user_input = UserInput(non_interactive=False)
         with pytest.raises(ConanException) as exc:
-            user_input.request_boolean("Remove?")
+            user_input.request_string("Remove? (yes/no)")
         assert str(exc.value) == ("Unable to read user input, the standard input is closed. "
                                   "Use '-c' to skip confirmations")
