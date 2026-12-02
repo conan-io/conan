@@ -109,6 +109,35 @@ class TestGitRemotesBasic:
         assert "Cloning" not in c.out
         assert f"zlib/1.0#{new_sha}" in c.out
 
+    def test_missing_conanfile_then_added_upstream(self, git_repos):
+        """https://github.com/conan-io/conan/issues/20569
+        If the remote repo has no conanfile.py at first, once it is added upstream a plain
+        install (without --update) must pick it up, not keep failing on the stale empty clone"""
+        repo_path, _ = git_repos("conan-io/zlib", {"README.md": "no recipe yet"})
+        c = TestClient()
+        c.save({"conanfile.py": GenConanfile().with_requirement("zlib/1.0", git="conan-io/zlib")})
+        c.run("install . --build=missing", assert_error=True)
+        assert "conanfile.py not found at root of git repo" in c.out
+
+        save(os.path.join(repo_path, "conanfile.py"), str(GenConanfile("zlib", "1.0")))
+        new_sha = git_add_changes_commit(repo_path)
+        c.run("install . --build=missing")
+        assert f"zlib/1.0#{new_sha}" in c.out
+
+    def test_missing_conanfile_then_added_upstream_update(self, git_repos):
+        """Same scenario as above (issue 20569), but with --update, which should refresh
+        the stale clone"""
+        repo_path, _ = git_repos("conan-io/zlib", {"README.md": "no recipe yet"})
+        c = TestClient()
+        c.save({"conanfile.py": GenConanfile().with_requirement("zlib/1.0", git="conan-io/zlib")})
+        c.run("install . --build=missing", assert_error=True)
+        assert "conanfile.py not found at root of git repo" in c.out
+
+        save(os.path.join(repo_path, "conanfile.py"), str(GenConanfile("zlib", "1.0")))
+        new_sha = git_add_changes_commit(repo_path)
+        c.run("install . --build=missing --update")
+        assert f"zlib/1.0#{new_sha}" in c.out
+
     @pytest.mark.parametrize("method", [
         "with_requirement",       # self.requires(git=)      — host dependency
         "with_tool_requirement",  # self.tool_requires(git=) — build-context tool
