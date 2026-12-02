@@ -44,6 +44,7 @@ def test_msbuild_cpu_count():
     cmd = msbuild.command('project.sln')
     assert 'msbuild.exe "project.sln" -p:Configuration="Release" -p:Platform="x64" -m:"23"' == cmd
 
+    c = ConfDefinition()  # the definition is not modified after being used, results are cached
     c.loads("tools.microsoft.msbuild:max_cpu_count=0")
     conanfile.conf = c.get_conanfile_conf(None)
     cmd = msbuild.command('project.sln')
