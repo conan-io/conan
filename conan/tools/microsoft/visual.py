@@ -160,6 +160,8 @@ class VCVars:
             echo conanvcvars.bat: Activating environment Visual Studio {vs_version} - {vcvarsarch} - winsdk_version={winsdk_version} - vcvars_ver={vcvars_ver}
             {vcvars}
             """)
+        if conanfile.settings.get_safe("arch") == "arm64ec":
+            content += _arm64ec_environment(conanfile)
         from conan.tools.env.environment import create_env_script
         conan_vcvars_bat = f"{CONAN_VCVARS}.bat"
         create_env_script(conanfile, content, conan_vcvars_bat, scope)
@@ -182,6 +184,37 @@ class VCVars:
             conan_vcvars_ps1 = f"{CONAN_VCVARS}.ps1"
             create_env_script(conanfile, content_ps1, conan_vcvars_ps1, scope)
             _create_deactivate_vcvars_file(conanfile, conan_vcvars_ps1)
+
+
+def _arm64ec_environment(conanfile):
+    """ There is no ARM64EC vcvars architecture: vcvars selects the ARM64 tools, and they need
+    extra arguments to target ARM64EC. cl (and clang-cl), link and lib read them from these
+    environment variables, so every build system gets them, also for the tools that the build
+    scripts launch directly:
+    - CL is prepended to the arguments. _CL_ is appended, and it would go after the "--" that
+      CMake uses with clang-cl
+    - _LINK_ and _LIB_ are appended, so they have priority over an ARM64 machine type that the
+      build system might define
+
+    The dash form is used because the MSYS2 path conversion would mangle "/arm64EC".
+    """
+    content = textwrap.dedent("""\
+        set "CL=%CL% -arm64EC"
+        set "_LINK_=%_LINK_% -machine:ARM64EC"
+        set "_LIB_=%_LIB_% -machine:ARM64EC"
+        """)
+    if conanfile.settings.get_safe("compiler") == "clang":
+        # llvm-lib doesn't read arguments from the environment. These wrappers, first in the
+        # PATH, add the machine type: one for cmd and nmake, one for the msys2 and cygwin shells.
+        # The explicit ".exe" skips the wrappers and finds the real tool in the PATH
+        folder = f"{CONAN_VCVARS}_arm64ec"
+        path = os.path.join(conanfile.generators_folder, folder)
+        save(os.path.join(path, "llvm-lib.bat"),
+             "@echo off\r\nllvm-lib.exe %* -machine:ARM64EC\r\n")
+        save(os.path.join(path, "llvm-lib"),
+             '#!/bin/sh\nexec llvm-lib.exe "$@" -machine:ARM64EC\n')
+        content += f'set "PATH=%~dp0{folder};%PATH%"\n'
+    return content
 
 
 def _create_deactivate_vcvars_file(conanfile, filename):

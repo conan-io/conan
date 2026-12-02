@@ -161,3 +161,49 @@ def test_vcvars_clang_visual2026():
 
     vcvars = client.load("conanvcvars.bat")
     assert '-vcvars_ver=14.5' in vcvars
+
+
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
+@pytest.mark.parametrize("arch, expected", [("arm64ec", True), ("armv8", False)])
+def test_vcvars_arm64ec(arch, expected):
+    """ vcvars selects the ARM64 tools, they need extra arguments to target ARM64EC """
+    client = TestClient(path_with_spaces=False)
+    client.save({"conanfile.txt": "[generators]\nVCVars"})
+    client.run(f'install . -s os=Windows -s arch={arch} -s compiler=msvc -s compiler.version=194 '
+               '-s compiler.runtime=dynamic '
+               # Using a known existing path to avoid auto-detection via vswhere
+               '-c tools.microsoft.msbuild:installation_path=C:/')
+
+    vcvars = client.load("conanvcvars.bat")
+    assert "amd64_arm64" in vcvars
+    for line in ('set "CL=%CL% -arm64EC"',
+                 'set "_LINK_=%_LINK_% -machine:ARM64EC"',
+                 'set "_LIB_=%_LIB_% -machine:ARM64EC"'):
+        assert (line in vcvars) == expected
+    if expected:
+        # They are appended to the environment that vcvars defines
+        assert vcvars.index("vcvarsall.bat") < vcvars.index("-arm64EC")
+    # lib.exe reads _LIB_: the wrappers are only for llvm-lib
+    assert "PATH=" not in vcvars
+    assert not os.path.exists(os.path.join(client.current_folder, "conanvcvars_arm64ec"))
+
+
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
+@pytest.mark.parametrize("arch, expected", [("arm64ec", True), ("armv8", False)])
+def test_vcvars_arm64ec_llvm_lib_wrapper(arch, expected):
+    """ llvm-lib doesn't read arguments from the environment, wrappers in the PATH add them """
+    client = TestClient(path_with_spaces=False)
+    client.save({"conanfile.txt": "[generators]\nVCVars"})
+    client.run(f'install . -s os=Windows -s arch={arch} -s compiler=clang -s compiler.version=19 '
+               '-s compiler.runtime=dynamic -s compiler.runtime_version=v144 '
+               '-c tools.microsoft.msbuild:installation_path=C:/')
+
+    vcvars = client.load("conanvcvars.bat")
+    assert ('set "CL=%CL% -arm64EC"' in vcvars) == expected
+    assert ('set "PATH=%~dp0conanvcvars_arm64ec;%PATH%"' in vcvars) == expected
+    folder = os.path.join(client.current_folder, "conanvcvars_arm64ec")
+    assert os.path.exists(folder) == expected
+    if expected:
+        # The real tool is called with its extension, to not call the wrapper again
+        assert "llvm-lib.exe %* -machine:ARM64EC" in client.load("conanvcvars_arm64ec/llvm-lib.bat")
+        assert 'exec llvm-lib.exe "$@" -machine:ARM64EC' in client.load("conanvcvars_arm64ec/llvm-lib")
