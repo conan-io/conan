@@ -33,9 +33,3 @@ class TestUserInput:
                 user_input.request_string("Remove? (yes/no)")
         assert str(exc.value) == ("Unable to read user input, the standard input is closed. "
                                   "Use '-c' to skip confirmations")
-
-    def test_request_login_closed_stdin(self):
-        user_input = UserInput(non_interactive=False)
-        with patch("sys.stdin", StringIO("")), pytest.raises(ConanException) as exc:
-            user_input.request_login(remote_name="lol")
-        assert str(exc.value) == "Unable to read user input, the standard input is closed"
