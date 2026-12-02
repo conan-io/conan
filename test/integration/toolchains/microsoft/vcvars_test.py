@@ -205,5 +205,7 @@ def test_vcvars_arm64ec_llvm_lib_wrapper(arch, expected):
     assert os.path.exists(folder) == expected
     if expected:
         # The real tool is called with its extension, to not call the wrapper again
-        assert "llvm-lib.exe %* -machine:ARM64EC" in client.load("conanvcvars_arm64ec/llvm-lib.bat")
-        assert 'exec llvm-lib.exe "$@" -machine:ARM64EC' in client.load("conanvcvars_arm64ec/llvm-lib")
+        bat_wrapper = client.load("conanvcvars_arm64ec/llvm-lib.bat")
+        sh_wrapper = client.load("conanvcvars_arm64ec/llvm-lib")
+        assert "llvm-lib.exe %* -machine:ARM64EC" in bat_wrapper
+        assert 'exec llvm-lib.exe "$@" -machine:ARM64EC' in sh_wrapper
