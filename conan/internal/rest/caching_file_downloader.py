@@ -159,17 +159,19 @@ class SourcesCachingDownloader:
 class ConanInternalCacheDownloader:
     """ This is used for the download of Conan packages from server, not for sources/backup sources
     """
-    def __init__(self, requester, config, scope=None):
+    def __init__(self, requester, config, scope=None, headers=None):
         self._download_cache = config.get("core.download:download_cache")
         if self._download_cache and not os.path.isabs(self._download_cache):
             raise ConanException("core.download:download_cache must be an absolute path")
         self._file_downloader = FileDownloader(requester, scope=scope)
         self._scope = scope
+        self._headers = headers
 
     def download(self, url, file_path, auth, verify_ssl, retry, retry_wait, metadata=False):
         if not self._download_cache or metadata:  # Metadata not cached and can be overwritten
             self._file_downloader.download(url, file_path, retry=retry, retry_wait=retry_wait,
-                                           verify_ssl=verify_ssl, auth=auth, overwrite=metadata)
+                                           verify_ssl=verify_ssl, auth=auth, overwrite=metadata,
+                                           headers=self._headers)
             return
 
         download_cache = DownloadCache(self._download_cache)
@@ -181,7 +183,8 @@ class ConanInternalCacheDownloader:
                 with set_dirty_context_manager(cached_path):
                     self._file_downloader.download(url, cached_path, retry=retry,
                                                    retry_wait=retry_wait, verify_ssl=verify_ssl,
-                                                   auth=auth, overwrite=False)
+                                                   auth=auth, overwrite=False,
+                                                   headers=self._headers)
             else:  # Found in cache!
                 total_length = os.path.getsize(cached_path)
                 is_large_file = total_length > 10000000  # 10 MB
