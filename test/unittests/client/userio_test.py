@@ -1,6 +1,10 @@
+from io import StringIO
 from unittest.mock import patch
 
+import pytest
+
 from conan.api.input import UserInput
+from conan.errors import ConanException
 
 
 class TestUserInput:
@@ -20,3 +24,12 @@ class TestUserInput:
         u, p = user_input.request_login(remote_name="lol", username=username)
         assert u == username
         assert p == "passwd"
+
+    def test_request_closed_stdin(self):
+        # request_boolean() used to loop forever printing "is not a valid answer"
+        with patch("sys.stdin", StringIO("")):
+            user_input = UserInput(non_interactive=False)
+            with pytest.raises(ConanException) as exc:
+                user_input.request_string("Remove? (yes/no)")
+        assert str(exc.value) == ("Unable to read user input, the standard input is closed. "
+                                  "Use '-c' to skip confirmations")
