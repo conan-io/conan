@@ -49,6 +49,6 @@ def test_ai_agent_only_in_conancenter_downloads(monkeypatch):
     for remote in ("conancenter", "private"):
         c.run("remove * -c")
         c.run(f"install --requires=pkg/0.1 -r={remote}")
-    user_agent = ConanRequester(ConfDefinition()).user_agent
+    user_agent = ConanRequester(ConfDefinition())._user_agent
     assert user_agents == {("center2.conan.io", f"{user_agent} Agent/my-agent"),
                            (urlparse(servers["private"].fake_url).hostname, user_agent)}

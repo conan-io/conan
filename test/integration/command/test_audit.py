@@ -399,30 +399,6 @@ def test_audit_provider_env_credentials_with_proxy(monkeypatch):
     assert captured_headers.get("Authorization") == "Bearer env_token_value"
 
 
-def test_audit_conancenter_ai_agent(monkeypatch):
-    monkeypatch.setenv("AI_AGENT", "my-agent")
-    tc = TestClient()
-    tc.run("audit provider auth conancenter --token=token")
-    captured_headers = {}
-
-    def fake_post(url, headers, json):  # noqa
-        captured_headers.update(headers)
-        response = MagicMock()
-        response.status_code = 200
-        response.json.return_value = {
-            "data": {"query": {"vulnerabilities": {"totalCount": 0, "edges": []}}}
-        }
-        return response
-
-    with patch("conan.api.conan_api.ConanAPI._ApiHelpers.requester",
-               new_callable=MagicMock) as requester_mock:
-        requester_mock.user_agent = "Conan/2.0"
-        requester_mock.post = fake_post
-        tc.run("audit list zlib/1.2.11")
-
-    assert captured_headers["User-Agent"] == "Conan/2.0 Agent/my-agent"
-
-
 def test_audit_global_error_exception():
     """
     Test that a global error returned by the provider results in ConanException

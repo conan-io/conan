@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 from threading import Thread
-from urllib.parse import urlparse
 
 from requests.auth import AuthBase, HTTPBasicAuth
 from uuid import getnode as get_mac
@@ -23,7 +22,6 @@ from conan.internal.errors import AuthenticationException, ForbiddenException, N
 from conan.errors import ConanException
 from conan.api.model import PkgReference
 from conan.api.model import RecipeReference
-from conan.internal.util.agents import ai_agent
 from conan.internal.util.dates import from_iso8601_to_timestamp
 
 
@@ -81,12 +79,6 @@ class RestV2Methods:
     def __init__(self, remote_url, token, requester, config, verify_ssl, checksum_deploy=False):
         self.remote_url = remote_url
         self.custom_headers = {'X-Client-Anonymous-Id': _get_mac_digest()}
-        self._agent_headers = {}
-        agent = ai_agent()
-        # Only ConanCenter, to measure its use by agents without changing what private servers get
-        if agent and urlparse(remote_url).hostname == "center2.conan.io":
-            self._agent_headers["User-Agent"] = f"{requester.user_agent} Agent/{agent}"
-            self.custom_headers.update(self._agent_headers)
         self.requester = requester
         self._config = config
         self.verify_ssl = verify_ssl
@@ -327,8 +319,7 @@ class RestV2Methods:
         # can be < conanfile, conaninfo, and sent always the last, so smaller files go first
         retry = self._config.get("core.download:retry", check_type=int, default=2)
         retry_wait = self._config.get("core.download:retry_wait", check_type=int, default=1)
-        downloader = ConanInternalCacheDownloader(self.requester, self._config, scope=scope,
-                                                  headers=self._agent_headers)
+        downloader = ConanInternalCacheDownloader(self.requester, self._config, scope=scope)
         threads = []
 
         for filename in sorted(files, reverse=True):
