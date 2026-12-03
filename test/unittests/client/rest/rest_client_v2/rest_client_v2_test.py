@@ -12,6 +12,9 @@ from unittest.mock import MagicMock, patch
                  " Agent/claude-code_2-1-334_agent", id="ai_agent"),
     pytest.param({"AI_AGENT": "my agent/1.0", "CODEX_THREAD_ID": "abc"}, " Agent/codex",
                  id="invalid_ai_agent"),
+    pytest.param({"AI_AGENT": "a" * 65, "CODEX_THREAD_ID": "abc"}, " Agent/codex",
+                 id="too_long_ai_agent"),
+    pytest.param({"AI_AGENT": "0", "CLAUDE_CODE_CHILD_SESSION": "1"}, "", id="disabled_ai_agent"),
     # IDE extensions may define CLAUDECODE in the terminal where the user types
     pytest.param({"CLAUDECODE": "1"}, "", id="claudecode_ignored")])
 def test_ai_agent_only_in_remote_user_agent(monkeypatch, env, suffix):
