@@ -82,7 +82,9 @@ class ConanAPI:
         self.graph = GraphAPI(self, self._api_helpers)
         #: Used to export recipes and pre-compiled package binaries to the Conan cache
         self.export: ExportAPI = ExportAPI(self, self._api_helpers)
+        #: Used to remove recipes and packages from cache and remotes
         self.remove = RemoveAPI(self, self._api_helpers)
+        #: Used to create templates for common package recipes
         self.new = NewAPI(self)
         #: Used to upload recipes and packages to remotes
         self.upload: UploadAPI = UploadAPI(self, self._api_helpers)
