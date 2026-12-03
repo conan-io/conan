@@ -2,14 +2,13 @@ import os
 import platform
 import re
 import subprocess
-import tempfile
 import textwrap
+from io import StringIO
 
 from conan.api.output import ConanOutput
 from conan.errors import ConanException
 from conan.internal.model.version import Version
-from conan.internal.util.files import load
-from conan.internal.util.runners import check_output_runner, detect_runner
+from conan.internal.util.runners import conan_run, detect_runner
 
 
 def detect_os():
@@ -94,8 +93,12 @@ def _get_solaris_architecture():
 def _get_aix_conf(options=None):
     options = " %s" % options if options else ""
     try:
-        ret = check_output_runner("getconf%s" % options).strip()
-        return ret
+        out, err = StringIO(), StringIO()
+        returncode = conan_run("getconf%s" % options, stdout=out, stderr=err)
+        if returncode:
+            raise ConanException(f"'getconf{options}' failed with errorcode '{returncode}': "
+                                 f"{err.getvalue()}")
+        return out.getvalue().strip()
     except Exception as e:
         ConanOutput(scope="detect_api").warning(f"Couldn't get aix getconf {e}")
         return None
@@ -138,7 +141,11 @@ def _detect_gnu_libc(ldd="/usr/bin/ldd"):
         ConanOutput(scope="detect_api").warning("detect_gnu_libc() only works on Linux")
         return None
     try:
-        ldd_output = check_output_runner(f"{ldd} --version")
+        out = StringIO()
+        returncode = conan_run(f"{ldd} --version", stdout=out, stderr=StringIO())
+        if returncode:
+            raise ConanException(f"'{ldd} --version' failed with errorcode '{returncode}'")
+        ldd_output = out.getvalue()
         version = _parse_gnu_libc(ldd_output)
         if version is None:
             first_line = ldd_output.partition("\n")[0]
@@ -168,12 +175,11 @@ def _detect_musl_libc(ldd="/usr/bin/ldd"):
         )
         return None
 
-    d = tempfile.mkdtemp()
-    tmp_file = os.path.join(d, "err")
     try:
-        with open(tmp_file, 'w') as stderr:
-            check_output_runner(f"{ldd}", stderr=stderr, ignore_error=True)
-        ldd_output = load(tmp_file)
+        # musl's ldd prints its banner to stderr and returns an error code, so it is ignored
+        err = StringIO()
+        conan_run(f"{ldd}", stdout=StringIO(), stderr=err)
+        ldd_output = err.getvalue()
         version = _parse_musl_libc(ldd_output)
         if version is None:
             first_line = ldd_output.partition("\n")[0]
@@ -186,11 +192,6 @@ def _detect_musl_libc(ldd="/usr/bin/ldd"):
         ConanOutput(scope="detect_api").debug(
             f"Couldn't determine the musl libc version from the output of the '{ldd}' command {e}"
         )
-    finally:
-        try:
-            os.unlink(tmp_file)
-        except OSError:
-            pass
     return None
 
 
