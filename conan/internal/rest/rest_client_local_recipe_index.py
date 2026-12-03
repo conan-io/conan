@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 import textwrap
 from fnmatch import fnmatch
@@ -17,7 +18,7 @@ from conan.internal.errors import ConanReferenceDoesNotExistInDB, RecipeNotFound
 from conan.errors import ConanException
 from conan.internal.model.conf import ConfDefinition
 from conan.api.model import RecipeReference
-from conan.internal.util.files import load, save, rmdir, copytree_compat
+from conan.internal.util.files import load, save, rmdir
 
 
 def add_local_recipes_index_remote(home_folder, remote):
@@ -173,7 +174,7 @@ class RestApiClientLocalRecipesIndex:
     def _copy_files(source_folder, dest_folder):
         if not os.path.exists(source_folder):
             return {}
-        copytree_compat(source_folder, dest_folder)
+        shutil.copytree(source_folder, dest_folder, dirs_exist_ok=True)
         ret = {}
         for root, _, _files in os.walk(dest_folder):
             for _f in _files:
