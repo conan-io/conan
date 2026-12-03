@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from threading import Thread
+from urllib.parse import urlparse
 
 from requests.auth import AuthBase, HTTPBasicAuth
 from uuid import getnode as get_mac
@@ -82,7 +83,8 @@ class RestV2Methods:
         self.custom_headers = {'X-Client-Anonymous-Id': _get_mac_digest()}
         self._agent_headers = {}
         agent = ai_agent()
-        if agent:  # Only for remotes: source servers have rejected User-Agent changes (#9036)
+        # Only ConanCenter, to measure its use by agents without changing what private servers get
+        if agent and urlparse(remote_url).hostname == "center2.conan.io":
             self._agent_headers["User-Agent"] = f"{requester.user_agent} Agent/{agent}"
             self.custom_headers.update(self._agent_headers)
         self.requester = requester

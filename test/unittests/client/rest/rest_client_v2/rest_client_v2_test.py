@@ -17,13 +17,13 @@ from unittest.mock import MagicMock, patch
     pytest.param({"AI_AGENT": "0", "CLAUDE_CODE_CHILD_SESSION": "1"}, "", id="disabled_ai_agent"),
     # IDE extensions may define CLAUDECODE in the terminal where the user types
     pytest.param({"CLAUDECODE": "1"}, "", id="claudecode_ignored")])
-def test_ai_agent_only_in_remote_user_agent(monkeypatch, env, suffix):
+def test_ai_agent_in_conancenter_user_agent(monkeypatch, env, suffix):
     for var in ["AI_AGENT", *AGENT_ENV_VARS]:
         monkeypatch.delenv(var, raising=False)
     for var, value in env.items():
         monkeypatch.setenv(var, value)
     requester = ConanRequester(ConfDefinition())
-    rest_v2_methods = RestV2Methods("foo", None, requester, None, True)
+    rest_v2_methods = RestV2Methods("https://center2.conan.io", None, requester, None, True)
     remote_user_agent = rest_v2_methods.custom_headers.get("User-Agent", requester.user_agent)
     assert remote_user_agent == requester.user_agent + suffix
     assert "Agent/" not in requester.user_agent
