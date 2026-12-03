@@ -169,7 +169,7 @@ class ConanRequester:
         platform_info = "; ".join([" ".join([platform.system(), platform.release()]),
                                    "Python " + platform.python_version(),
                                    platform.machine()])
-        self._user_agent = "Conan/%s (%s)" % (__version__, platform_info)
+        self.user_agent = "Conan/%s (%s)" % (__version__, platform_info)
 
     @staticmethod
     def _get_retries(max_retries):
@@ -218,7 +218,7 @@ class ConanRequester:
 
         # Only set User-Agent if none was provided
         if not kwargs["headers"].get("User-Agent"):
-            kwargs["headers"]["User-Agent"] = self._user_agent
+            kwargs["headers"]["User-Agent"] = self.user_agent
 
         return kwargs
 

@@ -2,6 +2,7 @@ import textwrap
 from urllib.parse import urljoin
 from conan.api.output import Color, ConanOutput
 from conan.errors import ConanException
+from conan.internal.util.agents import ai_agent
 
 
 def _build_headers(token):
@@ -41,10 +42,14 @@ class ConanCenterProvider:
             raise ConanException("Missing authentication token. Please authenticate and retry.")
 
         result = {"data": {}, "error": None, "provider_url": None}
+        headers = _build_headers(self._token)
+        agent = ai_agent()
+        if agent:
+            headers["User-Agent"] = f"{self._session.user_agent} Agent/{agent}"
 
         for ref in refs:
             ConanOutput().info(f"Requesting vulnerability info for: {ref}")
-            response = self._session.post(self._query_url, headers=_build_headers(self._token),
+            response = self._session.post(self._query_url, headers=headers,
                                           json={"reference": str(ref)})
             if response.status_code == 200:
                 result["data"][str(ref)] = response.json().get("data", {}).get("query", {})

@@ -1,0 +1,19 @@
+import os
+import re
+
+# CLAUDECODE is not used because IDE extensions may also define it in the terminal where the
+# user types.
+AGENT_ENV_VARS = {"CLAUDE_CODE_CHILD_SESSION": "claude-code", "CODEX_SANDBOX": "codex",
+                  "CODEX_THREAD_ID": "codex", "CODEX_CI": "codex", "GEMINI_CLI": "gemini-cli",
+                  "COPILOT_CLI": "copilot-cli", "CURSOR_AGENT": "cursor-cli",
+                  "OPENCODE": "opencode"}
+
+
+def ai_agent():
+    name = os.getenv("AI_AGENT", "")  # Proposed standard, its value is the agent name
+    if re.fullmatch(r"[A-Za-z0-9_-]+", name):  # It can be sent in an HTTP header
+        return name
+    for var, agent in AGENT_ENV_VARS.items():
+        if os.getenv(var):
+            return agent
+    return None

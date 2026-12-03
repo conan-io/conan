@@ -22,6 +22,7 @@ from conan.internal.errors import AuthenticationException, ForbiddenException, N
 from conan.errors import ConanException
 from conan.api.model import PkgReference
 from conan.api.model import RecipeReference
+from conan.internal.util.agents import ai_agent
 from conan.internal.util.dates import from_iso8601_to_timestamp
 
 
@@ -79,6 +80,9 @@ class RestV2Methods:
     def __init__(self, remote_url, token, requester, config, verify_ssl, checksum_deploy=False):
         self.remote_url = remote_url
         self.custom_headers = {'X-Client-Anonymous-Id': _get_mac_digest()}
+        agent = ai_agent()
+        if agent:  # Only for remotes: source servers have rejected User-Agent changes (#9036)
+            self.custom_headers["User-Agent"] = f"{requester.user_agent} Agent/{agent}"
         self.requester = requester
         self._config = config
         self.verify_ssl = verify_ssl
