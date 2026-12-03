@@ -172,10 +172,7 @@ class ConanRequester:
                                    "Python " + platform.python_version(),
                                    platform.machine()])
         self._user_agent = "Conan/%s (%s)" % (__version__, platform_info)
-        self._conancenter_user_agent = self._user_agent
-        agent = ai_agent()
-        if agent:  # Only ConanCenter, to measure its use by agents without changing other servers
-            self._conancenter_user_agent += f" Agent/{agent}"
+        self._ai_agent = ai_agent()
 
     @staticmethod
     def _get_retries(max_retries):
@@ -224,9 +221,11 @@ class ConanRequester:
 
         # Only set User-Agent if none was provided
         if not kwargs["headers"].get("User-Agent"):
-            conancenter = urlparse(url).hostname in ("center2.conan.io", "audit.conan.io")
-            kwargs["headers"]["User-Agent"] = (self._conancenter_user_agent if conancenter
-                                               else self._user_agent)
+            user_agent = self._user_agent
+            # Only ConanCenter, to measure its use by agents without changing other servers
+            if self._ai_agent and urlparse(url).hostname in ("center2.conan.io", "audit.conan.io"):
+                user_agent += f" Agent/{self._ai_agent}"
+            kwargs["headers"]["User-Agent"] = user_agent
 
         return kwargs
 
