@@ -192,7 +192,12 @@ class GitRemotesResolver:
         conanfile_path = os.path.join(clone_folder, "conanfile.py")
         if not os.path.exists(conanfile_path):
             at_ref = f" (ref '{git_ref}')" if git_ref else ""
-            raise ConanException(f"conanfile.py not found at root of git repo '{url}'{at_ref}")
+            # Do not keep a clone without a recipe: it would be reused by later runs, even
+            # after the upstream repo adds the conanfile.py
+            rmdir(clone_folder)
+            raise ConanException(f"conanfile.py not found at root of git repo '{url}'{at_ref}. "
+                                 "The local clone was discarded, so a new install will clone "
+                                 "the repository again")
 
         # Hooks are intentionally skipped: git= is aimed at open-source /
         # community workflows that pull recipes straight from public github.com
