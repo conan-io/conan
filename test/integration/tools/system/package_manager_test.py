@@ -682,3 +682,58 @@ def test_tools_install_build_only_recorded_separately(build_only, key):
         context_mock.return_value = "host"
         Apt(conanfile).install(["cmake"])
     assert conanfile.system_requires == {"apt-get": {key: ["cmake"]}}
+
+
+def _apt_conanfile(mode):
+    conanfile = ConanFileMock()
+    conanfile.settings = Settings()
+    conanfile.conf.define("tools.system.package_manager:tool", "apt-get")
+    conanfile.conf.define("tools.system.package_manager:mode", mode)
+    return conanfile
+
+
+def test_tools_install_substitutes_forget_failures():
+    conanfile = _apt_conanfile("check")
+    with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
+        context_mock.return_value = "host"
+        tool = Apt(conanfile)
+
+        def fake_check(self, packages, *args, **kwargs):  # noqa
+            return ["a"] if packages == ["a"] else []
+        with patch.object(_SystemPackageManagerTool, 'check', fake_check):
+            tool.install_substitutes(["a"], ["b"])
+    assert conanfile.system_requires["apt-get"]["install"] == ["b"]
+    assert "a" not in conanfile.system_requires["apt-get"].get("missing", [])
+
+
+def test_tools_install_substitutes_all_fail_record_nothing():
+    conanfile = _apt_conanfile("check")
+    with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
+        context_mock.return_value = "host"
+        tool = Apt(conanfile)
+
+        def fake_check(self, packages, *args, **kwargs):  # noqa
+            return list(packages)
+        with patch.object(_SystemPackageManagerTool, 'check', fake_check):
+            with pytest.raises(ConanException):
+                tool.install_substitutes(["a"], ["b"])
+    assert conanfile.system_requires.get("apt-get", {}).get("install", []) == []
+    assert conanfile.system_requires.get("apt-get", {}).get("missing", []) == []
+
+
+@pytest.mark.parametrize("mode", ["check", "install"])
+def test_tools_install_failure_records_nothing(mode):
+    """ a failed install() that the recipe captures must not report the packages as required """
+    conanfile = _apt_conanfile(mode)
+    with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
+        context_mock.return_value = "host"
+        tool = Apt(conanfile)
+
+        def fake_check(self, packages, *args, **kwargs):  # noqa
+            return list(packages)
+        failing_run = MagicMock(side_effect=ConanException("install command failed"))
+        with patch.object(_SystemPackageManagerTool, 'check', fake_check), \
+                patch.object(_SystemPackageManagerTool, '_conanfile_run', failing_run):
+            with pytest.raises(ConanException):
+                tool.install(["a"])
+    assert conanfile.system_requires.get("apt-get", {}) == {}
