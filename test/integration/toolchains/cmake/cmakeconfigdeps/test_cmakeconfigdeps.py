@@ -175,7 +175,7 @@ def test_cmakeconfigdeps_recipe():
             "app/conanfile.py": conanfile})
     c.run("create dep")
     c.run("install app")
-    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
+    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
 
     # attribute generator
     conanfile = textwrap.dedent("""
@@ -188,7 +188,7 @@ def test_cmakeconfigdeps_recipe():
         """)
     c.save({"app/conanfile.py": conanfile}, clean_first=True)
     c.run("install app")
-    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
+    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
 
     # conanfile.txt
     conanfile = textwrap.dedent("""
@@ -199,7 +199,7 @@ def test_cmakeconfigdeps_recipe():
         """)
     c.save({"app/conanfile.txt": conanfile}, clean_first=True)
     c.run("install app")
-    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
+    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
 
 
 def test_system_wrappers():
