@@ -25,12 +25,14 @@ def test_requester_reinit():
 @pytest.mark.parametrize("env, agent", [
     ({"AI_AGENT": "claude-code_2-1-334_agent", "CLAUDE_CODE_CHILD_SESSION": "1"},
      "claude-code_2-1-334_agent"),
+    ({"AI_AGENT": "claude-code_2-1-336_agent", "CLAUDE_CODE_REMOTE": "true"},
+     "claude-code_2-1-336_agent-remote"),
     ({"AI_AGENT": "my agent/1.0", "CODEX_THREAD_ID": "abc"}, "codex"),
     ({"AI_AGENT": "a" * 65, "CODEX_THREAD_ID": "abc"}, "codex"),
     ({"AI_AGENT": "0", "CLAUDE_CODE_CHILD_SESSION": "1"}, None),
     ({"CLAUDECODE": "1"}, None)])  # IDE extensions may define it in the user's terminal
 def test_ai_agent(monkeypatch, env, agent):
-    for var in ["AI_AGENT", *AGENT_ENV_VARS]:
+    for var in ["AI_AGENT", "CLAUDE_CODE_REMOTE", *AGENT_ENV_VARS]:
         monkeypatch.delenv(var, raising=False)
     for var, value in env.items():
         monkeypatch.setenv(var, value)
@@ -39,6 +41,7 @@ def test_ai_agent(monkeypatch, env, agent):
 
 def test_ai_agent_only_in_conancenter_user_agent(monkeypatch):
     monkeypatch.setenv("AI_AGENT", "my-agent")
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
     requester = ConanRequester(ConfDefinition())
     urls = ["https://center2.conan.io/v2/ping", "https://audit.conan.io/",
             "https://myserver.com/artifactory/api/conan/conan/v2/ping"]
