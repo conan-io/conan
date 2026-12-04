@@ -18,7 +18,7 @@ def pkglist(conan_api: ConanAPI, parser, *args):  # noqa
                               "html": list_packages_html})
 def pkglist_find_remote(conan_api, parser, subparser, *args):
     """
-    (Experimental) Find the remotes of a list of packages in the cache
+    (Preview) Find the remotes of a list of packages in the cache
     """
     subparser.add_argument('list', help="Input package list")
     subparser.add_argument("-r", "--remote", default=None, action="append",
@@ -44,7 +44,7 @@ def pkglist_find_remote(conan_api, parser, subparser, *args):
                               "html": list_packages_html})
 def pkglist_merge(conan_api, parser, subparser, *args):
     """
-    (Experimental) Merge several package lists into a single one
+    (Preview) Merge several package lists into a single one
     """
     subparser.add_argument("-l", "--list", help="Package list file", action="append")
     args = parser.parse_args(*args)

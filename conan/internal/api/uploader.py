@@ -82,16 +82,16 @@ class UploadUpstreamChecker:
 
 def get_compress_level(compressformat, global_conf):
     if compressformat == "xz":
-        msg = ("The 'xz' compression is experimental. "
+        msg = ("The 'xz' compression is in preview. "
                "Consumers using older Conan versions will not be able to install these packages. "
                "Feedback is welcome, please report any issues as GitHub tickets.")
-        ConanOutput().warning(msg, warn_tag="experimental")
+        ConanOutput().warning(msg)
     elif compressformat == "zst":
-        msg = ("The 'zst' compression is experimental. "
+        msg = ("The 'zst' compression is in preview. "
                "Consumers installing packages created with this format must use Python >= 3.14. "
                "Consumers using older Conan or Python versions will not be able to install these "
                "packages. Feedback is welcome, please report any issues as GitHub tickets.")
-        ConanOutput().warning(msg, warn_tag="experimental")
+        ConanOutput().warning(msg)
 
     if compressformat == "zst" and sys.version_info.minor < 14:
         raise ConanException("The 'core.upload:compression_format=zst' is only for Python>=3.14")

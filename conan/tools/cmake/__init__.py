@@ -10,7 +10,7 @@ def CMakeDeps(conanfile):  # noqa
         conanfile.output.warning("On the fly replacement of CMakeDeps by CMakeConfigDeps generator, "
                                  "because 'tools.cmake.cmakedeps:new' incubating conf activated. "
                                  "This conf is incubating and will break in next releases. "
-                                 "CMakeConfigDeps is now experimental and can be used as such in "
+                                 "CMakeConfigDeps is now in preview and can be used as such in "
                                  "recipes.")
         return CMakeConfigDeps(conanfile)
     from conan.tools.cmake.cmakedeps.cmakedeps import CMakeDeps as _CMakeDeps
