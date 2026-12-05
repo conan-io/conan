@@ -209,3 +209,20 @@ def test_vcvars_arm64ec_llvm_lib_wrapper(arch, expected):
         sh_wrapper = client.load("conanvcvars_arm64ec/llvm-lib")
         assert "llvm-lib.exe %* -machine:ARM64EC" in bat_wrapper
         assert 'exec llvm-lib.exe "$@" -machine:ARM64EC' in sh_wrapper
+
+
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
+@pytest.mark.parametrize("arch_build, vcvars_arch", [("x86_64", "amd64_arm64"),
+                                                     ("x86", "x86_arm64"),
+                                                     ("armv8", "arm64")])
+def test_vcvars_arm64ec_build_arch(arch_build, vcvars_arch):
+    """ ARM64EC uses the ARM64 tools, also in a native Windows ARM64 machine """
+    client = TestClient(path_with_spaces=False)
+    client.save({"conanfile.txt": "[generators]\nVCVars"})
+    client.run(f'install . -s:b arch={arch_build} -s:h os=Windows -s:h arch=arm64ec '
+               '-s:h compiler=msvc -s:h compiler.version=194 -s:h compiler.runtime=dynamic '
+               '-c tools.microsoft.msbuild:installation_path=C:/')
+
+    vcvars = client.load("conanvcvars.bat")
+    assert f'vcvarsall.bat"  {vcvars_arch}' in vcvars
+    assert 'set "CL=%CL% -arm64EC"' in vcvars

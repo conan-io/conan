@@ -196,7 +196,8 @@ def _arm64ec_environment(conanfile):
     - _LINK_ and _LIB_ are appended, so they have priority over an ARM64 machine type that the
       build system might define
 
-    The dash form is used because the MSYS2 path conversion would mangle "/arm64EC".
+    The dash form is used because AutotoolsToolchain runs cl from a bash shell, whose path
+    conversion would mangle "/arm64EC".
     """
     content = textwrap.dedent("""\
         set "CL=%CL% -arm64EC"
@@ -205,7 +206,8 @@ def _arm64ec_environment(conanfile):
         """)
     if conanfile.settings.get_safe("compiler") == "clang":
         # llvm-lib doesn't read arguments from the environment. These wrappers, first in the
-        # PATH, add the machine type: one for cmd and nmake, one for the msys2 and cygwin shells.
+        # PATH, add the machine type: one for cmd and nmake, one for the msys2 and cygwin shells
+        # (libtool calls "ar-lib llvm-lib" from bash, which doesn't run the .bat one).
         # The explicit ".exe" skips the wrappers and finds the real tool in the PATH
         folder = f"{CONAN_VCVARS}_arm64ec"
         path = os.path.join(conanfile.generators_folder, folder)
@@ -385,12 +387,14 @@ def _vcvars_arch(conanfile):
         arch = {'x86': 'x86',
                 'x86_64': 'x86_amd64',
                 'armv7': 'x86_arm',
-                'armv8': 'x86_arm64'}.get(arch_host)
+                'armv8': 'x86_arm64',
+                'arm64ec': 'x86_arm64'}.get(arch_host)
     elif arch_build == 'armv8':
         arch = {'x86': 'arm64_x86',
                 'x86_64': 'arm64_x64',
                 'armv7': 'arm64_arm',
-                'armv8': 'arm64'}.get(arch_host)
+                'armv8': 'arm64',
+                'arm64ec': 'arm64'}.get(arch_host)
 
     if not arch:
         raise ConanException('vcvars unsupported architectures %s-%s' % (arch_build, arch_host))
