@@ -1,9 +1,11 @@
+import os
 from unittest import mock
 from unittest.mock import patch
 import pytest
 
 from conan.internal.api.detect.detect_api import detect_suncc_compiler, \
-    detect_intel_compiler, detect_emcc_compiler, detect_default_compiler
+    detect_intel_compiler, detect_emcc_compiler, detect_default_compiler, default_compiler_version, \
+    detect_intel_compiler_mode
 from conan.internal.api.profile.detect import detect_defaults_settings
 from conan.internal.model.version import Version
 from conan.test.utils.mocks import RedirectedTestOutput
@@ -115,3 +117,51 @@ def test_detect_compiler(function, version_return, expected_version):
                     mock.MagicMock(return_value=(0, version_return))):
         ret = function()
         assert ret == expected_version
+
+
+@pytest.mark.parametrize("output,expected", [
+    ("Intel C++ Compiler 2026.2.1 Build 20261118", "2026.2"),
+    ("Intel C++ Compiler 2025.0.4", "2025.0"),
+    ("Intel C++ Compiler 2030.12.3", "2030.12"),
+    ("Intel C++ Compiler 2026", "2026"),
+])
+def test_detect_intel_version(output, expected):
+    with mock.patch("conan.internal.api.detect.detect_api.detect_runner", return_value=(0, output)):
+        compiler, version, executable = detect_intel_compiler()
+    assert compiler == "intel-cc"
+    assert executable == "icx"
+    assert str(version) == expected
+
+
+@pytest.mark.parametrize("version,expected", [
+    ("2026.2.1", "2026.2"),
+    ("2025.0.4", "2025.0"),
+    ("2030.12.3", "2030.12"),
+    ("2026", "2026"),
+])
+def test_default_intel_compiler_version(version, expected):
+    assert str(default_compiler_version("intel-cc", Version(version))) == expected
+
+
+@pytest.mark.parametrize("executable,cxx,expected", [
+    ("icx", None, "icx"),
+    ("icpx", None, "icx"),
+    ('"ICX-CL.EXE"', None, "icx"),
+    (os.path.join("compiler directory", "icx.exe"), None, "icx"),
+    ("icx", os.path.join("compiler directory", "dpcpp.exe"), "dpcpp"),
+    ("dpcpp", None, "dpcpp"),
+    ("dpcpp-cl.exe", None, "dpcpp"),
+    ("custom-icx", None, None),
+])
+def test_detect_intel_compiler_mode(executable, cxx, expected):
+    with environment_update({"CXX": cxx}):
+        assert detect_intel_compiler_mode(executable) == expected
+
+
+def test_other_compilers_do_not_get_intel_mode():
+    with mock.patch("conan.internal.api.profile.detect.detect_default_compiler",
+                    return_value=("clang", Version("18"), "clang")), \
+            mock.patch("conan.internal.api.profile.detect.detect_libcxx", return_value=None), \
+            environment_update({"CXX": "dpcpp"}):
+        result = dict(detect_defaults_settings())
+    assert "compiler.mode" not in result

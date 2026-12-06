@@ -397,6 +397,28 @@ def default_cstd(compiler, compiler_version):
     return default
 
 
+def _intel_driver_mode(executable):
+    if not executable:
+        return None
+    driver = os.path.basename(executable.strip('"')).lower()
+    if driver.endswith(".exe"):
+        driver = driver[:-4]
+    if driver in ("icx", "icpx", "icx-cl", "icx-cc"):
+        return "icx"
+    if driver in ("dpcpp", "dpcpp-cl"):
+        return "dpcpp"
+    return None
+
+
+def detect_intel_compiler_mode(compiler_exe):
+    mode = _intel_driver_mode(compiler_exe)
+    if mode == "icx" and _intel_driver_mode(os.environ.get("CXX")) == "dpcpp":
+        return "dpcpp"
+    if mode is None:
+        ConanOutput(scope="detect_api").warning(
+            f"Couldn't determine Intel compiler mode from '{compiler_exe}'")
+    return mode
+
 def detect_default_compiler():
     """
         find the default compiler on the build machine
@@ -424,7 +446,7 @@ def detect_default_compiler():
                 output.error("%s detected as a frontend using apple-clang. "
                              "Compiler not supported" % command)
             return gcc, gcc_version, compiler_exe
-        if "icpx" in command or "icx" in command:
+        if "icpx" in command or "icx" in command or _intel_driver_mode(command) == "dpcpp":
             intel, intel_version, compiler_exe = detect_intel_compiler(command)
             return intel, intel_version, compiler_exe
         if platform.system() == "SunOS" and command.lower() == "cc":
@@ -529,7 +551,7 @@ def detect_intel_compiler(compiler_exe="icx"):
         if ret != 0:
             return None, None, None
         compiler = "intel-cc"
-        installed_version = re.search(r"(202[0-9]+(\.[0-9])?)", out).group()
+        installed_version = re.search(r"(20[0-9]{2}(\.[0-9]+)?)", out).group()
         if installed_version:
             ConanOutput(scope="detect_api").info("Found %s %s" % (compiler, installed_version))
             return compiler, Version(installed_version), compiler_exe
@@ -652,8 +674,8 @@ def default_compiler_version(compiler, version):
         return major
     elif compiler == "msvc":
         return major
-    elif compiler == "intel-cc":
-        return major
+    elif compiler == "intel-cc" and len(tokens) > 1:
+        return Version(f"{major}.{minor}")
     return version
 
 

@@ -1,6 +1,7 @@
 from conan.api.output import ConanOutput
 from conan.internal.api.detect.detect_api import detect_os, detect_arch, default_msvc_runtime, \
-    detect_libcxx, detect_cppstd, detect_default_compiler, default_compiler_version
+    detect_libcxx, detect_cppstd, detect_default_compiler, default_compiler_version, \
+    detect_intel_compiler_mode
 
 
 def detect_defaults_settings():
@@ -22,6 +23,10 @@ def detect_defaults_settings():
 
     result.append(("compiler", compiler))
     result.append(("compiler.version", default_compiler_version(compiler, version)))
+    if compiler == "intel-cc":
+        mode = detect_intel_compiler_mode(compiler_exe)
+        if mode:
+            result.append(("compiler.mode", mode))
 
     runtime, runtime_version = default_msvc_runtime(compiler)
     if runtime:
