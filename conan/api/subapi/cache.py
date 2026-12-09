@@ -20,7 +20,7 @@ from conan.api.model import RecipeReference
 from conan.internal.api.uploader import PackagePreparator
 from conan.internal.rest.pkg_sign import PkgSignaturesPlugin
 from conan.internal.util.dates import revision_timestamp_now
-from conan.internal.util.files import rmdir, mkdir, remove, save
+from conan.internal.util.files import rmdir, mkdir, remove, save, is_dirty
 
 
 class CacheAPI:
@@ -151,7 +151,9 @@ class CacheAPI:
 
         If the recipe implements the :ref:`finalize() <reference_conanfile_methods_finalize>`
         method and it has already been executed, the path of the finalized folder is returned
-        instead.
+        instead. If that ``finalize()`` failed or was interrupted, its folder is still returned,
+        with a warning, as its contents can be incomplete. The next install will remove it and
+        run ``finalize()`` again.
 
         This folder is exclusively for **read-only** access, typically for debugging purposes,
         it is completely forbidden to modify any of its contents.
@@ -165,8 +167,14 @@ class CacheAPI:
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         pref = _resolve_latest_pref(cache, pref)
         ref_layout = cache.pkg_layout(pref)
-        if os.path.exists(ref_layout.finalize()):
-            return ref_layout.finalize()
+        finalize_folder = ref_layout.finalize()
+        if os.path.exists(finalize_folder):
+            if is_dirty(finalize_folder):
+                # The path is also in the message, as core:warnings_as_errors can raise it
+                ConanOutput().warning(f"{pref}: finalize() failed or was interrupted, its folder "
+                                      f"can be incomplete: {finalize_folder}. The next install "
+                                      "will remove it and run finalize() again", warn_tag="risk")
+            return finalize_folder
         return _check_folder_existence(pref, "package", ref_layout.package())
 
     def check_integrity(self, package_list, return_pkg_list=False):
