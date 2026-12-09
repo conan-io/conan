@@ -113,8 +113,6 @@ class TestBasicLocalFlows:
 
         tc.run("install --requires=pkg/1.0 -c user.test:fail_finalize=True", assert_error=True)
         assert "Finalize failed!" in tc.out
-        assert ("finalize() failed, its incomplete folder is kept for inspection: "
-                f"{finalize_folder}") in tc.out
         assert is_dirty(finalize_folder)
         assert os.listdir(finalize_folder) == ["partial.txt"]
         tc.run(f"cache path {layout.reference}")
@@ -164,8 +162,8 @@ class TestBasicLocalFlows:
                f"{layout.finalize()}" in tc.out
 
     def test_failed_finalize_warnings_as_errors(self, failing_client):
-        """ core:warnings_as_errors must not hide the finalize() error, and must not leave the
-        package failing on every install with a dirty finalize folder
+        """ core:warnings_as_errors must not hide the finalize() error, nor make the next install
+        fail when it removes the dirty finalize folder
         """
         tc = failing_client
         layout = tc.created_layout()
@@ -174,12 +172,10 @@ class TestBasicLocalFlows:
 
         tc.run("install --requires=pkg/1.0 -c user.test:fail_finalize=True", assert_error=True)
         assert "Finalize failed!" in tc.out
-        # The warning about the removed dirty folder is an error now, but it is removed already
-        tc.run("install --requires=pkg/1.0", assert_error=True)
-        assert "Removed dirty finalize folder of a failed or interrupted finalize()" in tc.out
-        assert not is_dirty(layout.finalize())
         tc.run("install --requires=pkg/1.0")
+        assert "Removed dirty finalize folder of a failed or interrupted finalize()" in tc.out
         assert "pkg/1.0: Calling finalize()" in tc.out
+        assert not is_dirty(layout.finalize())
         assert os.path.isfile(os.path.join(layout.finalize(), "finalized.txt"))
 
     def test_finalize_moves_from_package(self):

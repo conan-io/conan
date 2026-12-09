@@ -505,20 +505,15 @@ class BinaryInstaller:
             if is_dirty(finalize_folder):
                 rmdir(finalize_folder)
                 clean_dirty(finalize_folder)
-                conanfile.output.warning(f"Removed dirty finalize folder of a failed or "
-                                         f"interrupted finalize(): {finalize_folder}")
+                conanfile.output.info(f"Removed dirty finalize folder of a failed or "
+                                      f"interrupted finalize(): {finalize_folder}")
             if not os.path.exists(finalize_folder):
                 set_dirty(finalize_folder)
                 mkdir(finalize_folder)
                 conanfile.output.highlight("Calling finalize()")
-                try:
-                    with conanfile_exception_formatter(conanfile, "finalize"):
-                        with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
-                                                   'finalize'):
-                            conanfile.finalize()
-                except Exception:
-                    conanfile.output.error(f"finalize() failed, its incomplete folder is kept for "
-                                           f"inspection: {finalize_folder}", error_type="exception")
-                    raise
+                with conanfile_exception_formatter(conanfile, "finalize"):
+                    with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
+                                               'finalize'):
+                        conanfile.finalize()
                 clean_dirty(finalize_folder)
                 conanfile.output.success(f"Finalized folder {finalize_folder}")
