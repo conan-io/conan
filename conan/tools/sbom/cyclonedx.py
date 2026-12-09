@@ -5,13 +5,15 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
                   **kwargs):
     """
     (Preview) Generate cyclone 1.4 SBOM with JSON format
+
     Creates a CycloneDX 1.4 Software Bill of Materials (SBOM) from a given dependency graph.
 
     :param conanfile: The conanfile instance.
     :param name: Custom name for the metadata field.
     :param add_build: Include build dependencies.
     :param add_tests: Include test dependencies.
-    :param extra_info: Extra CycloneDX component fields, keyed by name, name/version
+    :param extra_info: Extra CycloneDX component fields, keyed by ``name``,
+        ``name/version``, ``name/version@user/channel``, ``purl`` or ``bom-ref``.
     :param kwargs: Additional keyword arguments.
     :return: The generated CycloneDX 1.4 document as a string.
 
@@ -99,13 +101,15 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
                   **kwargs):
     """
     (Preview) Generate cyclone 1.6 SBOM with JSON format
+
     Creates a CycloneDX 1.6 Software Bill of Materials (SBOM) from a given dependency graph.
 
     :param conanfile: The conanfile instance.
     :param name: Custom name for the metadata field.
     :param add_build: Include build dependencies.
     :param add_tests: Include test dependencies.
-    :param extra_info: Extra CycloneDX component fields, keyed by name, name/version
+    :param extra_info: Extra CycloneDX component fields, keyed by ``name``,
+        ``name/version``, ``name/version@user/channel``, ``purl`` or ``bom-ref``.
     :param kwargs: Additional keyword arguments.
     :return: The generated CycloneDX 1.6 document as a string.
 
