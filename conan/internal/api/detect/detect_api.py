@@ -281,10 +281,15 @@ def default_msvc_runtime(compiler):
         return None, None
     if compiler == "clang":
         # It could be LLVM/Clang with VS runtime or Msys2 with libcxx
-        ConanOutput(scope="detect_api").warning("Assuming LLVM/Clang in Windows with VS 17 2022")
+        # Use the runtime of the newest installed Visual Studio, falling back to VS 17 2022
+        ide_version = _detect_vs_ide_version()
+        runtime_version = {"18": "v145", "17": "v143", "16": "v142",
+                           "15": "v141"}.get(str(ide_version), "v143")
+        ConanOutput(scope="detect_api").warning(f"Assuming LLVM/Clang in Windows with VS "
+                                                f"runtime {runtime_version}")
         ConanOutput(scope="detect_api").warning("If Msys2/Clang need to remove compiler.runtime* "
                                                 "and define compiler.libcxx")
-        return "dynamic", "v143"
+        return "dynamic", runtime_version
     elif compiler == "msvc":
         # Add default mandatory fields for MSVC compiler
         return "dynamic", None
