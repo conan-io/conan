@@ -93,15 +93,15 @@ class UploadAPI:
         per recipe based on the ``core.upload:parallel`` conf.
 
         The steps that this method performs are:
-            - if ``check_integrity`` is ``True``, calls ``conan_api.cache.check_integrity`` to
-              ensure the packages are not corrupted
-            - checks the upload policy of the recipes
-                - (if it is ``"skip"``, it will not upload the binaries, but will still upload
-                  the recipe)
-            - checks which revisions already exist in the server so that it can skip the upload
-            - prepares the artifacts to upload (compresses the conan_package.tgz)
-            - executes the actual upload
-            - uploads associated sources backups if any
+
+        - if ``check_integrity`` is ``True``, calls ``conan_api.cache.check_integrity`` to
+          ensure the packages are not corrupted
+        - checks the upload policy of the recipes (if it is ``"skip"``, it will not upload the
+          binaries, but will still upload the recipe)
+        - checks which revisions already exist in the server so that it can skip the upload
+        - prepares the artifacts to upload (compresses the conan_package.tgz)
+        - executes the actual upload
+        - uploads associated sources backups if any
 
         :param package_list: A PackagesList object with the recipes and packages to upload.
         :param remote: The remote to upload the packages to.

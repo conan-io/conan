@@ -148,7 +148,7 @@ class _SystemPackageManagerTool:
         ``libxcb`` for ``Apt`` is named ``libxcb-util-dev`` in Ubuntu >= 15.0 and ``libxcb-util0-dev``
         for other versions. You can call to:
 
-           .. code-block:: python
+        .. code-block:: python
 
             # will install the first list of packages that succeeds in the installation
             Apt.install_substitutes(["libxcb-util-dev"], ["libxcb-util0-dev"])

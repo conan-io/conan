@@ -81,6 +81,7 @@ class Qbs:
         Wraps the ``qbs resolve`` call.
         If QbsDeps generator is used, this will also set the necessary properites of the Qbs
         "conan" module provider automatically adding dependencies to the project.
+
         :param parallel: Whether to use multi-threaded resolving. Defaults to ``True``.
         """
         generators_folder = self._conanfile.generators_folder

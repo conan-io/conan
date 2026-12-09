@@ -31,9 +31,9 @@ class LockfileAPI:
 
         If lockfile is not defined, it will still look for a default conan.lock:
 
-         - if conanfile_path is defined, it will be besides it
-         - if conanfile_path is not defined, the default conan.lock should be in cwd
-         - if the default conan.lock cannot be found, it is not an error
+        - if conanfile_path is defined, it will be besides it
+        - if conanfile_path is not defined, the default conan.lock should be in cwd
+        - if the default conan.lock cannot be found, it is not an error
 
 
         :param partial: If the obtained lockfile will allow partial resolving
