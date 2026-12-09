@@ -68,6 +68,10 @@ def architecture_flag(conanfile):
                 return '-maix32'
             elif arch in ['ppc64']:
                 return '-maix64'
+    elif compiler == "msvc":
+        # ARM64EC is a compiler mode, vcvars only activates the ARM64 environment
+        if arch == "arm64ec":
+            return "-arm64EC"
     elif compiler == "intel-cc":
         # https://software.intel.com/en-us/cpp-compiler-developer-guide-and-reference-m32-m64-qm32-qm64
         if arch == "x86":
