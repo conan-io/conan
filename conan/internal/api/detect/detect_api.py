@@ -410,7 +410,7 @@ def _intel_driver_mode(executable):
     return None
 
 
-def detect_intel_compiler_mode(compiler_exe):
+def default_intel_compiler_mode(compiler_exe):
     mode = _intel_driver_mode(compiler_exe)
     if mode == "icx" and _intel_driver_mode(os.environ.get("CXX")) == "dpcpp":
         return "dpcpp"
@@ -551,7 +551,7 @@ def detect_intel_compiler(compiler_exe="icx"):
         if ret != 0:
             return None, None, None
         compiler = "intel-cc"
-        installed_version = re.search(r"(20[0-9]{2}(\.[0-9]+)?)", out).group()
+        installed_version = re.search(r"(202[0-9]+(\.[0-9])?)", out).group()
         if installed_version:
             ConanOutput(scope="detect_api").info("Found %s %s" % (compiler, installed_version))
             return compiler, Version(installed_version), compiler_exe
