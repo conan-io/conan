@@ -6,7 +6,7 @@ import sys
 import tarfile
 import time
 
-from conan.api.output import ConanOutput
+from conan.api.output import ConanOutput, Color
 from conan.internal.source import retrieve_exports_sources
 from conan.internal.errors import NotFoundException
 from conan.errors import ConanException
@@ -232,7 +232,7 @@ class PackagePreparator:
             file_name = filename + extension
             package_file = os.path.join(download_folder, file_name)
             if is_dirty(package_file):
-                output.warning(f"Removing {file_name}, marked as dirty")
+                output.info(f"Removing {file_name}, marked as dirty", fg=Color.YELLOW)
                 os.remove(package_file)
                 clean_dirty(package_file)
             if os.path.isfile(package_file):

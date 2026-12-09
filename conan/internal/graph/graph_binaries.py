@@ -60,8 +60,8 @@ class GraphBinariesAnalyzer:
         with package_layout.package_lock():
             assert node.recipe != RECIPE_EDITABLE, "Editable package shouldn't reach this code"
             if package_layout.package_is_dirty():
-                node.conanfile.output.warning("Package binary is corrupted, "
-                                              "removing: %s" % node.package_id)
+                node.conanfile.output.info("Package binary is corrupted, "
+                                           "removing: %s" % node.package_id, fg=Color.YELLOW)
                 # Remove it from the DB too, so the caller gets the previous revision, or none
                 self._cache.remove_package_layout(package_layout)
                 return True

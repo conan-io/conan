@@ -30,7 +30,7 @@ class TestSourceDirty:
 
         # The install also removes corrupted source folder before proceeding, then call source
         client.run("install --requires=pkg/1.0 --build=missing", assert_error=True)
-        assert "pkg/1.0: WARN: Trying to remove corrupted source folder" in client.out
+        assert "pkg/1.0: Trying to remove corrupted source folder" in client.out
         assert "ERROR: pkg/1.0: Error in source() method, line 6" in client.out
 
         # This creates a new revision that doesn't need removal, different source folder
