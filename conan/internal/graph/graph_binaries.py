@@ -55,15 +55,15 @@ class GraphBinariesAnalyzer:
             node.prev = None
             return True
 
-    @staticmethod
-    def _evaluate_clean_pkg_folder_dirty(node, package_layout):
+    def _evaluate_clean_pkg_folder_dirty(self, node, package_layout):
         # Check if dirty, to remove it
         with package_layout.package_lock():
             assert node.recipe != RECIPE_EDITABLE, "Editable package shouldn't reach this code"
             if package_layout.package_is_dirty():
                 node.conanfile.output.warning("Package binary is corrupted, "
                                               "removing: %s" % node.package_id)
-                package_layout.package_remove()
+                # Remove it from the DB too, so the caller gets the previous revision, or none
+                self._cache.remove_package_layout(package_layout)
                 return True
 
     # check through all the selected remotes:
