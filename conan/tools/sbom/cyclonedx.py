@@ -17,7 +17,7 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
 
     Example usage::
 
-        cyclonedx_1_4(conanfile, name="custom_name", add_build=True, add_test=True, **kwargs)
+        cyclonedx_1_4(conanfile, name="custom_name", add_build=True, add_tests=True, **kwargs)
     """
     import uuid
     import time
@@ -111,7 +111,7 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
 
     Example usage::
 
-        cyclonedx_1_6(conanfile, name="custom_name", add_build=True, add_test=True, **kwargs)
+        cyclonedx_1_6(conanfile, name="custom_name", add_build=True, add_tests=True, **kwargs)
     """
     import uuid
     import time
