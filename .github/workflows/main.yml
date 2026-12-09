@@ -366,6 +366,7 @@ jobs:
         if: matrix.package == 'conan'
         run: |
           conan --version
+          conan skill show  # the skill .md files are package data, not modules
           conan profile detect --force
           mkdir -p /tmp/sample && cd /tmp/sample
           conan new cmake_lib -d name=x -d version=1.0 -f

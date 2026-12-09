@@ -32,6 +32,9 @@ def _run_bin(pyinstaller_path):
     retcode = os.system(conan_bin)
     if retcode != 0:
         raise Exception("Binary not working")
+    # The skill files are data, not modules, and are only in the binary through --add-data
+    if os.system(f"{conan_bin} skill show") != 0:
+        raise Exception("Binary not working: missing skill files")
 
 
 def _windows_version_file(version):
@@ -129,6 +132,7 @@ def pyinstall(source_folder, onefile=False):
     # inclusion of full conan package (with exclusion of irrelevant modules)
     command_args.append("--collect-submodules=conan")
     command_args.append("--exclude-module=conan.test.*")
+    command_args.append(f"--add-data={os.path.join(source_folder, 'conan', 'skills')}:conan/skills")
 
     command_args.extend(f"--hidden-import={name}" for name in hidden_imports)
 

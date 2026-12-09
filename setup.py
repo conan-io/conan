@@ -125,6 +125,7 @@ setup(
     # have to be included in MANIFEST.in as well.
     package_data={
         'conans': ['*.txt'],
+        'conan': ['skills/*/*.md', 'skills/*/references/*.md'],
     },
 
     # Although 'package_data' is the preferred approach, in some case you may
