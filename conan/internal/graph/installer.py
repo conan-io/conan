@@ -504,7 +504,13 @@ class BinaryInstaller:
     def _call_finalize_method(conanfile, finalize_folder):
         if hasattr(conanfile, "finalize"):
             conanfile.folders.set_finalize_folder(finalize_folder)
+            if is_dirty(finalize_folder):
+                rmdir(finalize_folder)
+                clean_dirty(finalize_folder)
+                conanfile.output.info(f"Removed dirty finalize folder of a failed or "
+                                      f"interrupted finalize(): {finalize_folder}")
             if not os.path.exists(finalize_folder):
+                set_dirty(finalize_folder)
                 mkdir(finalize_folder)
                 conanfile.output.highlight("Calling finalize()")
                 # Like the other cache methods, run inside its cache folder and never in the
@@ -515,5 +521,5 @@ class BinaryInstaller:
                         with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
                                                    'finalize'):
                             conanfile.finalize()
-
+                clean_dirty(finalize_folder)
                 conanfile.output.success(f"Finalized folder {finalize_folder}")

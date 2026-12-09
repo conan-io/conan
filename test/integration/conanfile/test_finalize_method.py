@@ -9,7 +9,7 @@ import pytest
 from conan.test.assets.genconanfile import GenConanfile
 
 from conan.test.utils.tools import TestClient
-from conan.internal.util.files import load, save, rmdir
+from conan.internal.util.files import load, save, rmdir, is_dirty, set_dirty
 
 conanfile_dep = textwrap.dedent("""
     import os
@@ -126,6 +126,104 @@ class TestBasicLocalFlows:
         assert full_commands and not any("conanbuild" in line for line in full_commands)
         assert os.path.isfile(os.path.join(layout.finalize(), "finalized.txt"))
         assert not os.path.exists(os.path.join(tc.current_folder, "finalized.txt"))
+
+    @pytest.fixture
+    def failing_client(self):
+        tc = TestClient()
+        tc.save({"conanfile.py": textwrap.dedent("""
+            import os
+            from conan import ConanFile
+            from conan.tools.files import save
+
+            class Pkg(ConanFile):
+                name = "pkg"
+                version = "1.0"
+
+                def finalize(self):
+                    save(self, os.path.join(self.package_folder, "partial.txt"), "")
+                    if self.conf.get("user.test:fail_finalize", check_type=bool):
+                        raise Exception("Finalize failed!")
+                    save(self, os.path.join(self.package_folder, "finalized.txt"), "")
+            """)})
+        tc.run("create .")
+        return tc
+
+    def test_failed_finalize_is_retried(self, failing_client):
+        """ A finalize() that raised must not leave a finalize folder that later installs use
+        as if it was complete. It is kept for inspection until the next install runs finalize()
+        again
+        """
+        tc = failing_client
+        layout = tc.created_layout()
+        finalize_folder = layout.finalize()
+        rmdir(finalize_folder)
+
+        tc.run("install --requires=pkg/1.0 -c user.test:fail_finalize=True", assert_error=True)
+        assert "Finalize failed!" in tc.out
+        assert is_dirty(finalize_folder)
+        assert os.listdir(finalize_folder) == ["partial.txt"]
+        tc.run(f"cache path {layout.reference}")
+        assert tc.stdout.strip() == finalize_folder
+        assert "finalize() failed or was interrupted, its folder can be incomplete" in tc.stderr
+
+        tc.run("install --requires=pkg/1.0")
+        assert ("Removed dirty finalize folder of a failed or interrupted finalize(): "
+                f"{finalize_folder}") in tc.out
+        assert "pkg/1.0: Calling finalize()" in tc.out
+        assert not is_dirty(finalize_folder)
+        assert os.path.isfile(os.path.join(finalize_folder, "finalized.txt"))
+        tc.run(f"cache path {layout.reference}")
+        assert tc.stdout.strip() == finalize_folder
+        assert "finalize() failed" not in tc.stderr
+
+    def test_interrupted_finalize_is_retried(self, failing_client):
+        """ Same if the process was killed while running finalize(), so no exception handling
+        could run: the folder is left dirty and the next install removes it
+        """
+        tc = failing_client
+        layout = tc.created_layout()
+        finalize_folder = layout.finalize()
+        os.remove(os.path.join(finalize_folder, "finalized.txt"))
+        set_dirty(finalize_folder)
+
+        tc.run(f"cache path {layout.reference}")
+        assert tc.stdout.strip() == finalize_folder
+        assert "finalize() failed or was interrupted, its folder can be incomplete" in tc.stderr
+        tc.run("install --requires=pkg/1.0")
+        assert ("Removed dirty finalize folder of a failed or interrupted finalize(): "
+                f"{finalize_folder}") in tc.out
+        assert "pkg/1.0: Calling finalize()" in tc.out
+        assert not is_dirty(finalize_folder)
+        assert os.path.isfile(os.path.join(finalize_folder, "finalized.txt"))
+
+    def test_dirty_finalize_cache_path_risk(self, failing_client):
+        """ The cache path warning for a dirty finalize folder is a "risk" one, so users can make
+        it fail, and its error still shows the folder to inspect
+        """
+        tc = failing_client
+        layout = tc.created_layout()
+        set_dirty(layout.finalize())
+        tc.save_home({"global.conf": "core:warnings_as_errors=['risk']"})
+        tc.run(f"cache path {layout.reference}", assert_error=True)
+        assert "finalize() failed or was interrupted, its folder can be incomplete: " \
+               f"{layout.finalize()}" in tc.out
+
+    def test_failed_finalize_warnings_as_errors(self, failing_client):
+        """ core:warnings_as_errors must not hide the finalize() error, nor make the next install
+        fail when it removes the dirty finalize folder
+        """
+        tc = failing_client
+        layout = tc.created_layout()
+        rmdir(layout.finalize())
+        tc.save_home({"global.conf": "core:warnings_as_errors=['*']"})
+
+        tc.run("install --requires=pkg/1.0 -c user.test:fail_finalize=True", assert_error=True)
+        assert "Finalize failed!" in tc.out
+        tc.run("install --requires=pkg/1.0")
+        assert "Removed dirty finalize folder of a failed or interrupted finalize()" in tc.out
+        assert "pkg/1.0: Calling finalize()" in tc.out
+        assert not is_dirty(layout.finalize())
+        assert os.path.isfile(os.path.join(layout.finalize(), "finalized.txt"))
 
     def test_finalize_moves_from_package(self):
         client = TestClient()
