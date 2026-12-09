@@ -446,7 +446,7 @@ def detect_default_compiler():
                 output.error("%s detected as a frontend using apple-clang. "
                              "Compiler not supported" % command)
             return gcc, gcc_version, compiler_exe
-        if "icpx" in command or "icx" in command or _intel_driver_mode(command) == "dpcpp":
+        if _intel_driver_mode(command) is not None:
             intel, intel_version, compiler_exe = detect_intel_compiler(command)
             return intel, intel_version, compiler_exe
         if platform.system() == "SunOS" and command.lower() == "cc":
