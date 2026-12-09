@@ -15,7 +15,7 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
     :param extra_info: Extra CycloneDX component fields, keyed by ``name``,
         ``name/version``, ``name/version@user/channel``, ``purl`` or ``bom-ref``.
     :param kwargs: Additional keyword arguments.
-    :return: The generated CycloneDX 1.4 document as a string.
+    :return: The generated CycloneDX 1.4 document as a dict.
 
     Example usage::
 
@@ -111,7 +111,7 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
     :param extra_info: Extra CycloneDX component fields, keyed by ``name``,
         ``name/version``, ``name/version@user/channel``, ``purl`` or ``bom-ref``.
     :param kwargs: Additional keyword arguments.
-    :return: The generated CycloneDX 1.6 document as a string.
+    :return: The generated CycloneDX 1.6 document as a dict.
 
     Example usage::
 
