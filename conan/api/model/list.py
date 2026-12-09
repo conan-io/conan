@@ -278,14 +278,8 @@ class PackagesList:
         Yields tuples containing a recipe reference and a dictionary of its
         associated package references content.
 
-        Returns:
-            An iterable of tuples where:
+        .. warning::
 
-            - The first element is a ``RecipeReference`` (representing the recipe revision).
-            - The second element is a dictionary mapping a ``PkgReference`` to a dictionary
-              containing the package revision information.
-
-        Warning:
             **Missing Revisions Behavior:**
             This method filters out results that lack revision information.
 
@@ -299,6 +293,12 @@ class PackagesList:
 
             To successfully use ``items()``, your query must explicitly request revisions
             (e.g., running ``conan list pkg/version#*:*#*``).
+
+        :return: An iterable of tuples where:
+
+            - The first element is a ``RecipeReference`` (representing the recipe revision).
+            - The second element is a dictionary mapping a ``PkgReference`` to a dictionary
+              containing the package revision information.
         """
         for ref, ref_dict in self._data.items():
             for rrev, rrev_dict in ref_dict.get("revisions", {}).items():

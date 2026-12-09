@@ -262,7 +262,7 @@ class Git:
     def included_files(self):
         """
         Run ``git ls-files --full-name --others --cached --exclude-standard`` to the get the list
-            of files not ignored by ``.gitignore``
+        of files not ignored by ``.gitignore``
 
         :return: List of files.
         """

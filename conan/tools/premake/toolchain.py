@@ -234,6 +234,7 @@ class PremakeToolchain:
         """
         The returned object will also have the same properties as the workspace but will only affect
         the project with the name.
+
         :param project_name: The name of the project inside the workspace to be updated.
         :return: ``<PremakeProject>`` object which allow to set project specific flags.
         """
