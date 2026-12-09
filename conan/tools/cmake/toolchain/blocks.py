@@ -239,8 +239,10 @@ class ArchitectureBlock(Block):
         message(STATUS "Conan toolchain: Defining architecture flag: {{ arch_flag }}")
         string(APPEND CONAN_CXX_FLAGS " {{ arch_flag }}")
         string(APPEND CONAN_C_FLAGS " {{ arch_flag }}")
+        {% if arch_flag_to_linker %}
         string(APPEND CONAN_SHARED_LINKER_FLAGS " {{ arch_flag }}")
         string(APPEND CONAN_EXE_LINKER_FLAGS " {{ arch_flag }}")
+        {% endif %}
         {% endif %}
         {% if arch_link_flag %}
         message(STATUS "Conan toolchain: Defining architecture linker flag: {{ arch_link_flag }}")
@@ -263,8 +265,10 @@ class ArchitectureBlock(Block):
         thread_flags_list = " ".join(threads_flags(self._conanfile))
         if not arch_flag and not arch_link_flag and not thread_flags_list:
             return None
-        return {"arch_flag": arch_flag, "arch_link_flag": arch_link_flag,
-                "thread_flags_list": thread_flags_list}
+        # The msvc /arm64EC is a compiler flag, link.exe warns LNK4044 and ignores it
+        arch_flag_to_linker = self._conanfile.settings.get_safe("compiler") != "msvc"
+        return {"arch_flag": arch_flag, "arch_flag_to_linker": arch_flag_to_linker,
+                "arch_link_flag": arch_link_flag, "thread_flags_list": thread_flags_list}
 
 
 class RpathLinkFlagsBlock(Block):
