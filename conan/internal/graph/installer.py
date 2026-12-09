@@ -511,9 +511,13 @@ class BinaryInstaller:
                 set_dirty(finalize_folder)
                 mkdir(finalize_folder)
                 conanfile.output.highlight("Calling finalize()")
-                with conanfile_exception_formatter(conanfile, "finalize"):
-                    with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
-                                               'finalize'):
-                        conanfile.finalize()
+                # Like the other cache methods, run inside its cache folder and never in the
+                # user cwd, otherwise self.run() could use an unrelated conanbuild.sh/bat
+                # from there when no generators_folder is defined (downloaded/cached binary)
+                with chdir(finalize_folder):
+                    with conanfile_exception_formatter(conanfile, "finalize"):
+                        with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
+                                                   'finalize'):
+                            conanfile.finalize()
                 clean_dirty(finalize_folder)
                 conanfile.output.success(f"Finalized folder {finalize_folder}")

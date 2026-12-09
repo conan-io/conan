@@ -69,7 +69,11 @@ class UserInput:
             self._out.write('%s (%s): ' % (msg, default_value))
         else:
             self._out.write('%s: ' % msg)
-        s = self._ins.readline().replace("\n", "")
+        line = self._ins.readline()
+        if not line:  # EOF (empty or closed stdin), as an empty answer would be "\n"
+            raise ConanException("Unable to read user input, the standard input is closed. "
+                                 "Use '-c' to skip confirmations")
+        s = line.replace("\n", "")
         if default_value is not None and s == '':
             return default_value
         return s

@@ -1,5 +1,6 @@
 import json
 import os
+from io import StringIO
 from shutil import which
 
 from conan.tools.build import cmd_args_to_string
@@ -120,9 +121,14 @@ def vswhere(all_=False, prerelease=True, products=None, requires=None, version="
         arguments.append("-nologo")
 
     try:
-        from conan.internal.util.runners import check_output_runner
+        from conan.internal.util.runners import conan_run
         cmd = cmd_args_to_string(arguments)
-        output = check_output_runner(cmd).strip()
+        out, err = StringIO(), StringIO()
+        returncode = conan_run(cmd, stdout=out, stderr=err)
+        if returncode:
+            raise ConanException(f"Command '{cmd}' failed with errorcode '{returncode}'\n"
+                                 f"{err.getvalue()}")
+        output = out.getvalue().strip()
         # Ignore the "description" field, that even decoded contains non valid charsets for json
         # (ignored ones)
         output = "\n".join(line for line in output.splitlines()

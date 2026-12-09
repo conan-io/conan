@@ -93,8 +93,7 @@ class ConfigAPI:
         :return: list of RecipeReferences of all the configuration packages installed in the
             Conan home after this operation, including the previously installed ones
         """
-        ConanOutput().warning("The 'conan config install-pkg' is experimental",
-                              warn_tag="experimental")
+        ConanOutput().info("The 'conan config install-pkg' feature is in preview")
         require = RecipeReference.loads(require)
         required_pkgs = self.fetch_packages([require], lockfile, remotes, profile)
         installed_refs = self._install_pkgs(required_pkgs, force)
@@ -135,8 +134,7 @@ class ConfigAPI:
         :return: list of RecipeReferences of all the configuration packages installed in the
             Conan home after this operation, including the previously installed ones
         """
-        ConanOutput().warning("The 'conan config install-pkg' is experimental",
-                              warn_tag="experimental")
+        ConanOutput().info("The 'conan config install-pkg' feature is in preview")
         requested_requires, remotes = self.load_conanconfig(path, remotes)
         required_pkgs = self.fetch_packages(requested_requires, lockfile, remotes, profile)
         installed_refs = self._install_pkgs(required_pkgs, force)

@@ -1,5 +1,6 @@
 import json
 import os
+import platform
 from pathlib import Path
 import textwrap
 
@@ -79,6 +80,52 @@ class TestBasicLocalFlows:
                      .with_finalize("self.output.info('settings.os: ' + self.settings.os)")})
         client.run("create .", assert_error=True)
         assert "'self.settings' access in 'finalize()' method is forbidden" in client.out
+
+    def test_finalize_does_not_use_cwd_env(self):
+        """ finalize() of an already built package must not pick up a conanbuild.sh/bat
+        that happens to be in the user's current folder, nor write relative paths there
+        """
+        tc = TestClient()
+        tc.save({"conanfile.py": textwrap.dedent("""
+            import platform
+            from conan import ConanFile
+            from conan.tools.env import Environment
+            from conan.tools.files import save
+
+            class Pkg(ConanFile):
+                name = "pkg"
+                version = "1.0"
+
+                def finalize(self):
+                    env = Environment()
+                    env.define("MY_VAR", "from_recipe")
+                    with env.vars(self).apply():
+                        if platform.system() == "Windows":
+                            self.run("echo MY_VAR=%MY_VAR%")
+                        else:
+                            self.run("echo MY_VAR=$MY_VAR")
+                    save(self, "finalized.txt", "relative")
+            """)})
+        tc.run("create .")
+        assert "MY_VAR=from_recipe" in tc.out
+        layout = tc.created_layout()
+        assert os.path.isfile(os.path.join(layout.finalize(), "finalized.txt"))
+
+        # Force the next install to run finalize() again, from a folder that has an unrelated
+        # project build environment in it
+        rmdir(layout.finalize())
+        if platform.system() == "Windows":
+            tc.save({"conanbuild.bat": "@echo off\nset \"MY_VAR=from_cwd\"\n"}, clean_first=True)
+        else:
+            tc.save({"conanbuild.sh": "export MY_VAR=from_cwd\n"}, clean_first=True)
+        tc.run("install --requires=pkg/1.0 -vvv")
+        assert "pkg/1.0: Calling finalize()" in tc.out
+        assert "MY_VAR=from_recipe" in tc.out
+        assert "MY_VAR=from_cwd" not in tc.out
+        full_commands = [line for line in tc.out.splitlines() if "Full command:" in line]
+        assert full_commands and not any("conanbuild" in line for line in full_commands)
+        assert os.path.isfile(os.path.join(layout.finalize(), "finalized.txt"))
+        assert not os.path.exists(os.path.join(tc.current_folder, "finalized.txt"))
 
     @pytest.fixture
     def failing_client(self):

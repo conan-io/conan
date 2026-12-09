@@ -1,5 +1,7 @@
 import re
 
+import pytest
+
 from conan.test.assets.genconanfile import GenConanfile
 from conan.test.utils.tools import TestClient, TestRequester
 
@@ -77,3 +79,26 @@ def test_offline_build_requires():
     c.run("graph info --requires=pkg/0.1 -nr")
     assert "tool/0.1: WARN" not in c.out
     assert re.search(r"Skipped build binaries(\s*)tool/0.1", c.out)
+
+
+@pytest.mark.parametrize("path", ["--requires=pkg/0.1", "txt", "py"])
+def test_root_requirement_not_resolved(path):
+    """ A root without name does not say who requires the package, and an error that already
+    ends in a period does not get another one
+    """
+    class MyHttpRequester(TestRequester):
+        def get(self, _, **kwargs):
+            from requests.exceptions import ConnectionError
+            raise ConnectionError("ALL BAD")
+
+    c = TestClient(default_server_user=True, requester_class=MyHttpRequester)
+    c.save({"txt/conanfile.txt": "[requires]\npkg/0.1",
+            "py/conanfile.py": GenConanfile().with_requires("pkg/0.1")})
+    c.run(f"install {path}", assert_error=True)
+    url = c.servers["default"].fake_url
+    assert ("ERROR: Package 'pkg/0.1' not resolved: ALL BAD\n\n"
+            f"Unable to connect to remote default={url}\n"
+            "1. Make sure the remote is reachable or,\n"
+            "2. Disable it with 'conan remote disable <remote>' or,\n"
+            "3. Use the '-nr/--no-remote' argument\n"
+            "Then try again.\n") in c.out

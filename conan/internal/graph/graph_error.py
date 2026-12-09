@@ -71,8 +71,11 @@ class GraphMissingError(GraphError):
                 "error": self.missing_error}
 
     def __str__(self):
-        return (f"Package '{self.require.ref}' not resolved: {self.missing_error}. "
-                f"Required by '{self.node.ref or 'cli'}'")
+        msg = f"Package '{self.require.ref}' not resolved: {self.missing_error.rstrip('.')}."
+        # A root from --requires, conanfile.txt or a conanfile.py without name has no ref name
+        if self.node.ref and self.node.ref.name:
+            msg += f" Required by '{self.node.ref}'"
+        return msg
 
 
 class GraphProvidesError(GraphError):

@@ -61,7 +61,7 @@ def config_install(conan_api, parser, subparser, *args):
 @conan_subcommand()
 def config_install_pkg(conan_api, parser, subparser, *args):
     """
-    (Experimental) Install the configuration (remotes, profiles, conf), from a Conan package
+    (Preview) Install the configuration (remotes, profiles, conf), from a Conan package
     or from a conanconfig.yml file
     """
     subparser.add_argument("reference", nargs="?",
@@ -79,7 +79,7 @@ def config_install_pkg(conan_api, parser, subparser, *args):
     subparser.add_argument("--insecure", action="store_false", default=True, dest="verify_ssl",
                            help="Allow insecure server connections when using SSL")
     subparser.add_argument("--url", action=OnceArgument,
-                           help="(Experimental) Provide Conan repository URL "
+                           help="(Preview) Provide Conan repository URL "
                                 "(for first install without remotes)")
     subparser.add_argument("-pr", "--profile", help="Profile to install config")
     subparser.add_argument("-s", "--settings", action="append", help="Settings to install config")
