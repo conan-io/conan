@@ -72,7 +72,7 @@ class helloRecipe(ConanFile):
 |---|---|
 | `self.copy("*.h", dst="include")` | `copy(self, "*.h", self.source_folder, os.path.join(self.package_folder, "include"))` from `conan.tools.files` |
 | `tools.get(...)` and `tools.patch(...)` | `get(self, ...)`, `patch(self, ...)` or `apply_conandata_patches(self)` from `conan.tools.files` |
-| `del self.settings.compiler.libcxx` in a C library | `self.settings.rm_safe("compiler.libcxx")` and `self.settings.rm_safe("compiler.cppstd")` in `configure()` |
+| `del self.settings.compiler.libcxx` in a C library | `languages = "C"` in the recipe. It removes `compiler.libcxx` and `compiler.cppstd` |
 | `self.build_requires("cmake/...")` | `self.tool_requires("cmake/...")` in `build_requirements()` |
 
 ## Test the package

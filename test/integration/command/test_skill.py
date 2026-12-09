@@ -15,7 +15,9 @@ from conan.test.utils.tools import TestClient
 
 _SKILL_FOLDER = os.path.join(os.path.dirname(conan.__file__), "skills", "conan")
 # Conan 1 commands that the skill shows on purpose, to translate them
-_CONAN1_COMMANDS = {"conan profile new default --detect", "conan create . user/channel"}
+_CONAN1_COMMANDS = {"conan profile new default --detect", "conan create . user/channel",
+                    "conan user <user> -r <remote> -p <password>",
+                    "conan upload <ref> --all -r <remote>"}
 
 
 def _skill_commands():

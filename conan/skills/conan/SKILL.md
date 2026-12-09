@@ -75,7 +75,7 @@ Options select a variant of a package, such as `shared` for a shared library ins
 
 ## Find packages and versions
 
-- `conan search zlib` lists the versions of a package in the configured remotes. It matches names only, and it accepts patterns, as in `conan search "*json*"`.
+- `conan search zlib` lists the versions of a package in the configured remotes. It matches the whole name, and it accepts patterns, as in `conan search "*json*"`.
 - `conan list "zlib/*" -r=conancenter` lists the versions in ConanCenter.
 - Pick a version from those lists instead of one you remember. Write ConanCenter references as `name/version`, without `@user/channel`.
 - A version range, as in `zlib/[>=1.3 <2]`, takes the newest matching version in the Conan cache, and looks in the remotes only when nothing in the cache matches. Add `--update` to `conan install` to get the newest matching version in the remotes.
@@ -121,6 +121,8 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | `conan profile new default --detect` | `conan profile detect --exist-ok` |
 | `zlib/1.2.11@` or `zlib/1.2.11@conan/stable` | `zlib/1.2.11` |
 | `conan create . user/channel` | `conan create .`, or `conan create . --user=user --channel=channel` to keep them |
+| `conan user <user> -r <remote> -p <password>` | `conan remote login <remote> <user> -p <password>` |
+| `conan upload <ref> --all -r <remote>` | `conan upload <ref> -r <remote>`. It uploads the binaries by default |
 | `[imports]` in `conanfile.txt` or `imports()` in `conanfile.py` | Conan 2 does not run them, and gives no error. To copy the shared libraries of the dependencies, run `conan install . --deployer=runtime_deploy --deployer-folder=bin` |
 | `self.copy(...)` | `copy(self, ...)` from `conan.tools.files` |
 | `self.deps_cpp_info["zlib"]` | `self.dependencies["zlib"].cpp_info` |

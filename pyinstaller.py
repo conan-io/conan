@@ -132,7 +132,8 @@ def pyinstall(source_folder, onefile=False):
     # inclusion of full conan package (with exclusion of irrelevant modules)
     command_args.append("--collect-submodules=conan")
     command_args.append("--exclude-module=conan.test.*")
-    command_args.append(f"--add-data={os.path.join(source_folder, 'conan', 'skills')}:conan/skills")
+    skills_folder = os.path.join(source_folder, 'conan', 'skills')
+    command_args.append(f"--add-data={skills_folder}{os.pathsep}conan/skills")
 
     command_args.extend(f"--hidden-import={name}" for name in hidden_imports)
 
