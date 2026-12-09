@@ -66,7 +66,8 @@ class _PackageBuilder:
                 skip_build = True
 
         if is_dirty(build_folder):
-            conanfile.output.warning("Build folder is dirty, removing it: %s" % build_folder)
+            conanfile.output.info("Build folder is dirty, removing it: %s" % build_folder,
+                                  fg=Color.YELLOW)
             rmdir(build_folder)
             clean_dirty(build_folder)
             skip_build = False
@@ -508,7 +509,8 @@ class BinaryInstaller:
                 rmdir(finalize_folder)
                 clean_dirty(finalize_folder)
                 conanfile.output.info(f"Removed dirty finalize folder of a failed or "
-                                      f"interrupted finalize(): {finalize_folder}")
+                                      f"interrupted finalize(): {finalize_folder}",
+                                      fg=Color.YELLOW)
             if not os.path.exists(finalize_folder):
                 set_dirty(finalize_folder)
                 mkdir(finalize_folder)
