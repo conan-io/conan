@@ -34,7 +34,7 @@ def _check_arm64ec_dumpbin(out):
 
 
 @pytest.mark.tool("visual_studio", "17")
-@pytest.mark.tool("cmake")
+@pytest.mark.tool("cmake", "3.23")
 @pytest.mark.tool("ninja")
 @pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
 def test_vcvars_arm64ec_cmake_ninja():
