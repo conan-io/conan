@@ -170,7 +170,6 @@ class CacheAPI:
         finalize_folder = ref_layout.finalize()
         if os.path.exists(finalize_folder):
             if is_dirty(finalize_folder):
-                # The path is also in the message, as core:warnings_as_errors can raise it
                 ConanOutput().warning(f"{pref}: finalize() failed or was interrupted, its folder "
                                       f"can be incomplete: {finalize_folder}. The next install "
                                       "will remove it and run finalize() again", warn_tag="risk")

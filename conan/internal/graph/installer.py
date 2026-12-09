@@ -502,8 +502,6 @@ class BinaryInstaller:
     def _call_finalize_method(conanfile, finalize_folder):
         if hasattr(conanfile, "finalize"):
             conanfile.folders.set_finalize_folder(finalize_folder)
-            # A previous finalize() failed or was interrupted, its folder can't be used.
-            # Remove it before warning, a warning can raise with core:warnings_as_errors
             if is_dirty(finalize_folder):
                 rmdir(finalize_folder)
                 clean_dirty(finalize_folder)
@@ -519,9 +517,6 @@ class BinaryInstaller:
                                                    'finalize'):
                             conanfile.finalize()
                 except Exception:
-                    # error_type="exception" stops core:warnings_as_errors from raising here and
-                    # replacing the finalize() error. The folder stays dirty, the next install
-                    # removes it
                     conanfile.output.error(f"finalize() failed, its incomplete folder is kept for "
                                            f"inspection: {finalize_folder}", error_type="exception")
                     raise
