@@ -71,7 +71,9 @@ class _PackageBuilder:
             clean_dirty(build_folder)
             skip_build = False
 
-        if skip_build and os.path.exists(build_folder):
+        if skip_build and not os.path.exists(build_folder):
+            skip_build = False
+        if skip_build:
             conanfile.output.info("Won't be built, using previous build folder as defined "
                                   f"in build_id(): {build_folder}")
 
