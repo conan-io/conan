@@ -118,6 +118,8 @@ def test_virtualenv_test_package(powershell):
     assert "MYVC_CUSTOMVAR2=PATATA2" in client.out
 
 @pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows powershell")
+@pytest.mark.tool("ninja")
+@pytest.mark.tool("visual_studio", "17")
 @pytest.mark.parametrize("powershell", ["powershell.exe", "pwsh"])
 def test_vcvars(powershell):
     client = TestClient()
@@ -143,7 +145,8 @@ def test_vcvars(powershell):
     cmakelists = gen_cmakelists(appname="hello", appsources=["hello.cpp"])
     client.save({"conanfile.py": conanfile, "hello.cpp": hello_cpp, "CMakeLists.txt": cmakelists})
     powershell_exe = "powershell.exe" if powershell == "powershell" else "pwsh"
-    client.run(f"build . -c tools.env.virtualenv:powershell={powershell} -c tools.cmake.cmaketoolchain:generator=Ninja")
+    client.run(f"build . -s compiler.version=194 -c tools.env.virtualenv:powershell={powershell} "
+               "-c tools.cmake.cmaketoolchain:generator=Ninja")
     client.run_command(rf'{powershell_exe} -Command ".\build\Release\generators\conanbuild.ps1; dir env:"')
     #check the conanbuid.ps1 activation message
     assert "conanvcvars.ps1: Activated environment" in client.out
@@ -158,7 +161,7 @@ def test_vcvars(powershell):
     #check that the conanvcvars.ps1 is being added to the conanbuild.ps1
     assert "conanvcvars.ps1" in conanbuild
     #check that the conanvcvars.ps1 is setting the environment
-    assert "conanvcvars.bat&set" in vcvars_ps1
+    assert "conanvcvars.bat" in vcvars_ps1
 
 
 
@@ -250,3 +253,30 @@ def test_powershell_deactivation():
     ext = ".bat" if platform.system() == "Windows" else ".sh"
     assert "conanrun" + ext in files
     assert "conanbuild" + ext in files
+
+
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows powershell")
+@pytest.mark.parametrize("powershell", ["powershell.exe", "pwsh"])
+def test_vcvars_ps1_multiline_env_var(powershell):
+    # https://github.com/conan-io/conan/issues/20594
+    # A multi-line environment variable (e.g. CI_COMMIT_MESSAGE in GitLab CI) must survive
+    # conanvcvars.ps1 untouched, without errors or leaking fake variables
+    c = TestClient()
+    vs_path = os.path.join(c.current_folder, "fake_vs")
+    c.save({"conanfile.txt": "[generators]\nVCVars",
+            "fake_vs/VC/Auxiliary/Build/vcvarsall.bat": "@echo off"})
+    c.run("install . -s os=Windows -s arch=x86_64 -s compiler=msvc -s compiler.version=193 "
+          "-s compiler.runtime=dynamic -s build_type=Release "
+          "-c tools.env.virtualenv:powershell=True "
+          f'-c tools.microsoft.msbuild:installation_path="{vs_path}"')
+    c.save({"repro.ps1": textwrap.dedent(r"""
+        $ErrorActionPreference = 'Stop'
+        $env:MULTILINE = "first line`nrequires cmake/[>=4.2 <5]`nINJECTED=surprise"
+        .\conanvcvars.ps1
+        Write-Host "INJECTED=[$env:INJECTED]"
+        Write-Host "MULTILINE=[$env:MULTILINE]"
+        """)})
+    c.run_command(f"{powershell} -NoProfile -File repro.ps1")
+    assert "INJECTED=[]" in c.out
+    assert "MULTILINE=[first line\nrequires cmake/[>=4.2 <5]\nINJECTED=surprise]" in c.out.replace(
+        "\r\n", "\n")
