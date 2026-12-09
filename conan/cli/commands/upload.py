@@ -68,7 +68,7 @@ def upload(conan_api: ConanAPI, parser, *args):
     parser.add_argument('-c', '--confirm', default=False, action='store_true',
                         help='Upload all matching recipes without confirmation')
     parser.add_argument('--dry-run', default=False, action='store_true',
-                        help='Do not execute the real upload (experimental)')
+                        help='Do not execute the real upload (preview)')
     parser.add_argument('--allow-disabled', default=False, action='store_true',
                         help='Allow uploading to disabled remote')
     parser.add_argument("-l", "--list", help="Package list file")

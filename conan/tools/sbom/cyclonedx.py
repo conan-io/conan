@@ -4,7 +4,7 @@ from conan import conan_version
 def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_info=None,
                   **kwargs):
     """
-    (Experimental) Generate cyclone 1.4 SBOM with JSON format
+    (Preview) Generate cyclone 1.4 SBOM with JSON format
 
     Creates a CycloneDX 1.4 Software Bill of Materials (SBOM) from a given dependency graph.
 
@@ -105,7 +105,7 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
 def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_info=None,
                   **kwargs):
     """
-    (Experimental) Generate cyclone 1.6 SBOM with JSON format
+    (Preview) Generate cyclone 1.6 SBOM with JSON format
 
     Creates a CycloneDX 1.6 Software Bill of Materials (SBOM) from a given dependency graph.
 

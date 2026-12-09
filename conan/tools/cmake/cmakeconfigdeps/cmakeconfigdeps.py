@@ -88,9 +88,8 @@ class CMakeConfigDeps:
         """
         This method will save the generated files to the ``conanfile.generators_folder`` folder
         """
-        self._conanfile.output.warning("CMakeConfigDeps is experimental, and might get "
-                                       "breaking changes in future releases",
-                                       warn_tag="experimental")
+        self._conanfile.output.info("The 'CMakeConfigDeps' feature is in preview, and might "
+                                    "get breaking changes in future releases if necessary")
         check_duplicated_generator(self, self._conanfile)
         # Current directory is the generators_folder
         generator_files = self._content()
