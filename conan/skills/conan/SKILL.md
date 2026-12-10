@@ -48,6 +48,7 @@ cmake --build --preset conan-release
 
 - `--build=missing` builds from source the packages that have no prebuilt binary for the profile. Without it, the install fails with `Missing prebuilt package`.
 - `conan install` prints the `find_package()` calls and targets to use in `CMakeLists.txt`, after the line `CMakeDeps necessary find_package() and targets for your CMakeLists.txt`. Use those names. They often differ from the package name, as in `find_package(ZLIB)` and `ZLIB::ZLIB` for `zlib`.
+- `CMakeConfigDeps` (Conan 2.25 or later) is the newer replacement of `CMakeDeps`, in preview since Conan 2.36. It creates real imported targets, which avoids some link errors with transitive shared libraries. If the build fails to link with `CMakeDeps`, replace it with `CMakeConfigDeps` in the generators.
 - With Visual Studio and other multi-config generators, configure with `cmake --preset conan-default`. The build step is the same.
 - For a Debug build, run `conan install . -s build_type=Debug --build=missing` and use the `conan-debug` presets.
 - Presets need CMake 3.23 or newer. With an older CMake, pass the toolchain that `conan install` writes in the generators folder: `cmake -B build/Release -DCMAKE_TOOLCHAIN_FILE=build/Release/generators/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release`.
@@ -65,6 +66,8 @@ class AppRecipe(ConanFile):
 
     def requirements(self):
         self.requires("zlib/1.3.1")
+        if self.settings.os == "Linux":
+            self.requires("libalsa/1.2.13")
 
     def layout(self):
         cmake_layout(self)
