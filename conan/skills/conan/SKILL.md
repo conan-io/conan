@@ -24,7 +24,7 @@ For anything this skill does not cover, read the documentation index at https://
 
 If the project already declares its dependencies with another package manager and the user has not asked for Conan, ask the user whether to use Conan or keep that package manager.
 
-Declare the dependencies in a `conanfile.txt` next to `CMakeLists.txt`:
+If the project already has a `conanfile.py` or `conanfile.txt`, add the requirement to it, and install with the profiles and arguments that its CI or README use. Conan fails with `Ambiguous command` if a folder has both files. Otherwise, declare the dependencies in a `conanfile.txt` next to `CMakeLists.txt`:
 
 ```ini
 [requires]
@@ -49,8 +49,8 @@ cmake --build --preset conan-release
 - `--build=missing` builds from source the packages that have no prebuilt binary for the profile. Without it, the install fails with `Missing prebuilt package`.
 - `conan install` prints the `find_package()` calls and targets to use in `CMakeLists.txt`, after the line `CMakeDeps necessary find_package() and targets for your CMakeLists.txt`. Use those names. They often differ from the package name, as in `find_package(ZLIB)` and `ZLIB::ZLIB` for `zlib`.
 - `CMakeConfigDeps` (Conan 2.25 or later) is the newer replacement of `CMakeDeps`, in preview since Conan 2.36. It creates real imported targets, which avoids some link errors with transitive shared libraries. If the build fails to link with `CMakeDeps`, replace it with `CMakeConfigDeps` in the generators.
-- With Visual Studio and other multi-config generators, configure with `cmake --preset conan-default`. The build step is the same.
-- For a Debug build, run `conan install . -s build_type=Debug --build=missing` and use the `conan-debug` presets.
+- With Visual Studio, Ninja Multi-Config and other multi-config generators, configure with `cmake --preset conan-default` and build with `cmake --build --preset conan-release`.
+- For a Debug build, run `conan install . -s build_type=Debug --build=missing`, then `cmake --preset conan-debug` and `cmake --build --preset conan-debug`. With a multi-config generator, configure with `cmake --preset conan-default` and build with `cmake --build --preset conan-debug`.
 - Presets need CMake 3.23 or newer. With an older CMake, pass the toolchain that `conan install` writes in the generators folder: `cmake -B build/Release -DCMAKE_TOOLCHAIN_FILE=build/Release/generators/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release`.
 
 Use a `conanfile.py` instead when the project needs logic, such as a requirement for one OS only:
@@ -108,7 +108,7 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | Error | Fix |
 |---|---|
 | `The default host profile '...' doesn't exist` | Run `conan profile detect --exist-ok` |
-| `Missing prebuilt package for '...'` | Add `--build=missing`. To see why there is no binary, run the same command with `conan graph explain` instead of `conan install` |
+| `Missing prebuilt package for '...'` | Add `--build=missing`. To see why there is no binary, run the failing command with `conan graph explain` instead of `conan install`, with the same profiles, settings and options and without `--build=missing` |
 | `Unable to find '...' in remotes` | Check the name and version with `conan search "*<name>*"`, and remove any `@user/channel`. If it finds nothing, the remotes do not have the library. Package it with a recipe, as in `references/recipes.md` |
 | `Version conflict: Conflict between ... and ... in the graph` | Two packages require different versions of the same dependency. Pick one and force it from a `conanfile.py`, as in `self.requires("zlib/1.3.1", force=True)`. A `conanfile.txt` cannot force a version |
 | `Package '...' not resolved` with `Max retries exceeded` or `ProxyError` | Conan cannot reach the remote. In a sandbox with a network allowlist, ask the user to allow `center2.conan.io`. Building from source also needs the download sites of the libraries |
