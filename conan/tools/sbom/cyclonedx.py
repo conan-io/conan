@@ -1,4 +1,5 @@
 from conan import conan_version
+from conan.errors import ConanException
 
 
 def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_info=None,
@@ -47,16 +48,19 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
     # Same bom-ref merges dependsOn, whatever the package type.
     depends_on_by_ref = _depends_on_by_ref(nodes, add_build, add_tests)
     nodes = list({_calculate_bomref(node): node for node in nodes}.values())
+    embedded, embedded_deps = _embedded_components(graph, nodes,
+                                                   special_id if has_special_root_node else None)
 
     dependencies = []
     if has_special_root_node:
         deps = {"ref": special_id,
                 "dependsOn": [_calculate_bomref(d.dst) for d in graph.root.edges
-                              if should_add_node(d.dst, add_build, add_tests)]}
+                              if should_add_node(d.dst, add_build, add_tests)]
+                      + embedded_deps.get(special_id, [])}
         dependencies.append(deps)
     for c in nodes:
         deps = {"ref": _calculate_bomref(c)}
-        depends_on = depends_on_by_ref[_calculate_bomref(c)]
+        depends_on = depends_on_by_ref[deps["ref"]] + embedded_deps.get(deps["ref"], [])
         if depends_on:
             deps["dependsOn"] = depends_on
         dependencies.append(deps)
@@ -76,7 +80,7 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
             "type": "application" if node.conanfile.package_type == "application" else "library",
             "version": str(node.ref.version),
             **_component_extra_info(extra_info, node),
-        } for node in nodes]} if nodes else {}),
+        } for node in nodes] + embedded} if nodes or embedded else {}),
         **({"dependencies": dependencies} if dependencies else {}),
         "metadata": {
             "component": {
@@ -148,17 +152,20 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
     # Same bom-ref merges dependsOn, whatever the package type.
     depends_on_by_ref = _depends_on_by_ref(nodes, add_build, add_tests)
     nodes = list({_calculate_bomref(node): node for node in nodes}.values())
+    embedded, embedded_deps = _embedded_components(graph, nodes,
+                                                   special_id if has_special_root_node else None)
 
     dependencies = []
     if has_special_root_node:
         deps = {"ref": special_id,
                 "dependsOn": [_calculate_bomref(d.dst)
                               for d in graph.root.edges
-                              if should_add_node(d.dst, add_build, add_tests)]}
+                              if should_add_node(d.dst, add_build, add_tests)]
+                      + embedded_deps.get(special_id, [])}
         dependencies.append(deps)
     for c in nodes:
         deps = {"ref": _calculate_bomref(c)}
-        depends_on = depends_on_by_ref[_calculate_bomref(c)]
+        depends_on = depends_on_by_ref[deps["ref"]] + embedded_deps.get(deps["ref"], [])
         if depends_on:
             deps["dependsOn"] = depends_on
         dependencies.append(deps)
@@ -178,7 +185,7 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
             "type": "application" if node.conanfile.package_type == "application" else "library",
             "version": str(node.ref.version),
             **_component_extra_info(extra_info, node),
-        } for node in nodes]} if nodes else {}),
+        } for node in nodes] + embedded} if nodes or embedded else {}),
         **({"dependencies": dependencies} if dependencies else {}),
         "metadata": {
             "component": {
@@ -251,6 +258,29 @@ def _calculate_licenses(component):
             "The AND relationship is an assumption.", warn_tag="risk")
         return [{"expression": expression}]
     return result
+
+
+def _embedded_components(graph, nodes, special_id=None):
+    # Components declared in the "embedded_components" recipe attribute, which are not Conan
+    # dependencies. Returns them, and the "dependsOn" refs of the node declaring each one. If the
+    # root has no reference (conan install .), it is identified by "special_id"
+    parents = [(node.conanfile, _calculate_bomref(node)) for node in nodes]
+    if special_id:
+        parents.append((graph.root.conanfile, special_id))
+    components, edges = {}, {}
+    for conanfile, parent_ref in parents:
+        for entry in conanfile.embedded_components or []:
+            if not isinstance(entry, dict) or not entry.get("name") or not entry.get("version"):
+                raise ConanException(f"{conanfile.display_name}: 'embedded_components' must be "
+                                     f"a list of dicts with 'name' and 'version', got: {entry}")
+            purl = entry.get("purl", f"pkg:generic/{entry['name']}@{entry['version']}")
+            component = {"bom-ref": purl, "purl": purl, "type": "library", **entry}
+            ref = component["bom-ref"]
+            components.setdefault(ref, component)
+            refs = edges.setdefault(parent_ref, [])
+            if ref not in refs:
+                refs.append(ref)
+    return list(components.values()), edges
 
 
 def _match_keys(node):
