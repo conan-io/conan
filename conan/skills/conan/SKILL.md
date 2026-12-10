@@ -1,11 +1,11 @@
 ---
 name: conan
-description: Conan 2, the C and C++ package manager. Use when a project has a conanfile.txt or conanfile.py, before running conan commands, and when adding C or C++ libraries to a CMake project, even if the user does not name a package manager. Covers conan install with CMakeDeps and CMakeToolchain, CMake presets, profiles, options such as shared libraries, lockfiles, finding versions and prebuilt binaries in ConanCenter, fixing errors such as a missing default profile or a missing prebuilt package, replacing Conan 1 syntax (from conans import, generators = cmake, conanbuildinfo.cmake), creating packages with conan create and test_package, and cross-building.
+description: Conan 2, the C and C++ package manager. Use when a project has a conanfile.txt or conanfile.py, before running conan commands, and when adding C or C++ libraries to a CMake project, even if the user does not name a package manager, unless the project already uses another one. Covers conan install with CMakeDeps and CMakeToolchain, CMake presets, profiles, options such as shared libraries, lockfiles, finding versions and prebuilt binaries in ConanCenter, fixing errors such as a missing default profile or a missing prebuilt package, replacing Conan 1 syntax (from conans import, generators = cmake, conanbuildinfo.cmake), creating packages with conan create and test_package, and cross-building.
 ---
 
 # Conan 2
 
-Conan is the package manager for C and C++. This skill is for Conan 2. Many examples online use Conan 1 syntax, which fails in Conan 2, so translate them with the table at the end instead of copying them.
+Conan is the package manager for C and C++. This skill is for Conan 2. Many examples online use Conan 1 syntax, which fails in Conan 2, so translate them with the table at the end instead of copying them. Before using an argument that this skill does not show, check it with the `-h` option of its command instead of relying on memory.
 
 Read a reference when the task needs it:
 
@@ -21,6 +21,8 @@ For anything this skill does not cover, read the documentation index at https://
 3. Create the default profile with `conan profile detect --exist-ok`. It detects the compiler of the machine, and it does nothing if the profile already exists. `conan profile show` prints the profile in use.
 
 ## Add libraries to a CMake project
+
+If the project already declares its dependencies with another package manager and the user has not asked for Conan, ask the user whether to use Conan or keep that package manager.
 
 Declare the dependencies in a `conanfile.txt` next to `CMakeLists.txt`:
 
@@ -105,8 +107,10 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | `The default host profile '...' doesn't exist` | Run `conan profile detect --exist-ok` |
 | `Missing prebuilt package for '...'` | Add `--build=missing`. To see why there is no binary, run the same command with `conan graph explain` instead of `conan install` |
 | `Unable to find '...' in remotes` | The name or version is wrong. Look it up with `conan search <name>`, and remove any `@user/channel` |
+| `Version conflict: Conflict between ... and ... in the graph` | Two packages require different versions of the same dependency. Pick one and force it from a `conanfile.py`, as in `self.requires("zlib/1.3.1", force=True)`. A `conanfile.txt` cannot force a version |
 | `Package '...' not resolved` with `Max retries exceeded` or `ProxyError` | Conan cannot reach the remote. In a sandbox with a network allowlist, ask the user to allow `center2.conan.io`. Building from source also needs the download sites of the libraries |
 | `Current cppstd (14) is lower than the required C++ standard (17)`, or another message asking for a newer C++ standard | Add `-s compiler.cppstd=17` to the command, or set `compiler.cppstd=17` in the profile |
+| `Invalid setting '...' is not a valid 'settings.compiler.version' value` | The compiler is newer than the installed Conan. Add its version to `settings_user.yml` in the folder that `conan config home` prints, as in `compiler: {gcc: {version: ["15"]}}` |
 | `Requirement '...' not in lockfile` | The conanfile has a requirement that `conan.lock` does not have. Run `conan lock create .` |
 | `ImportError: cannot import name 'ConanFile' from 'conans'` | Conan 1 recipe. Use `from conan import ConanFile` and the tools in `conan.tools` |
 | `Invalid generator 'cmake'` | Conan 1 generator. Use `CMakeDeps` and `CMakeToolchain` |
