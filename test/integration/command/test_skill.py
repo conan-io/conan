@@ -79,3 +79,20 @@ def test_skill_show_unknown_reference():
     c = TestClient()
     c.run("skill show foo", assert_error=True)
     assert "ERROR: Unknown skill reference 'foo'. Available: cross-building, recipes" in c.out
+
+
+@pytest.mark.parametrize("command", ["-h", "install -h", "graph info -h"])
+def test_agent_help(command, monkeypatch):
+    monkeypatch.setenv("AI_AGENT", "my-agent")
+    c = TestClient()
+    c.run(command)
+    hint = "Coding agents: if you have not loaded the Conan skill, run `conan skill show`."
+    assert c.stdout.endswith(f"\n\n{hint}\n")
+
+
+@pytest.mark.parametrize("command", ["-h", "install -h", "graph info -h"])
+def test_no_agent_help(command, monkeypatch):
+    monkeypatch.setenv("AI_AGENT", "0")
+    c = TestClient()
+    c.run(command)
+    assert "conan skill show" not in c.stdout

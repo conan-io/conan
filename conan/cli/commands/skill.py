@@ -12,7 +12,7 @@ _SKILL_FOLDER = os.path.join(os.path.dirname(conan.__file__), "skills", "conan")
 @conan_command(group="Consumer")
 def skill(conan_api, parser, *args):  # noqa
     """
-    (Experimental) Show the Conan skill, the instructions for AI agents that use Conan.
+    (Experimental) Show the Conan skill, the instructions for coding agents that use Conan.
     """
 
 

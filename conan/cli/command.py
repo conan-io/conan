@@ -5,6 +5,9 @@ from contextlib import redirect_stdout
 
 from conan.api.output import ConanOutput
 from conan.errors import ConanException
+from conan.internal.util.agents import ai_agent
+
+AGENT_HELP = "Coding agents: if you have not loaded the Conan skill, run `conan skill show`."
 
 
 class OnceArgument(argparse.Action):
@@ -130,6 +133,8 @@ class ConanArgumentParser(argparse.ArgumentParser):
 
     def __init__(self, conan_api, *args, **kwargs):
         self._conan_api = conan_api
+        if ai_agent():
+            kwargs["epilog"] = AGENT_HELP
         super().__init__(*args, **kwargs)
 
     def parse_args(self, args=None, namespace=None):
