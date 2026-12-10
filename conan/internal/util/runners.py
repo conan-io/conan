@@ -9,47 +9,53 @@ from conan.errors import ConanException
 from conan.internal.util.files import load
 
 
-if getattr(sys, 'frozen', False) and sys.platform == "win32":
-    import ctypes
+@contextmanager
+def _no_bundle_env_cleaning():
+    yield
 
-    # https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#windows
-    # The bootloader calls SetDllDirectoryW(<bundle>), which is inherited by child processes
-    # and searched before PATH, so the bundled DLLs (OpenSSL, sqlite, VC runtime) would win
-    # over the ones of the run environment.
 
-    @contextmanager
-    def pyinstaller_bundle_env_cleaned():
-        """Resets the DLL directory set by the pyinstaller bootloader while running
-        a subprocess, so it is not inherited, and restores it afterwards
-        """
-        kernel32 = ctypes.windll.kernel32
-        kernel32.SetDllDirectoryW(None)
-        try:
+# Default for all environments: nothing to clean.
+# Overridden below when running from the PyInstaller bundle
+# on Windows (DLL directory) or Linux (LD_LIBRARY_PATH).
+pyinstaller_bundle_env_cleaned = _no_bundle_env_cleaning
+
+if getattr(sys, 'frozen', False):
+    if sys.platform == "win32":
+        import ctypes
+
+        # https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#windows
+        # The bootloader calls SetDllDirectoryW(<bundle>), which is inherited by child processes
+        # and searched before PATH, so the bundled DLLs (OpenSSL, sqlite, VC runtime) would win
+        # over the ones of the run environment.
+
+        @contextmanager
+        def pyinstaller_bundle_env_cleaned():
+            """Resets the DLL directory set by the pyinstaller bootloader while running
+            a subprocess, so it is not inherited, and restores it afterwards
+            """
+            kernel32 = ctypes.windll.kernel32
+            kernel32.SetDllDirectoryW(None)
+            try:
+                yield
+            finally:
+                kernel32.SetDllDirectoryW(sys._MEIPASS)
+
+    elif 'LD_LIBRARY_PATH' in os.environ:
+
+        # http://pyinstaller.readthedocs.io/en/stable/runtime-information.html#ld-library-path-libpath-considerations
+        pyinstaller_bundle_dir = os.environ['LD_LIBRARY_PATH'].replace(
+            os.environ.get('LD_LIBRARY_PATH_ORIG', ''), ''
+        ).strip(';:')
+
+        @contextmanager
+        def pyinstaller_bundle_env_cleaned():
+            """Removes the pyinstaller bundle directory from LD_LIBRARY_PATH
+            """
+            ld_library_path = os.environ['LD_LIBRARY_PATH']
+            os.environ['LD_LIBRARY_PATH'] = ld_library_path.replace(pyinstaller_bundle_dir,
+                                                                    '').strip(';:')
             yield
-        finally:
-            kernel32.SetDllDirectoryW(sys._MEIPASS)
-
-elif getattr(sys, 'frozen', False) and 'LD_LIBRARY_PATH' in os.environ:
-
-    # http://pyinstaller.readthedocs.io/en/stable/runtime-information.html#ld-library-path-libpath-considerations
-    pyinstaller_bundle_dir = os.environ['LD_LIBRARY_PATH'].replace(
-        os.environ.get('LD_LIBRARY_PATH_ORIG', ''), ''
-    ).strip(';:')
-
-    @contextmanager
-    def pyinstaller_bundle_env_cleaned():
-        """Removes the pyinstaller bundle directory from LD_LIBRARY_PATH
-        """
-        ld_library_path = os.environ['LD_LIBRARY_PATH']
-        os.environ['LD_LIBRARY_PATH'] = ld_library_path.replace(pyinstaller_bundle_dir,
-                                                                '').strip(';:')
-        yield
-        os.environ['LD_LIBRARY_PATH'] = ld_library_path
-
-else:
-    @contextmanager
-    def pyinstaller_bundle_env_cleaned():
-        yield
+            os.environ['LD_LIBRARY_PATH'] = ld_library_path
 
 
 def conan_run(command, stdout=None, stderr=None, cwd=None, shell=True):
