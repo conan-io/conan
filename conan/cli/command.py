@@ -3,8 +3,13 @@ import os
 import textwrap
 from contextlib import redirect_stdout
 
+import conan
 from conan.api.output import ConanOutput
 from conan.errors import ConanException
+from conan.internal.util.agents import ai_agent
+
+_SKILL = os.path.join(os.path.dirname(conan.__file__), "skills", "conan", "SKILL.md")
+AGENT_HELP = f"Coding agents: if you have not loaded the Conan skill, read `{_SKILL}`."
 
 
 class OnceArgument(argparse.Action):
@@ -131,6 +136,10 @@ class ConanArgumentParser(argparse.ArgumentParser):
     def __init__(self, conan_api, *args, **kwargs):
         self._conan_api = conan_api
         super().__init__(*args, **kwargs)
+
+    def format_help(self):
+        help_text = super().format_help()
+        return f"{help_text}\n{AGENT_HELP}\n" if ai_agent() else help_text
 
     def parse_args(self, args=None, namespace=None):
         args = super().parse_args(args)

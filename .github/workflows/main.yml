@@ -366,6 +366,8 @@ jobs:
         if: matrix.package == 'conan'
         run: |
           conan --version
+          SKILL=$(python -c "import conan, os; print(os.path.join(os.path.dirname(conan.__file__), 'skills', 'conan'))")
+          ls "$SKILL"/SKILL.md "$SKILL"/references/*.md
           conan profile detect --force
           mkdir -p /tmp/sample && cd /tmp/sample
           conan new cmake_lib -d name=x -d version=1.0 -f
