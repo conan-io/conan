@@ -35,7 +35,7 @@ def skill_show(conan_api, parser, subparser, *args):  # noqa
         lines += [f"- `references/{r}.md`: `conan skill show {r}`" for r in references]
         return load(os.path.join(_SKILL_FOLDER, "SKILL.md")) + "\n".join(lines)
 
-    # Also accept the path the SKILL.md links to, such as references/ci.md
+    # Also accept the path the SKILL.md links to, such as references/recipes.md
     name = os.path.basename(args.reference)
     name = name[:-3] if name.endswith(".md") else name
     if name not in references:

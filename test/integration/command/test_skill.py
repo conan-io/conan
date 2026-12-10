@@ -52,7 +52,8 @@ def test_skill_commands_parse(command, monkeypatch):
 def test_skill_links_references():
     """ SKILL.md must link every reference, and every link must point to an existing reference """
     links = re.findall(r"\]\((references/[^)]+)\)", load(os.path.join(_SKILL_FOLDER, "SKILL.md")))
-    files = [f"references/{f}" for f in os.listdir(os.path.join(_SKILL_FOLDER, "references"))]
+    files = [f"references/{f}" for f in os.listdir(os.path.join(_SKILL_FOLDER, "references"))
+             if f.endswith(".md")]
     assert sorted(links) == sorted(files)
 
 
