@@ -20,7 +20,7 @@ For anything this skill does not cover, read the documentation index at https://
 2. If Conan is not installed, install it. When the project lists Conan in its Python requirements, install that version in the project's virtual environment. Otherwise use `pipx install conan` or `uv tool install conan`, which install Conan in an environment of its own.
 3. Create the default profile with `conan profile detect --exist-ok`. It detects the compiler of the machine, and it does nothing if the profile already exists. `conan profile show` prints the profile in use.
 
-## Add libraries to a CMake project
+## Add libraries to a project
 
 If the project already declares its dependencies with another package manager and the user has not asked for Conan, ask the user whether to use Conan or keep that package manager.
 
