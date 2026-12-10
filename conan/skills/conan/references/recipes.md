@@ -7,7 +7,7 @@ conan new cmake_lib -d name=hello -d version=1.0
 conan create . --build=missing
 ```
 
-`conan new` writes a `conanfile.py`, the library sources and a `test_package/` folder. Add `-d requires=zlib/1.3.1` to declare a dependency. There are templates for other build systems, such as `cmake_exe`, `header_lib`, `meson_lib`, `autotools_lib`, `msbuild_lib` and `bazel_lib`.
+`conan new` writes a `conanfile.py`, the library sources and a `test_package/` folder. Add `-d requires=zlib/1.3.1` to declare a dependency. There are templates for other build systems, such as `cmake_exe`, `meson_lib`, `autotools_lib`, `msbuild_lib` and `bazel_lib`.
 
 `conan create` exports the recipe, builds the package for the current profile, and then builds and runs `test_package/`, a small project that consumes the package to check that it works.
 
@@ -64,7 +64,7 @@ class helloRecipe(ConanFile):
 
 - To build sources downloaded from a URL, remove `exports_sources` and add a `source()` method that calls `get(self, url, sha256=..., strip_root=True)` from `conan.tools.files`.
 - `package_info()` tells consumers what to link. If CMake consumers expect a specific name, set it with `self.cpp_info.set_property("cmake_file_name", "Hello")` and `self.cpp_info.set_property("cmake_target_name", "Hello::Hello")`.
-- For a header-only library, start from `conan new header_lib -d name=hello -d version=1.0`.
+- For a header-only library, start from `conan new header_lib -d name=hello -d version=1.0` (Conan 2.17 or later).
 
 ## Conan 1 habits to replace in recipes
 
