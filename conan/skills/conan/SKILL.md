@@ -12,9 +12,11 @@ Read a reference when the task needs it:
 - [references/recipes.md](references/recipes.md): writing a `conanfile.py` that creates a package, `conan create`, `test_package` and uploading packages.
 - [references/cross-building.md](references/cross-building.md): building for another OS or architecture, such as Android or Linux on ARM.
 
+For anything this skill does not cover, read the documentation index at https://docs.conan.io/2/llms.txt, which links the Conan documentation pages in Markdown. It documents the latest Conan release, which can be newer than the installed one.
+
 ## Before the first command
 
-1. Check the version with `conan --version`. This skill needs Conan 2.5 or later. If it is 1.x, ask the user before upgrading, because projects written for Conan 1 can stop working with Conan 2. If it is an older 2.x, upgrade it, unless the project pins its Conan version. If Conan is missing, install it with `pip install conan`. If pip fails with `externally-managed-environment`, use `pipx install conan` or `uv tool install conan`.
+1. Check the version with `conan --version`. This skill needs Conan 2.5 or later. If it is older, ask the user before upgrading, because the upgrade changes the Conan that all their projects use, and projects written for Conan 1 can stop working with Conan 2. If Conan is missing, ask the user before installing it. If the project lists Conan in its Python requirements, install that version in the project's virtual environment. Otherwise suggest `pipx install conan` or `uv tool install conan`, which install Conan in an environment of its own.
 2. Create the default profile with `conan profile detect --exist-ok`. It detects the compiler of the machine, and it does nothing if the profile already exists. `conan profile show` prints the profile in use.
 
 ## Add libraries to a CMake project
@@ -71,7 +73,7 @@ Options select a variant of a package, such as `shared` for a shared library ins
 
 - `conan graph info --requires=zlib/1.3.1 -r=conancenter --filter=options --filter=options_definitions` lists the options of a package with their default and possible values.
 - ConanCenter may have no prebuilt binary for a value other than the default. Pass the same `-o` to the commands in "Check prebuilt binaries" to find out.
-- A shared library must be found at run time. Run the executable after `source build/Release/generators/conanrun.sh`. With Visual Studio, run `build\generators\conanrun.bat` first, or `build\generators\conanrun.ps1` in PowerShell. You can also add `--deployer=runtime_deploy --deployer-folder=build/Release` to `conan install`, which copies them next to the executable.
+- A shared library must be found at run time. Run the executable after `source build/Release/generators/conanrun.sh`. With Visual Studio, run `build\generators\conanrun.bat` first, or `build\generators\conanrun.ps1` in PowerShell (Conan 2.34 or later). You can also add `--deployer=runtime_deploy --deployer-folder=build/Release` to `conan install`, which copies them next to the executable.
 
 ## Find packages and versions
 
