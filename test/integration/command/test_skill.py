@@ -57,36 +57,13 @@ def test_skill_links_references():
     assert sorted(links) == sorted(files)
 
 
-def test_skill_show():
-    c = TestClient()
-    c.run("skill show")
-    footer = ("\n## Reading the references\n\n"
-              "You are reading this skill through `conan skill show`, so its `references/` files "
-              "are not on disk. Print them with:\n\n"
-              "- `references/cross-building.md`: `conan skill show cross-building`\n"
-              "- `references/recipes.md`: `conan skill show recipes`\n")
-    assert c.stdout == load(os.path.join(_SKILL_FOLDER, "SKILL.md")) + footer
-
-
-@pytest.mark.parametrize("reference", ["recipes", "references/recipes.md"])
-def test_skill_show_reference(reference):
-    c = TestClient()
-    c.run(f"skill show {reference}")
-    assert c.stdout == load(os.path.join(_SKILL_FOLDER, "references", "recipes.md")) + "\n"
-
-
-def test_skill_show_unknown_reference():
-    c = TestClient()
-    c.run("skill show foo", assert_error=True)
-    assert "ERROR: Unknown skill reference 'foo'. Available: cross-building, recipes" in c.out
-
-
 @pytest.mark.parametrize("command", ["-h", "install -h", "graph info -h"])
 def test_agent_help(command, monkeypatch):
     monkeypatch.setenv("AI_AGENT", "my-agent")
     c = TestClient()
     c.run(command)
-    hint = "Coding agents: if you have not loaded the Conan skill, run `conan skill show`."
+    skill = os.path.join(_SKILL_FOLDER, "SKILL.md")
+    hint = f"Coding agents: if you have not loaded the Conan skill, read `{skill}`."
     assert c.stdout.endswith(f"\n\n{hint}\n")
 
 
@@ -95,4 +72,4 @@ def test_no_agent_help(command, monkeypatch):
     monkeypatch.setenv("AI_AGENT", "0")
     c = TestClient()
     c.run(command)
-    assert "conan skill show" not in c.stdout
+    assert "Coding agents" not in c.stdout

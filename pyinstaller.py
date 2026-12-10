@@ -16,6 +16,7 @@ The resulting executable can be put in the system PATH of the running machine
 """
 
 import argparse
+import glob
 import os
 import platform
 import shutil
@@ -24,7 +25,7 @@ import sys
 from conan import __version__
 
 
-def _run_bin(pyinstaller_path):
+def _run_bin(pyinstaller_path, onefile):
     # run the binary to test if working
     conan_bin = os.path.join(pyinstaller_path, 'dist', 'conan', 'conan')
     if platform.system() == 'Windows':
@@ -32,8 +33,10 @@ def _run_bin(pyinstaller_path):
     retcode = os.system(conan_bin)
     if retcode != 0:
         raise Exception("Binary not working")
-    # The skill files are data, not modules, and are only in the binary through --add-data
-    if os.system(f"{conan_bin} skill show > {os.devnull}") != 0:
+    # The skill files are data, not modules, and are only in the binary through --add-data.
+    # A onefile binary keeps them inside the executable, so only a folder build can be checked
+    skill = os.path.join(pyinstaller_path, "dist", "conan", "**", "skills", "conan", "SKILL.md")
+    if not onefile and not glob.glob(skill, recursive=True):
         raise Exception("Binary not working: missing skill files")
 
 
@@ -144,7 +147,7 @@ def pyinstall(source_folder, onefile=False):
 
     PyInstaller.__main__.run(command_args)
 
-    _run_bin(pyinstaller_path)
+    _run_bin(pyinstaller_path, onefile)
 
     return os.path.abspath(os.path.join(pyinstaller_path, 'dist', 'conan'))
 
