@@ -9,7 +9,27 @@ from conan.errors import ConanException
 from conan.internal.util.files import load
 
 
-if getattr(sys, 'frozen', False) and 'LD_LIBRARY_PATH' in os.environ:
+if getattr(sys, 'frozen', False) and sys.platform == "win32":
+    import ctypes
+
+    # https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#windows
+    # The bootloader calls SetDllDirectoryW(<bundle>), which is inherited by child processes
+    # and searched before PATH, so the bundled DLLs (OpenSSL, sqlite, VC runtime) would win
+    # over the ones of the run environment.
+
+    @contextmanager
+    def pyinstaller_bundle_env_cleaned():
+        """Resets the DLL directory set by the pyinstaller bootloader while running
+        a subprocess, so it is not inherited, and restores it afterwards
+        """
+        kernel32 = ctypes.windll.kernel32
+        kernel32.SetDllDirectoryW(None)
+        try:
+            yield
+        finally:
+            kernel32.SetDllDirectoryW(sys._MEIPASS)
+
+elif getattr(sys, 'frozen', False) and 'LD_LIBRARY_PATH' in os.environ:
 
     # http://pyinstaller.readthedocs.io/en/stable/runtime-information.html#ld-library-path-libpath-considerations
     pyinstaller_bundle_dir = os.environ['LD_LIBRARY_PATH'].replace(
