@@ -14,7 +14,7 @@ For a change that only needs other settings, such as building for Windows on ARM
 
 Set `compiler.version` to the version of the compiler that builds for the host, which is not always the one in the default profile.
 
-Linux on ARM64 with a GCC cross compiler:
+Linux on ARM64 with a GCC cross compiler. Get its version with `aarch64-linux-gnu-gcc --version`:
 
 ```ini
 [settings]
@@ -56,7 +56,7 @@ android-ndk/<version>
 
 ## Things to know
 
-- Tools that run during the build, such as `cmake`, or `protobuf` for `protoc`, go in `tool_requires` or `build_requirements()`. Conan builds them for the build profile, so they run on the build machine.
+- Tools that run during the build, such as `cmake`, or `protobuf` for `protoc`, go in `tool_requires` or `build_requirements()`. Conan builds them for the build profile, so they run on the build machine. A package that the project also links, such as `protobuf`, goes in both `requires` and `tool_requires`. Write `self.tool_requires("protobuf/<host_version>")` in `build_requirements()`, which takes the version of the `protobuf` in `requires`, so that `protoc` matches the library.
 - ConanCenter has few prebuilt binaries for less common targets, so `--build=missing` may build most dependencies from source.
 - The CMake presets work the same as in a native build: `cmake --preset conan-release`.
-- A cross-built executable cannot run on the build machine. In `test_package`, guard the run with `can_run(self)` from `conan.tools.build`.
+- A cross-built executable cannot run on the build machine. In `test_package`, guard the run with `can_run(self)` from `conan.tools.build`. To check the result, run `file` on the executable or shared library, which prints its architecture, such as `ARM aarch64`.

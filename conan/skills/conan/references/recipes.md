@@ -7,15 +7,23 @@ conan new cmake_lib -d name=hello -d version=1.0
 conan create . --build=missing
 ```
 
-`conan new` writes a `conanfile.py`, the library sources and a `test_package/` folder. Add `-d requires=zlib/1.3.1` to declare a dependency. There are templates for other build systems, such as `cmake_exe`, `meson_lib`, `autotools_lib`, `msbuild_lib` and `bazel_lib`.
+`conan new` writes a `conanfile.py`, the library sources and a `test_package/` folder. Add `-d requires=zlib/1.3.1` to declare a dependency. There are templates for other build systems, such as `cmake_exe`, `meson_lib`, `autotools_lib`, `msbuild_lib` and `bazel_lib`. For a header-only library, use `header_lib` (Conan 2.17 or later).
 
 `conan create` exports the recipe, builds the package for the current profile, and then builds and runs `test_package/`, a small project that consumes the package to check that it works.
 
 ## Adapt the generated recipe
 
-- To build sources downloaded from a URL, remove `exports_sources` and add a `source()` method that calls `get(self, url, sha256=..., strip_root=True)` from `conan.tools.files`.
+- To build sources downloaded from a URL, remove `exports_sources` and list the URL and the SHA-256 of the archive for each version in a `conandata.yml` next to the recipe. Compute the hash with `sha256sum`, or `shasum -a 256` on macOS:
+
+  ```yaml
+  sources:
+    "1.0":
+      url: "https://example.com/hello-1.0.tar.gz"
+      sha256: "<sha256 of the archive>"
+  ```
+
+  Then add a `source()` method that calls `get(self, **self.conan_data["sources"][self.version], strip_root=True)` from `conan.tools.files`. The same recipe builds every version listed there.
 - `package_info()` tells consumers what to link. If CMake consumers expect a specific name, set it with `self.cpp_info.set_property("cmake_file_name", "Hello")` and `self.cpp_info.set_property("cmake_target_name", "Hello::Hello")`.
-- For a header-only library, start from `conan new header_lib -d name=hello -d version=1.0` (Conan 2.17 or later).
 
 ## Conan 1 habits to replace in recipes
 
