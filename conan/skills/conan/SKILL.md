@@ -16,8 +16,9 @@ For anything this skill does not cover, read the documentation index at https://
 
 ## Before the first command
 
-1. Check the version with `conan --version`. This skill needs Conan 2.5 or later. If it is older, ask the user before upgrading, because the upgrade changes the Conan that all their projects use, and projects written for Conan 1 can stop working with Conan 2. If Conan is missing, ask the user before installing it. If the project lists Conan in its Python requirements, install that version in the project's virtual environment. Otherwise suggest `pipx install conan` or `uv tool install conan`, which install Conan in an environment of its own.
-2. Create the default profile with `conan profile detect --exist-ok`. It detects the compiler of the machine, and it does nothing if the profile already exists. `conan profile show` prints the profile in use.
+1. Check the version with `conan --version`. This skill is written for Conan 2.5 or later, and it gives the version of the few features that need a newer one. If it is older than 2.5, ask the user before upgrading it. Projects written for Conan 1 do not work with Conan 2, so upgrading from 1.x also means migrating the project. Do not upgrade Conan 2.5 or later.
+2. If Conan is not installed, install it. When the project lists Conan in its Python requirements, install that version in the project's virtual environment. Otherwise use `pipx install conan` or `uv tool install conan`, which install Conan in an environment of its own.
+3. Create the default profile with `conan profile detect --exist-ok`. It detects the compiler of the machine, and it does nothing if the profile already exists. `conan profile show` prints the profile in use.
 
 ## Add libraries to a CMake project
 
@@ -123,7 +124,7 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | `conan profile new default --detect` | `conan profile detect --exist-ok` |
 | `zlib/1.2.11@` or `zlib/1.2.11@conan/stable` | `zlib/1.2.11` |
 | `conan create . user/channel` | `conan create .`, or `conan create . --user=user --channel=channel` to keep them |
-| `conan user <user> -r <remote> -p <password>` | `conan remote login <remote> <user> -p <password>` |
+| `conan user <user> -r <remote> -p <password>` | `conan remote login <remote> <user> -p <password>`, or the `CONAN_LOGIN_USERNAME` and `CONAN_PASSWORD` environment variables to keep the password out of the command |
 | `conan upload <ref> --all -r <remote>` | `conan upload <ref> -r <remote>`. It uploads the binaries by default |
 | `[imports]` in `conanfile.txt` or `imports()` in `conanfile.py` | Conan 2 does not run them, and gives no error. To copy the shared libraries of the dependencies, run `conan install . --deployer=runtime_deploy --deployer-folder=bin` |
 | `self.copy(...)` | `copy(self, ...)` from `conan.tools.files` |
