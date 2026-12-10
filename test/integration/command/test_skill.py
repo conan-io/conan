@@ -14,10 +14,11 @@ from conan.test.utils.test_files import temp_folder
 from conan.test.utils.tools import TestClient
 
 _SKILL_FOLDER = os.path.join(os.path.dirname(conan.__file__), "skills", "conan")
-# Conan 1 commands that the skill shows on purpose, to translate them
-_CONAN1_COMMANDS = {"conan profile new default --detect", "conan create . user/channel",
-                    "conan user <user> -r <remote> -p <password>",
-                    "conan upload <ref> --all -r <remote>"}
+# Commands that no command parser sees: the Conan 1 commands that the skill shows on purpose, to
+# translate them, and "conan --version", which the Cli answers itself
+_UNPARSED_COMMANDS = {"conan profile new default --detect", "conan create . user/channel",
+                      "conan user <user> -r <remote> -p <password>",
+                      "conan upload <ref> --all -r <remote>", "conan --version"}
 
 
 def _skill_commands():
@@ -27,7 +28,7 @@ def _skill_commands():
             text = load(os.path.join(root, f))
             commands.update(re.findall(r"^(conan .+)$", text, re.MULTILINE))  # code blocks
             commands.update(re.findall(r"`(conan [^`]+)`", text))  # inline code
-    return sorted(commands - _CONAN1_COMMANDS)
+    return sorted(commands - _UNPARSED_COMMANDS)
 
 
 @pytest.mark.parametrize("command", _skill_commands())

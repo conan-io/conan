@@ -14,7 +14,7 @@ Read a reference when the task needs it:
 
 ## Before the first command
 
-1. Check the version with `conan version`. This skill needs Conan 2.5 or later. If it is older, upgrade it, unless the project pins its Conan version. If Conan is missing, install it with `pip install conan`. If pip fails with `externally-managed-environment`, use `pipx install conan` or `uv tool install conan`.
+1. Check the version with `conan --version`. This skill needs Conan 2.5 or later. If it is older, upgrade it, unless the project pins its Conan version. If Conan is missing, install it with `pip install conan`. If pip fails with `externally-managed-environment`, use `pipx install conan` or `uv tool install conan`.
 2. Create the default profile with `conan profile detect --exist-ok`. It detects the compiler of the machine, and it does nothing if the profile already exists. `conan profile show` prints the profile in use.
 
 ## Add libraries to a CMake project
