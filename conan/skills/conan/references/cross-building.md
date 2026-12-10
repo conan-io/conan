@@ -1,12 +1,12 @@
 # Cross-building with Conan 2
 
-Conan uses two profiles. The host profile describes the machine where the binaries will run, and the build profile describes the machine that runs the build. Pass both:
+The host profile describes the machine where the binaries will run, and the build profile the machine that runs the build. Pass both:
 
 ```bash
 conan install . -pr:h=profiles/android -pr:b=default --build=missing
 ```
 
-Without `-pr:h`, Conan uses the default profile as host profile, and without `-pr:b`, as build profile. A profile can be a path, as above, or the name of a profile in the Conan home. `conan profile show -pr:h=profiles/android` prints the resolved profiles.
+Conan uses the default profile for the one you omit. A profile can be a path, as above, or the name of a profile in the Conan home. `conan profile show -pr:h=profiles/android` prints the resolved profiles.
 
 For a change that only needs other settings, such as building for Windows on ARM with MSVC from an x64 machine, override the host settings on the command line: `conan install . -s:h arch=armv8 --build=missing`.
 
@@ -56,7 +56,6 @@ android-ndk/<version>
 
 ## Things to know
 
-- Tools that run during the build, such as `cmake`, or `protobuf` for `protoc`, go in `tool_requires` or `build_requirements()`. Conan builds them for the build profile, so they run on the build machine. A package that the project also links, such as `protobuf`, goes in both `requires` and `tool_requires`. Write `self.tool_requires("protobuf/<host_version>")` in `build_requirements()`, which takes the version of the `protobuf` in `requires`, so that `protoc` matches the library.
+- Tools that run during the build, such as `cmake` or `protoc`, go in `tool_requires` or `build_requirements()`, and Conan builds them for the build profile. A package that the project also links, such as `protobuf`, goes in both `requires` and `tool_requires`. `self.tool_requires("protobuf/<host_version>")` in `build_requirements()` takes the version of the `protobuf` in `requires`, so that `protoc` matches the library.
 - ConanCenter has few prebuilt binaries for less common targets, so `--build=missing` may build most dependencies from source.
-- The CMake presets work the same as in a native build: `cmake --preset conan-release`.
 - A cross-built executable cannot run on the build machine. In `test_package`, guard the run with `can_run(self)` from `conan.tools.build`. To check the result, run `file` on the executable or shared library, which prints its architecture, such as `ARM aarch64`.

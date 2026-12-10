@@ -7,9 +7,7 @@ conan new cmake_lib -d name=hello -d version=1.0
 conan create . --build=missing
 ```
 
-`conan new` writes a `conanfile.py`, the library sources and a `test_package/` folder. Add `-d requires=zlib/1.3.1` to declare a dependency. There are templates for other build systems, such as `cmake_exe`, `meson_lib`, `autotools_lib`, `msbuild_lib` and `bazel_lib`. For a header-only library, use `header_lib` (Conan 2.17 or later).
-
-`conan create` exports the recipe, builds the package for the current profile, and then builds and runs `test_package/`, a small project that consumes the package to check that it works.
+Add `-d requires=zlib/1.3.1` to declare a dependency. There are templates for other build systems, such as `cmake_exe`, `meson_lib`, `autotools_lib`, `msbuild_lib` and `bazel_lib`. For a header-only library, use `header_lib` (Conan 2.17 or later).
 
 ## Adapt the generated recipe
 
@@ -37,13 +35,13 @@ conan create . --build=missing
 
 ## Test the package
 
-`test_package/conanfile.py` requires the package being created with `self.requires(self.tested_reference_str)`, builds a small example and runs it in `test()`. Guard the run with `can_run(self)` from `conan.tools.build`, because a cross-built example cannot run on the build machine.
+`conan new` writes a `test_package/` folder, a small project that consumes the package. Its `conanfile.py` requires the package being created with `self.requires(self.tested_reference_str)`, builds an example and runs it in `test()`. Guard the run with `can_run(self)` from `conan.tools.build`, because a cross-built example cannot run on the build machine.
 
 `conan create` runs the test after building. To run it again without rebuilding the package, use `conan test test_package hello/1.0`.
 
 ## Upload
 
-Uploading publishes the package on a server for other people, so do it only when the user asks. It usually runs in CI. Do not write passwords in commands or files. Set the `CONAN_LOGIN_USERNAME` and `CONAN_PASSWORD` environment variables from the CI secrets, and Conan uses them when the server asks for credentials:
+Upload only when the user asks, because it publishes the package for other people. Do not write passwords in commands or files. Set the `CONAN_LOGIN_USERNAME` and `CONAN_PASSWORD` environment variables from the CI secrets, and Conan uses them when the server asks for credentials:
 
 ```bash
 conan remote add myremote <url>
@@ -54,4 +52,4 @@ conan upload "hello/*" -r=myremote -c
 
 ## Recipes for ConanCenter
 
-Recipes for ConanCenter go to the `conan-io/conan-center-index` repository on GitHub, which has its own rules, linters and recipe templates in its `docs/` folder. Read them before writing a recipe for that repository.
+Recipes for ConanCenter go to the `conan-io/conan-center-index` repository on GitHub. Read the rules and recipe templates in its `docs/` folder first.
