@@ -33,7 +33,7 @@ def _run_bin(pyinstaller_path):
     if retcode != 0:
         raise Exception("Binary not working")
     # The skill files are data, not modules, and are only in the binary through --add-data
-    if os.system(f"{conan_bin} skill show") != 0:
+    if os.system(f"{conan_bin} skill show > {os.devnull}") != 0:
         raise Exception("Binary not working: missing skill files")
 
 
