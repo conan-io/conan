@@ -26,17 +26,14 @@ def _skill_commands():
     for root, _, files in os.walk(_SKILL_FOLDER):
         for f in files:
             text = load(os.path.join(root, f))
-            commands.update(re.findall(r"^(conan .+)$", text, re.MULTILINE))  # code blocks
-            commands.update(re.findall(r"`(conan [^`]+)`", text))  # inline code
+            commands.update(re.findall(r"^(conan .+)$", text, re.MULTILINE))
+            commands.update(re.findall(r"`(conan [^`]+)`", text))
     return sorted(commands - _UNPARSED_COMMANDS)
 
 
 @pytest.mark.parametrize("command", _skill_commands())
 def test_skill_commands_parse(command, monkeypatch):
-    """ Every Conan command in the skill must be accepted by the current command line parser """
-    # Agents copy the skill commands as they are, so a typo or a renamed argument becomes a failed
-    # command in every session. Running them would need network and real projects, so the
-    # parser, stopped before the command runs, is the practical check
+    # Running the commands would need network and real projects, so they are only parsed
     class Parsed(Exception):
         pass
 
@@ -50,7 +47,6 @@ def test_skill_commands_parse(command, monkeypatch):
 
 
 def test_skill_links_references():
-    """ SKILL.md must link every reference, and every link must point to an existing reference """
     links = re.findall(r"\]\((references/[^)]+)\)", load(os.path.join(_SKILL_FOLDER, "SKILL.md")))
     files = [f"references/{f}" for f in os.listdir(os.path.join(_SKILL_FOLDER, "references"))
              if f.endswith(".md")]

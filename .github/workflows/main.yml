@@ -366,7 +366,6 @@ jobs:
         if: matrix.package == 'conan'
         run: |
           conan --version
-          # the skill .md files are package data, not modules
           SKILL=$(python -c "import conan, os; print(os.path.join(os.path.dirname(conan.__file__), 'skills', 'conan'))")
           ls "$SKILL"/SKILL.md "$SKILL"/references/*.md
           conan profile detect --force

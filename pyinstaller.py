@@ -33,8 +33,7 @@ def _run_bin(pyinstaller_path, onefile):
     retcode = os.system(conan_bin)
     if retcode != 0:
         raise Exception("Binary not working")
-    # The skill files are data, not modules, and are only in the binary through --add-data.
-    # A onefile binary keeps them inside the executable, so only a folder build can be checked
+    # A onefile binary keeps the skill inside the executable, so only a folder build is checked
     skill = os.path.join(pyinstaller_path, "dist", "conan", "**", "skills", "conan", "SKILL.md")
     if not onefile and not glob.glob(skill, recursive=True):
         raise Exception("Binary not working: missing skill files")

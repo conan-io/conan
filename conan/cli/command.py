@@ -138,7 +138,6 @@ class ConanArgumentParser(argparse.ArgumentParser):
         super().__init__(*args, **kwargs)
 
     def format_help(self):
-        # Not an epilog, because argparse wraps it to the terminal width and can split the path
         help_text = super().format_help()
         return f"{help_text}\n{AGENT_HELP}\n" if ai_agent() else help_text
 
