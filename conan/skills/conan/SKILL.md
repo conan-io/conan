@@ -5,19 +5,20 @@ description: Conan 2, the C and C++ package manager. Use when a project has a co
 
 # Conan 2
 
-Conan 1 syntax, common in examples online, fails in Conan 2. Translate it with the table at the end instead of copying it. Check any argument that this skill does not show with the `-h` option of its command.
+Check any argument that this skill does not show with the `-h` option of its command.
 
 Read a reference when the task needs it:
 
 - [references/recipes.md](references/recipes.md): writing a `conanfile.py` that creates a package, `conan create`, `test_package` and uploading packages.
 - [references/cross-building.md](references/cross-building.md): building for another OS or architecture, such as Android or Linux on ARM.
+- [references/conan1-migration.md](references/conan1-migration.md): Conan 1 syntax, found in older projects and examples online, which fails in Conan 2.
 
 For anything else, read the documentation index at https://docs.conan.io/2/llms.txt. It documents the latest Conan release, which can be newer than the installed one.
 
 ## Before the first command
 
 1. Check the version with `conan --version`. This skill needs Conan 2.5 or later, and marks the features that need a newer one. If the installed Conan is older, ask the user before upgrading it, because upgrading from Conan 1 also means migrating the project. Otherwise, do not upgrade it.
-2. If Conan is not installed and the project lists it in its Python requirements, install that version in the project's virtual environment. Otherwise, use `pipx install conan` or `uv tool install conan`.
+2. If Conan is missing, install the version that the project pins, in its virtual environment if it has one. If there is no pin, use `pipx install conan` or `uv tool install conan`.
 3. Run `conan profile detect --exist-ok`. It creates the default profile from the compiler of the machine, and does nothing if the profile exists. `conan profile show` prints the profile in use.
 
 ## Add libraries to a project
@@ -115,23 +116,5 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | `Current cppstd (14) is lower than the required C++ standard (17)`, or another message asking for a newer C++ standard | Add `-s compiler.cppstd=17` to the command, or set `compiler.cppstd=17` in the profile |
 | `Invalid setting '...' is not a valid 'settings.compiler.version' value` | The compiler is newer than the installed Conan. Add its version to `settings_user.yml` in the folder that `conan config home` prints, as in `compiler: {gcc: {version: ["15"]}}` |
 | `Requirement '...' not in lockfile` | Run `conan lock create .` |
-| `ImportError: cannot import name 'ConanFile' from 'conans'` or `Invalid generator 'cmake'` | Conan 1 syntax. Translate it with the table in "Conan 1 to Conan 2" |
+| `ImportError: cannot import name 'ConanFile' from 'conans'` or `Invalid generator 'cmake'` | Conan 1 syntax. Translate it with `references/conan1-migration.md` |
 | CMake: `Could not find a package configuration file provided by "X"` | CMake ran without the Conan toolchain. Configure with the preset, and use the `find_package()` name that `conan install` printed |
-
-## Conan 1 to Conan 2
-
-| Conan 1 | Conan 2 |
-|---|---|
-| `from conans import ConanFile, CMake, tools` | `from conan import ConanFile` and `from conan.tools.cmake import CMake` |
-| `generators = "cmake"`, `cmake_find_package` or `cmake_paths` | `CMakeDeps` and `CMakeToolchain` |
-| `include(${CMAKE_BINARY_DIR}/conanbuildinfo.cmake)` and `conan_basic_setup()` | `find_package()` and `target_link_libraries()` with the names that `conan install` prints |
-| `CONAN_PKG::zlib` | The target that `conan install` prints, such as `ZLIB::ZLIB` |
-| `conan install ..` from the build folder, or `--install-folder` | `conan install .` from the project folder, with `cmake_layout` |
-| `conan profile new default --detect` | `conan profile detect --exist-ok` |
-| `zlib/1.2.11@` or `zlib/1.2.11@conan/stable` | `zlib/1.2.11` |
-| `conan create . user/channel` | `conan create .`, or `conan create . --user=user --channel=channel` to keep them |
-| `conan user <user> -r <remote> -p <password>` | `conan remote login <remote> <user> -p <password>`, or the `CONAN_LOGIN_USERNAME` and `CONAN_PASSWORD` environment variables to keep the password out of the command |
-| `conan upload <ref> --all -r <remote>` | `conan upload <ref> -r <remote>`. It uploads the binaries by default |
-| `[imports]` in `conanfile.txt` or `imports()` in `conanfile.py` | Conan 2 does not run them, and gives no error. To copy the shared libraries of the dependencies, run `conan install . --deployer=runtime_deploy --deployer-folder=bin` |
-| `self.deps_cpp_info["zlib"]` | `self.dependencies["zlib"].cpp_info` |
-| `build_requires` or `[build_requires]` | `tool_requires` or `[tool_requires]` |
