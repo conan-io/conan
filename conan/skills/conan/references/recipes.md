@@ -33,6 +33,7 @@ conan create . --build=missing
 | `tools.get(...)` and `tools.patch(...)` | `get(self, ...)`, `patch(self, ...)` or `apply_conandata_patches(self)` from `conan.tools.files` |
 | `del self.settings.compiler.libcxx` in a C library | `languages = "C"` in the recipe. It removes `compiler.libcxx` and `compiler.cppstd` |
 | `self.build_requires("cmake/...")` | `self.tool_requires("cmake/...")` in `build_requirements()` |
+| `self.cpp_info.names["cmake_find_package"]` | `self.cpp_info.set_property("cmake_file_name", ...)` and `"cmake_target_name"` |
 
 ## Test the package
 

@@ -76,12 +76,11 @@ Options select a variant of a package, such as `shared` for a shared library ins
 
 - `conan graph info --requires=zlib/1.3.1 -r=conancenter --filter=options --filter=options_definitions` lists the options of a package with their default and possible values.
 - ConanCenter may have no prebuilt binary for a value other than the default. Pass the same `-o` to the commands in "Check prebuilt binaries" to find out.
-- A shared library must be found at run time. Run the executable after `source build/Release/generators/conanrun.sh`. With Visual Studio, run `build\generators\conanrun.bat` first, or `build\generators\conanrun.ps1` in PowerShell (Conan 2.34 or later). You can also add `--deployer=runtime_deploy --deployer-folder=build/Release` to `conan install`, which copies them next to the executable.
+- A shared library must be found at run time. Before running the executable, run the `conanrun` script that `conan install` writes in the generators folder: `conanrun.sh` with `source`, `conanrun.bat`, or `conanrun.ps1` (Conan 2.34 or later). You can also add `--deployer=runtime_deploy --deployer-folder=build/Release` to `conan install`, which copies them next to the executable.
 
 ## Find packages and versions
 
 - `conan search zlib` lists the versions of a package in the configured remotes. It matches the whole name, and it accepts patterns, as in `conan search "*json*"`.
-- `conan list "zlib/*" -r=conancenter` lists the versions in ConanCenter.
 - Pick a version from those lists instead of one you remember. Write ConanCenter references as `name/version`, without `@user/channel`.
 - A version range, as in `zlib/[>=1.3 <2]`, takes the newest matching version in the Conan cache, and looks in the remotes only when nothing in the cache matches. Add `--update` to `conan install` to get the newest matching version in the remotes.
 
@@ -98,7 +97,6 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 
 - `conan graph info --requires=zlib/1.3.1 -r=conancenter --filter=binary` shows `binary: Download` if the remote has a binary for the profile, `binary: Cache` if it is already in the Conan cache, and `binary: Missing` if it has to be built.
 - `conan graph explain --requires=zlib/1.3.1 -r=conancenter` shows the closest binary and the settings that differ.
-- `conan list "zlib/1.3.1:*" -r=conancenter` lists all the binaries with their settings.
 
 ## Fix common errors
 
@@ -112,8 +110,7 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | `Current cppstd (14) is lower than the required C++ standard (17)`, or another message asking for a newer C++ standard | Add `-s compiler.cppstd=17` to the command, or set `compiler.cppstd=17` in the profile |
 | `Invalid setting '...' is not a valid 'settings.compiler.version' value` | The compiler is newer than the installed Conan. Add its version to `settings_user.yml` in the folder that `conan config home` prints, as in `compiler: {gcc: {version: ["15"]}}` |
 | `Requirement '...' not in lockfile` | The conanfile has a requirement that `conan.lock` does not have. Run `conan lock create .` |
-| `ImportError: cannot import name 'ConanFile' from 'conans'` | Conan 1 recipe. Use `from conan import ConanFile` and the tools in `conan.tools` |
-| `Invalid generator 'cmake'` | Conan 1 generator. Use `CMakeDeps` and `CMakeToolchain` |
+| `ImportError: cannot import name 'ConanFile' from 'conans'` or `Invalid generator 'cmake'` | Conan 1 syntax. Translate it with the table in "Conan 1 to Conan 2" |
 | CMake: `Could not find a package configuration file provided by "X"` | CMake ran without the Conan toolchain. Configure with the preset, and use the `find_package()` name that `conan install` printed |
 
 ## Conan 1 to Conan 2
@@ -131,7 +128,5 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | `conan user <user> -r <remote> -p <password>` | `conan remote login <remote> <user> -p <password>`, or the `CONAN_LOGIN_USERNAME` and `CONAN_PASSWORD` environment variables to keep the password out of the command |
 | `conan upload <ref> --all -r <remote>` | `conan upload <ref> -r <remote>`. It uploads the binaries by default |
 | `[imports]` in `conanfile.txt` or `imports()` in `conanfile.py` | Conan 2 does not run them, and gives no error. To copy the shared libraries of the dependencies, run `conan install . --deployer=runtime_deploy --deployer-folder=bin` |
-| `self.copy(...)` | `copy(self, ...)` from `conan.tools.files` |
 | `self.deps_cpp_info["zlib"]` | `self.dependencies["zlib"].cpp_info` |
-| `self.cpp_info.names["cmake_find_package"]` | `self.cpp_info.set_property("cmake_file_name", ...)` and `"cmake_target_name"` |
 | `build_requires` or `[build_requires]` | `tool_requires` or `[tool_requires]` |
