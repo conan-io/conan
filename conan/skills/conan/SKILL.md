@@ -1,6 +1,6 @@
 ---
 name: conan
-description: Conan 2, the C and C++ package manager. Use when a project has a conanfile.txt or conanfile.py, before running conan commands, and when adding C or C++ libraries to a CMake project, even if the user does not name a package manager, unless the project already uses another one. Covers conan install with CMakeDeps and CMakeToolchain, CMake presets, profiles, options such as shared libraries, lockfiles, finding versions and prebuilt binaries in ConanCenter, fixing errors such as a missing default profile or a missing prebuilt package, replacing Conan 1 syntax (from conans import, generators = cmake, conanbuildinfo.cmake), creating packages with conan create and test_package, and cross-building.
+description: Conan 2, the C and C++ package manager. Use when a project has a conanfile.txt or conanfile.py, before running conan commands, and when adding C or C++ libraries to any C or C++ project, such as one built with CMake, Meson, MSBuild or Autotools, even if the user does not name a package manager, unless the project already uses another one. Covers conan install with CMakeDeps and CMakeToolchain, CMake presets, profiles, options such as shared libraries, lockfiles, finding versions and prebuilt binaries in ConanCenter, fixing errors such as a missing default profile or a missing prebuilt package, replacing Conan 1 syntax (from conans import, generators = cmake, conanbuildinfo.cmake), creating packages with conan create and test_package, and cross-building.
 ---
 
 # Conan 2
@@ -70,6 +70,8 @@ class AppRecipe(ConanFile):
         cmake_layout(self)
 ```
 
+For a project that does not use CMake, replace `CMakeDeps` and `CMakeToolchain` with the generators of its build system: `MesonToolchain` and `PkgConfigDeps` for Meson, `MSBuildDeps` and `MSBuildToolchain` for Visual Studio projects (`.vcxproj`), and `AutotoolsToolchain` and `AutotoolsDeps` for Autotools. Their pages in the documentation show how to pass the generated files to the build system.
+
 ## Options
 
 Options select a variant of a package, such as `shared` for a shared library instead of a static one. Set them in the `[options]` section of `conanfile.txt`, as in `zlib/*:shared=True`, with `default_options = {"zlib/*:shared": True}` in a `conanfile.py`, or on the command line, as in `conan install . -o "zlib/*:shared=True" --build=missing`. The pattern `*:shared=True` applies to every package.
@@ -104,7 +106,7 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 |---|---|
 | `The default host profile '...' doesn't exist` | Run `conan profile detect --exist-ok` |
 | `Missing prebuilt package for '...'` | Add `--build=missing`. To see why there is no binary, run the same command with `conan graph explain` instead of `conan install` |
-| `Unable to find '...' in remotes` | The name or version is wrong. Look it up with `conan search <name>`, and remove any `@user/channel` |
+| `Unable to find '...' in remotes` | Check the name and version with `conan search "*<name>*"`, and remove any `@user/channel`. If it finds nothing, the remotes do not have the library. Package it with a recipe, as in `references/recipes.md` |
 | `Version conflict: Conflict between ... and ... in the graph` | Two packages require different versions of the same dependency. Pick one and force it from a `conanfile.py`, as in `self.requires("zlib/1.3.1", force=True)`. A `conanfile.txt` cannot force a version |
 | `Package '...' not resolved` with `Max retries exceeded` or `ProxyError` | Conan cannot reach the remote. In a sandbox with a network allowlist, ask the user to allow `center2.conan.io`. Building from source also needs the download sites of the libraries |
 | `Current cppstd (14) is lower than the required C++ standard (17)`, or another message asking for a newer C++ standard | Add `-s compiler.cppstd=17` to the command, or set `compiler.cppstd=17` in the profile |
