@@ -193,20 +193,24 @@ def workspace_info(conan_api: ConanAPI, parser, subparser, *args):  # noqa
     return {"info": conan_api.workspace.info()}
 
 
-@conan_subcommand()
+def _json_install_build(result):
+    cli_out_write(json.dumps(result["order"], indent=4))
+
+
+@conan_subcommand(formatters={"json": _json_install_build})
 def workspace_build(conan_api: ConanAPI, parser, subparser, *args):
     """
     Call "conan build" for packages in the workspace, in the right order
     """
-    _install_build(conan_api, parser, subparser, True, *args)
+    return _install_build(conan_api, parser, subparser, True, *args)
 
 
-@conan_subcommand()
+@conan_subcommand(formatters={"json": _json_install_build})
 def workspace_install(conan_api: ConanAPI, parser, subparser, *args):
     """
     Call "conan install" for packages in the workspace, in the right order
     """
-    _install_build(conan_api, parser, subparser, False, *args)
+    return _install_build(conan_api, parser, subparser, False, *args)
 
 
 def _install_build(conan_api: ConanAPI, parser, subparser, build, *args):
@@ -284,6 +288,8 @@ def _install_build(conan_api: ConanAPI, parser, subparser, build, *args):
                         ConanOutput().box(f"Workspace {command}: {ref}")
                         ConanOutput().info(f"Command: {cmd}\n")
                         conan_api.command.run(cmd, raise_on_errors=True)
+
+    return {"order": order}
 
 
 @conan_subcommand(formatters={"json": format_graph_json})

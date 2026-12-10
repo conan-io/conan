@@ -2565,3 +2565,34 @@ def test_workspace_experimental_warning():
     assert "WARN: experimental: The Workspace feature is experimental" in c.out
     c.run("workspace root -cc core:skip_warnings=\"['experimental']\"")
     assert "WARN: experimental: The Workspace feature is experimental" not in c.out
+
+
+def test_workspace_install_json_output():
+    # https://github.com/conan-io/conan/issues/20591
+    c = TestClient()
+    c.run("workspace init .")
+    # External dependencies: "extbin" has a binary in the cache, "extsrc" only the recipe
+    c.save({"extbin/conanfile.py": GenConanfile("extbin", "1.0"),
+            "extsrc/conanfile.py": GenConanfile("extsrc", "1.0")})
+    c.run("create extbin")
+    c.run("export extsrc")
+    c.save({"liba/conanfile.py": GenConanfile("liba", "0.1").with_requires("extbin/1.0"),
+            "libb/conanfile.py": GenConanfile("libb", "0.1").with_requires("liba/0.1",
+                                                                            "extsrc/1.0"),
+            "app1/conanfile.py": GenConanfile("app1", "0.1").with_requires("libb/0.1")})
+    # Added in a different order than the dependency one
+    c.run("workspace add app1")
+    c.run("workspace add libb")
+    c.run("workspace add liba")
+    c.run("workspace install --build=missing --format=json")
+    print(c.stdout)
+    result = json.loads(c.stdout)
+    # Same structure as "conan graph build-order", external packages in the first level
+    order = result["order"]
+    assert [[e["ref"].split("#")[0] for e in level] for level in order] == \
+           [["extbin/1.0", "extsrc/1.0"], ["liba/0.1"], ["libb/0.1"], ["app1/0.1"]]
+    extbin, extsrc = order[0]
+    assert extbin["packages"][0][0]["binary"] == "Cache"
+    assert extsrc["packages"][0][0]["binary"] == "Build"
+    for level in order[1:]:
+        assert level[0]["packages"][0][0]["binary"] == "Editable"
