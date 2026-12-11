@@ -797,3 +797,54 @@ class TestCMakeLayoutBuildFolder:
         presets = json.loads(c.load("build/generators/CMakePresets.json"))
         assert presets["configurePresets"][0]["name"] == "conan-default"
         assert presets["buildPresets"][0]["name"] == "conan-default"
+
+
+@pytest.mark.tool("cmake", "3.23")
+def test_conan_run_cmake_list_presets():
+    """ https://github.com/conan-io/conan/issues/20587
+    "conan run" generates by default in a temporary folder, which adds a duplicated preset to
+    the CMakeUserPresets.json of the project. With -of=. it runs in the current folder
+    """
+    c = TestClient()
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import cmake_layout
+
+        class Pkg(ConanFile):
+            settings = "os", "arch", "compiler", "build_type"
+            generators = "CMakeToolchain"
+
+            def layout(self):
+                cmake_layout(self)
+        """)
+    c.save({"conanfile.py": conanfile,
+            "CMakeLists.txt": "cmake_minimum_required(VERSION 3.15)\nproject(foo NONE)"})
+    c.run("install .")
+    user_presets = c.load("CMakeUserPresets.json")
+
+    c.run('run "cmake --list-presets" -of=.')
+    assert "conan-" in c.out
+    assert c.load("CMakeUserPresets.json") == user_presets
+
+
+@pytest.mark.tool("cmake", "3.23")
+def test_conan_run_cmake_list_presets_no_install():
+    """ conan run -of=. without a previous install generates the presets in the current folder
+    """
+    c = TestClient()
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import cmake_layout
+
+        class Pkg(ConanFile):
+            settings = "os", "arch", "compiler", "build_type"
+            generators = "CMakeToolchain"
+
+            def layout(self):
+                cmake_layout(self)
+        """)
+    c.save({"conanfile.py": conanfile,
+            "CMakeLists.txt": "cmake_minimum_required(VERSION 3.15)\nproject(foo NONE)"})
+    c.run('run "cmake --list-presets" -of=.')
+    assert "conan-" in c.out
+    assert os.path.exists(os.path.join(c.current_folder, "CMakeUserPresets.json"))
