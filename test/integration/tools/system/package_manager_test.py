@@ -692,7 +692,7 @@ def _apt_conanfile(mode):
     return conanfile
 
 
-def test_tools_install_substitutes_forget_failures():
+def test_tools_install_substitutes_installed_only_success():
     conanfile = _apt_conanfile("check")
     with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
         context_mock.return_value = "host"
@@ -702,11 +702,11 @@ def test_tools_install_substitutes_forget_failures():
             return ["a"] if packages == ["a"] else []
         with patch.object(_SystemPackageManagerTool, 'check', fake_check):
             tool.install_substitutes(["a"], ["b"])
-    assert conanfile.system_requires["apt-get"]["install"] == ["b"]
-    assert "a" not in conanfile.system_requires["apt-get"].get("missing", [])
+    assert conanfile.system_requires["apt-get"] == {"install": ["a", "b"], "missing": ["a"],
+                                                    "installed": ["b"]}
 
 
-def test_tools_install_substitutes_all_fail_record_nothing():
+def test_tools_install_substitutes_all_fail_nothing_installed():
     conanfile = _apt_conanfile("check")
     with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
         context_mock.return_value = "host"
@@ -717,13 +717,11 @@ def test_tools_install_substitutes_all_fail_record_nothing():
         with patch.object(_SystemPackageManagerTool, 'check', fake_check):
             with pytest.raises(ConanException):
                 tool.install_substitutes(["a"], ["b"])
-    assert conanfile.system_requires.get("apt-get", {}).get("install", []) == []
-    assert conanfile.system_requires.get("apt-get", {}).get("missing", []) == []
+    assert conanfile.system_requires["apt-get"] == {"install": ["a", "b"], "missing": ["a", "b"]}
 
 
 @pytest.mark.parametrize("mode", ["check", "install"])
-def test_tools_install_failure_records_nothing(mode):
-    """ a failed install() that the recipe captures must not report the packages as required """
+def test_tools_install_failure_nothing_installed(mode):
     conanfile = _apt_conanfile(mode)
     with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
         context_mock.return_value = "host"
@@ -736,4 +734,30 @@ def test_tools_install_failure_records_nothing(mode):
                 patch.object(_SystemPackageManagerTool, '_conanfile_run', failing_run):
             with pytest.raises(ConanException):
                 tool.install(["a"])
-    assert conanfile.system_requires.get("apt-get", {}) == {}
+    assert conanfile.system_requires["apt-get"] == {"install": ["a"], "missing": ["a"]}
+
+
+@pytest.mark.parametrize("mode, installed", [("report", None), ("report-installed", ["b"])])
+def test_tools_install_report_modes_installed(mode, installed):
+    conanfile = _apt_conanfile(mode)
+    with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
+        context_mock.return_value = "host"
+        tool = Apt(conanfile)
+        with patch.object(_SystemPackageManagerTool, 'check', MagicMock(return_value=["a"])):
+            tool.install(["a", "b"])
+    assert conanfile.system_requires["apt-get"]["install"] == ["a", "b"]
+    assert conanfile.system_requires["apt-get"].get("installed") == installed
+
+
+@pytest.mark.parametrize("build_only, requested, installed",
+                         [(False, "install", "installed"), (True, "build_install", "build_installed")])
+def test_tools_install_build_only_installed_separately(build_only, requested, installed):
+    conanfile = _apt_conanfile("check")
+    if build_only:
+        conanfile._conan_build_system_requirements = True
+    with mock.patch('conan.ConanFile.context', new_callable=PropertyMock) as context_mock:
+        context_mock.return_value = "host"
+        with patch.object(_SystemPackageManagerTool, 'check', MagicMock(return_value=[])):
+            Apt(conanfile).install(["cmake"])
+    assert conanfile.system_requires == {"apt-get": {requested: ["cmake"], "missing": [],
+                                                     installed: ["cmake"]}}

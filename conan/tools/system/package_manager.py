@@ -205,26 +205,23 @@ class _SystemPackageManagerTool:
         raise ConanException("None of the installs for the package substitutes succeeded.")
 
     def _install(self, packages, update=False, check=True, host_package=True, **kwargs):
-        # Packages are recorded in system_requires only when nothing failed, so failed attempts
-        # (alternatives of install_substitutes(), exceptions captured by recipes) are not reported
-        def _record(missing=None):
-            pkgs = self._conanfile.system_requires.setdefault(self._active_tool, {})
-            recorded = pkgs.setdefault("build_install" if self._build_only else "install", [])
-            recorded.extend(p for p in packages if p not in recorded)
-            if missing is not None:
-                recorded_missing = pkgs.setdefault("missing", [])
-                recorded_missing.extend(p for p in missing if p not in recorded_missing)
-
+        pkgs = self._conanfile.system_requires.setdefault(self._active_tool, {})
+        requested = pkgs.setdefault("build_install" if self._build_only else "install", [])
+        requested.extend(p for p in packages if p not in requested)
         if self._mode == self.mode_report:
-            _record()
             return None
 
+        def _record_installed(installed):
+            recorded = pkgs.setdefault("build_installed" if self._build_only else "installed", [])
+            recorded.extend(p for p in installed if p not in recorded)
+
         install_pkgs = packages
-        checked = check or self._mode in (self.mode_check, self.mode_report_installed)
-        if checked:
+        if check or self._mode in (self.mode_check, self.mode_report_installed):
             install_pkgs = self.check(packages, host_package=host_package)
+            missing_pkgs = pkgs.setdefault("missing", [])
+            missing_pkgs.extend(p for p in install_pkgs if p not in missing_pkgs)
         if self._mode == self.mode_report_installed:
-            _record(install_pkgs)
+            _record_installed(p for p in packages if p not in install_pkgs)
             return None
 
         result = None
@@ -250,7 +247,7 @@ class _SystemPackageManagerTool:
                 result = self._conanfile_run(command, self.accepted_install_codes, quiet=False)
         else:
             self._conanfile.output.info(f"System requirements: {' '.join(packages)} already installed")
-        _record(install_pkgs if checked else None)
+        _record_installed(packages)
         return result
 
     def _update(self):
