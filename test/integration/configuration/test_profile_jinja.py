@@ -250,6 +250,36 @@ def test_profile_root_name():
     assert "user.profile:root_name=other" in c.out
 
 
+def test_profile_root_name_nested_includes():
+    # https://github.com/conan-io/conan/issues/20612
+    c = TestClient()
+    foo = textwrap.dedent("""
+        [conf]
+        user.profile:foo_root_name = {{ root_profile_name }}
+        user.profile:foo_name = {{ profile_name }}
+        """)
+    bar = textwrap.dedent("""
+        [conf]
+        user.profile:bar_root_name = {{ root_profile_name }}
+        """)
+    my_options = textwrap.dedent("""
+        include(foo_options)
+        include(bar_options)
+        [conf]
+        user.profile:my_root_name = {{ root_profile_name }}
+        """)
+    c.save({"foo_options": foo,
+            "bar_options": bar,
+            "my_options": my_options,
+            "Linux-x86_64-gcc-12": "include(my_options)"})
+    c.run("profile show -pr=Linux-x86_64-gcc-12")
+    assert "user.profile:foo_root_name=Linux-x86_64-gcc-12" in c.out
+    assert "user.profile:bar_root_name=Linux-x86_64-gcc-12" in c.out
+    assert "user.profile:my_root_name=Linux-x86_64-gcc-12" in c.out
+    # profile_name still refers to the profile being rendered
+    assert "user.profile:foo_name=foo_options" in c.out
+
+
 class TestProfileDetectAPI:
     def test_profile_detect_os_arch(self):
         """ testing OS & ARCH just to test the UX and interface
