@@ -16,7 +16,9 @@ from conan.internal.errors import (conanfile_exception_formatter, ConanConnectio
 from conan.errors import ConanException
 from conan.internal.model.conanconfig import loadconanconfig
 from conan.internal.model.info import RequirementInfo, RequirementsInfo
+from conan.internal.model.lockfile import Lockfile
 from conan.internal.model.pkg_type import PackageType
+from conan.internal.paths import CONAN_METADATA_SUBFOLDER
 
 
 class GraphBinariesAnalyzer:
@@ -528,6 +530,67 @@ class GraphBinariesAnalyzer:
                     node.conanfile.layout()
 
         self._skip_binaries(deps_graph)
+        if tested_graph is None:  # not the test_package graph
+            self._update_embedded_lockfiles(deps_graph)
+
+    def _update_embedded_lockfiles(self, deps_graph):
+        """ The "build", "update", "add" and "clean" modes of the "core.lockfile:embed" conf change
+        the lockfiles embedded in the recipes metadata with the current graph. It is done when
+        analyzing the binaries, before building anything, so the recipes can be uploaded with their
+        lockfiles, and the builds, that can be concurrent, don't need to change them:
+        - "clean": the existing lockfile is discarded, it is left empty, before applying the others
+        - "build": for the nodes to build, the current graph is merged into the lockfile, and it is
+          created if there is none
+        - "update": for the rest of the nodes, if there is a lockfile, the current graph is merged
+          into it
+        - "add": for the rest of the nodes, if there is no lockfile, it is created from the
+          current graph
+        A recipe can be in several nodes of the graph, for example as a requirement and as a
+        tool_require, all of them are merged in its lockfile, that is only loaded and saved once
+        """
+        modes = self._global_conf.get("core.lockfile:embed", default=[], check_type=list)
+        clean = "clean" in modes
+        build = "build" in modes
+        update = "update" in modes
+        add = "add" in modes
+        if not (clean or build or update or add):
+            return
+        lockfiles = {}  # {path: (node, original, lockfile)}, original is None if it didn't exist
+        for node in deps_graph.nodes:
+            if node.binary == BINARY_BUILD:
+                merge = create = build
+            elif node.binary in (BINARY_CACHE, BINARY_DOWNLOAD, BINARY_UPDATE, BINARY_SKIP):
+                merge, create = update, add
+            elif node.binary in (BINARY_MISSING, BINARY_INVALID):
+                merge = create = False
+            else:  # consumer, virtual, editables and platform_requires, no recipe in the cache
+                continue
+            if not (clean or merge or create):
+                continue
+            path = os.path.join(node.conanfile.recipe_metadata_folder, CONAN_METADATA_SUBFOLDER,
+                                "conan.lock")
+            if path not in lockfiles:
+                if os.path.isfile(path):
+                    if not (clean or merge):
+                        continue  # the existing lockfile is not changed by this node
+                    original = Lockfile.load(path)
+                    lockfile = Lockfile() if clean else Lockfile.load(path)
+                elif create:
+                    original, lockfile = None, Lockfile()
+                else:
+                    continue
+                lockfiles[path] = (node, original, lockfile)
+            _, original, lockfile = lockfiles[path]
+            if merge or (create and original is None):
+                node_lockfile = Lockfile()
+                # The overrides are defined by the consumers, but the lockfile of the recipe is
+                # shared by all of them, it would apply the overrides of one to the others
+                node_lockfile.update_lock(node.subgraph(), lock_overrides=False)
+                lockfile.merge(node_lockfile)
+        for path, (node, original, lockfile) in lockfiles.items():
+            if original is None or lockfile != original:  # avoid unnecessary metadata changes
+                node.conanfile.output.info("Updating metadata lockfile")
+                lockfile.save(path)
 
     @staticmethod
     def _skip_binaries(graph):

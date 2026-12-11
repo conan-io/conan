@@ -22,6 +22,9 @@ class _LockRequires:
     def __init__(self):
         self._requires = {}  # {require: package_ids}
 
+    def __eq__(self, other):
+        return self._requires == other._requires
+
     def refs(self):
         return self._requires.keys()
 
@@ -132,7 +135,14 @@ class Lockfile:
 
         self.update_lock(deps_graph, lock_packages)
 
-    def update_lock(self, deps_graph, lock_packages=False):
+    def __eq__(self, other):
+        # The timestamps of the references don't affect their equality
+        return (self._requires, self._build_requires, self._python_requires, self._conf_requires,
+                self._overrides) == (other._requires, other._build_requires,
+                                     other._python_requires, other._conf_requires,
+                                     other._overrides)
+
+    def update_lock(self, deps_graph, lock_packages=False, lock_overrides=True):
         for graph_node in deps_graph.nodes:
             try:
                 for r in graph_node.conanfile.python_requires.all_refs():
@@ -149,7 +159,8 @@ class Lockfile:
             else:
                 self._requires.add(graph_node.ref, pids)
 
-        self._overrides.update(deps_graph.overrides())
+        if lock_overrides:
+            self._overrides.update(deps_graph.overrides())
 
         self._requires.sort()
         self._build_requires.sort()
