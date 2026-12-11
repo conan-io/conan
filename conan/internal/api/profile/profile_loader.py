@@ -140,7 +140,7 @@ class ProfileLoader:
                                  f"Check your Jinja2 syntax: {str(e)}")
 
         try:
-            return self._recurse_load_profile(text, profile_path, context, profile_name)
+            return self._recurse_load_profile(text, profile_path, context, root_profile_name)
         except ConanException as exc:
             raise ConanException("Error reading '%s' profile: %s" % (profile_name, exc))
 
