@@ -15,6 +15,16 @@ from conan.errors import ConanException
 from conan.internal.graph.install_graph import ProfileArgs
 
 
+def _lockfile_args(args, lockfile, ws_folder):
+    # Use the same lockfile loaded by the workspace command, or explicitly avoid using any
+    # lockfile that could be inside workspace packages folders
+    lock = make_abs_path(args.lockfile or "conan.lock", ws_folder) if lockfile is not None else ""
+    lockfile_args = f'--lockfile="{lock}"'
+    if args.lockfile_partial:
+        lockfile_args += " --lockfile-partial"
+    return lockfile_args
+
+
 def _resolve_ws_relative_folder(conan_api, folder):
     """Split a workspace-root-relative path into (parent_cwd, leaf_folder_name).
     Returns (None, None) when folder is not set, letting the API pick defaults.
@@ -143,8 +153,8 @@ def workspace_complete(conan_api: ConanAPI, parser, subparser, *args):
     remotes = conan_api.remotes.list(args.remote) if not args.no_remote else []
     # The lockfile by default if not defined will be read from the root workspace folder
     ws_folder = conan_api.workspace.folder()
-    lockfile = conan_api.lockfile.get_lockfile(lockfile=args.lockfile, conanfile_path=ws_folder,
-                                               cwd=None, partial=args.lockfile_partial)
+    lockfile = conan_api.lockfile.get_lockfile(lockfile=args.lockfile,
+                                               cwd=ws_folder, partial=args.lockfile_partial)
     conan_api.lockfile.check_lockfile_config(lockfile)
     profile_host, profile_build = conan_api.profiles.get_profiles_from_args(args)
     print_profiles(profile_host, profile_build)
@@ -247,13 +257,7 @@ def _install_build(conan_api: ConanAPI, parser, subparser, build, *args):
     order = install_order.install_build_order()
 
     profile_args = ProfileArgs.from_args(args)
-    # Use explicit user lockfile argument, the one in the current folder or explicitly
-    # avoid using any lockfile that could be inside workspace packages folders
-    lock = args.lockfile if args.lockfile else ("conan.lock" if lockfile else "")
-    lockfile_args = [f"--lockfile={lock}"]
-    if args.lockfile_partial:
-        lockfile_args.append("--lockfile-partial")
-    lockfile_args = " ".join(lockfile_args)
+    lockfile_args = _lockfile_args(args, lockfile, ws_folder)
     verbose_args = f"-v{args.v}" if args.v else ""
     for level in order["order"]:
         for elem in level:
@@ -316,8 +320,8 @@ def workspace_super_install(conan_api: ConanAPI, parser, subparser, *args):
     overrides = eval(args.lockfile_overrides) if args.lockfile_overrides else None
     # The lockfile by default if not defined will be read from the root workspace folder
     ws_folder = conan_api.workspace.folder()
-    lockfile = conan_api.lockfile.get_lockfile(lockfile=args.lockfile, conanfile_path=ws_folder,
-                                               cwd=None,
+    lockfile = conan_api.lockfile.get_lockfile(lockfile=args.lockfile,
+                                               cwd=ws_folder,
                                                partial=args.lockfile_partial, overrides=overrides)
     conan_api.lockfile.check_lockfile_config(lockfile)
     profile_host, profile_build = conan_api.profiles.get_profiles_from_args(args)
@@ -402,8 +406,8 @@ def workspace_create(conan_api: ConanAPI, parser, subparser, *args):
     remotes = conan_api.remotes.list(args.remote) if not args.no_remote else []
     # The lockfile by default if not defined will be read from the root workspace folder
     ws_folder = conan_api.workspace.folder()
-    lockfile = conan_api.lockfile.get_lockfile(lockfile=args.lockfile, conanfile_path=ws_folder,
-                                               cwd=None, partial=args.lockfile_partial)
+    lockfile = conan_api.lockfile.get_lockfile(lockfile=args.lockfile,
+                                               cwd=ws_folder, partial=args.lockfile_partial)
     conan_api.lockfile.check_lockfile_config(lockfile)
     profile_host, profile_build = conan_api.profiles.get_profiles_from_args(args)
     print_profiles(profile_host, profile_build)
@@ -428,6 +432,7 @@ def workspace_create(conan_api: ConanAPI, parser, subparser, *args):
     order = install_order.install_build_order()
 
     profile_args = ProfileArgs.from_args(args)
+    lockfile_args = _lockfile_args(args, lockfile, ws_folder)
     for level in order["order"]:
         for elem in level:
             ref = RecipeReference.loads(elem["ref"])
@@ -439,7 +444,7 @@ def workspace_create(conan_api: ConanAPI, parser, subparser, *args):
 
                     if ref not in all_packages:
                         # Build external to Workspace
-                        cmd = f'install {package["build_args"]} {profile_args}'
+                        cmd = f'install {package["build_args"]} {profile_args} {lockfile_args}'
                         ConanOutput().box(f"Workspace building external {ref}")
                         ConanOutput().info(f"Build command: {cmd}\n")
                         conan_api.command.run(cmd, raise_on_errors=True)
@@ -450,7 +455,7 @@ def workspace_create(conan_api: ConanAPI, parser, subparser, *args):
                         ref_args = " ".join(f"--{k}={getattr(ref, k)}"
                                             for k in ("name", "version", "user", "channel")
                                             if getattr(ref, k, None))
-                        cmd = f'create "{path}" {profile_args} {build} {ref_args}'
+                        cmd = f'create "{path}" {profile_args} {build} {ref_args} {lockfile_args}'
                         ConanOutput().box(f"Workspace create {ref}")
                         ConanOutput().info(f"Conan create command: {cmd}\n")
                         conan_api.command.run(cmd, raise_on_errors=True)
