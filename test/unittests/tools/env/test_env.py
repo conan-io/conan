@@ -548,3 +548,41 @@ def test_apply_restores_only_modified_vars():
             assert os.environ["MyVarOverridden"] == "old"
             assert "MyVarNew" not in os.environ
             assert os.environ["MyVarOther"] == "changed by others"
+
+
+def test_copy_does_not_share_values():
+    env = Environment()
+    env.define("MyVar", "1")
+    env.append("MyList", "a")
+    env.append("MyList", "b")
+    env.append_path("MyPath", "/a")
+    original = env.dumps()
+
+    copied = env.copy()
+    copied.append("MyVar", "2")
+    copied.append("MyList", "c")
+    copied.remove("MyList", "a")
+    copied.prepend_path("MyPath", "/b")
+    assert env.dumps() == original
+
+
+def test_compose_does_not_share_values_with_other():
+    other = Environment()
+    other.append("MyList", "a")
+    other.append_path("MyPath", "/a")
+    original = other.dumps()
+
+    env = Environment()
+    env.compose_env(other)
+    env.append("MyList", "b")
+    env.remove("MyList", "a")
+    env.append_path("MyPath", "/b")
+    assert other.dumps() == original
+
+
+def test_define_list_is_not_modified():
+    flags = ["-a"]
+    env = Environment()
+    env.define("MyFlags", flags)
+    env.append("MyFlags", "-b")
+    assert flags == ["-a"]

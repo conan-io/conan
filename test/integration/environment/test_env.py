@@ -1013,3 +1013,32 @@ def test_hardened_sh(path):
         assert f"MYENVVAR1=value1{sep}init1!!" in c.out
         assert f"MYENVVAR2=init2{sep}value2!!" in c.out
         assert f"MYENVVAR3=value3{sep}init3{sep}value4!!" in c.out
+
+
+def test_modified_virtualbuildenv_does_not_leak_into_dependency_buildenv_info():
+    c = TestClient()
+    dep = textwrap.dedent("""
+        from conan import ConanFile
+        class Dep(ConanFile):
+            name = "dep"
+            version = "0.1"
+            def package_info(self):
+                self.buildenv_info.append("MYFLAGS", "-Odep")
+        """)
+    app = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.env import VirtualBuildEnv
+        class App(ConanFile):
+            requires = "dep/0.1"
+            def generate(self):
+                env = VirtualBuildEnv(self).environment()
+                env.append("MYFLAGS", "-Oextra")
+                VirtualBuildEnv(self).generate()
+        """)
+    c.save({"dep/conanfile.py": dep, "app/conanfile.py": app})
+    c.run("create dep")
+    c.run("install app")
+    script = "conanbuildenv.bat" if platform.system() == "Windows" else "conanbuildenv.sh"
+    content = c.load(os.path.join("app", script))
+    assert "-Odep" in content
+    assert "-Oextra" not in content

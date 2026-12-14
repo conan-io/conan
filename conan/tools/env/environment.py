@@ -95,7 +95,7 @@ def generate_ps1(conanfile):
 class _EnvValue:
     def __init__(self, name, value=None, separator=" ", path=False):
         self._name = name
-        self._values = [] if value is None else value if isinstance(value, list) else [value]
+        self._values = [] if value is None else list(value) if isinstance(value, list) else [value]
         self._path = path
         self._sep = separator
 
