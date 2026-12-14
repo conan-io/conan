@@ -806,6 +806,20 @@ class TestLegacyVariables:
         # mypkg::lib2 is not added to the list of libraries
         assert "set(mypkg_LIBRARIES mypkg::mypkg mypkg::lib2 )" in mypkg_config
 
+    def test_legacy_libraries_without_target(self):
+        # https://github.com/conan-io/conan/issues/20625
+        tc = TestClient()
+        tc.save({"empty/conanfile.py": GenConanfile("empty", "1.0")
+                 .with_package_info({"includedirs": [], "libdirs": []}),
+                 "comps/conanfile.py": GenConanfile("comps", "1.0")
+                 .with_package_info({"components": {"a": {"defines": ["A"]},
+                                                    "b": {"includedirs": []}}})})
+        tc.run("create empty")
+        tc.run("create comps")
+        tc.run("install --requires=empty/1.0 --requires=comps/1.0 -g CMakeConfigDeps")
+        assert "set(empty_LIBRARIES  )" in tc.load("empty-config.cmake")
+        assert "set(comps_LIBRARIES comps::a )" in tc.load("comps-config.cmake")
+
     def test_legacy_libraries_requires_and_tool_requires(self):
         # https://github.com/conan-io/conan/issues/20195
         # When the same package is both requires and tool_requires, the legacy
