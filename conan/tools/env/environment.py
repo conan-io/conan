@@ -193,6 +193,8 @@ class _EnvValue:
 
     def get_value(self, subsystem, pathsep):
         previous_value = os.getenv(self._name)
+        if previous_value:
+            previous_value = previous_value.replace("{", "{{").replace("}", "}}")
         return self.get_str(previous_value, subsystem, pathsep)
 
     def deploy_base_folder(self, package_folder, deploy_folder):

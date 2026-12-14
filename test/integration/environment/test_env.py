@@ -1013,3 +1013,24 @@ def test_hardened_sh(path):
         assert f"MYENVVAR1=value1{sep}init1!!" in c.out
         assert f"MYENVVAR2=init2{sep}value2!!" in c.out
         assert f"MYENVVAR3=value3{sep}init3{sep}value4!!" in c.out
+
+
+def test_previous_env_value_with_braces():
+    c = TestClient()
+    conanfile = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+
+        class Pkg(ConanFile):
+            name = "pkg"
+            version = "0.1"
+            source_buildenv = True
+
+            def source(self):
+                self.output.info(f"MYFLAGS: {os.getenv('MYFLAGS')}")
+        """)
+    c.save({"conanfile.py": conanfile,
+            "profile": "[buildenv]\nMYFLAGS+=-O2\n"})
+    with environment_update({"MYFLAGS": "-DX={a} {} {name}"}):
+        c.run("create . -pr=profile")
+    assert "MYFLAGS: -DX={a} {} {name} -O2" in c.out
