@@ -74,7 +74,8 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
                 "type": "website",
                 "url": node.conanfile.homepage
             }]} if node.conanfile.homepage else {}),
-            **({"licenses": _calculate_licenses(node)} if node.conanfile.license else {}),
+            **({"licenses": _calculate_licenses(node.conanfile.license, node.conanfile.output)}
+               if node.conanfile.license else {}),
             "name": node.name,
             "purl": f"pkg:conan/{node.name}@{node.ref.version}",
             "type": "application" if node.conanfile.package_type == "application" else "library",
@@ -179,7 +180,8 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
                 "type": "website",
                 "url": node.conanfile.homepage
             }]} if node.conanfile.homepage else {}),
-            **({"licenses": _calculate_licenses(node)} if node.conanfile.license else {}),
+            **({"licenses": _calculate_licenses(node.conanfile.license, node.conanfile.output)}
+               if node.conanfile.license else {}),
             "name": node.name,
             "purl": f"pkg:conan/{node.name}@{node.ref.version}",
             "type": "application" if node.conanfile.package_type == "application" else "library",
@@ -192,7 +194,7 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
                 **({"authors": [{"name": conanfile.author}]} if conanfile.author else {}),
                 "bom-ref": special_id if has_special_root_node else _calculate_bomref(graph.root),
                 "name": name if name else name_default,
-                "type": "application" if conanfile.package_type == "application" else "library"
+                "type": "application" if conanfile.package_type == "application" else "library",
             },
             "timestamp": f"{datetime.fromtimestamp(time.time(), tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
             "tools": {
@@ -233,10 +235,9 @@ def _is_expr(license_value):
     return True
 
 
-def _calculate_licenses(component):
+def _calculate_licenses(licenses, output):
     from conan.tools.sbom.spdx_licenses import NORMALIZED_VALID_SPDX_LICENSES
 
-    licenses = component.conanfile.license
     if isinstance(licenses, str):
         licenses = [licenses]
 
@@ -253,7 +254,7 @@ def _calculate_licenses(component):
     # exactly one SPDX expression. Any expression forces that single expression.
     if len(result) > 1 and any("expression" in lic for lic in result):
         expression = " AND ".join(f"({lic})" for lic in licenses)
-        component.conanfile.output.warning(
+        output.warning(
             f"Licenses were joined as '{expression}'. "
             "The AND relationship is an assumption.", warn_tag="risk")
         return [{"expression": expression}]
@@ -261,20 +262,25 @@ def _calculate_licenses(component):
 
 
 def _embedded_components(graph, nodes, special_id=None):
-    # Components declared in the "embedded_components" recipe attribute, which are not Conan
-    # dependencies. Returns them, and the "dependsOn" refs of the node declaring each one. If the
-    # root has no reference (conan install .), it is identified by "special_id"
+    # Components declared in the "embedded" key of the "annotations" recipe attribute, which are
+    # not Conan dependencies. Returns them, and the "dependsOn" refs of the node declaring each one.
+    # If the root has no reference (conan install .), it is identified by "special_id"
     parents = [(node.conanfile, _calculate_bomref(node)) for node in nodes]
     if special_id:
         parents.append((graph.root.conanfile, special_id))
     components, edges = {}, {}
     for conanfile, parent_ref in parents:
-        for entry in conanfile.embedded_components or []:
+        for entry in (conanfile.annotations or {}).get("embedded", []):
             if not isinstance(entry, dict) or not entry.get("name") or not entry.get("version"):
-                raise ConanException(f"{conanfile.display_name}: 'embedded_components' must be "
+                raise ConanException(f"{conanfile.display_name}: 'annotations' 'embedded' must be "
                                      f"a list of dicts with 'name' and 'version', got: {entry}")
-            purl = entry.get("purl", f"pkg:generic/{entry['name']}@{entry['version']}")
-            component = {"bom-ref": purl, "purl": purl, "type": "library", **entry}
+            name, version = entry["name"], str(entry["version"])
+            purl = entry.get("purl", f"pkg:generic/{name}@{version}")
+            component = {"bom-ref": purl, "purl": purl, "type": "library",
+                         "name": name, "version": version,
+                         **({"licenses": _calculate_licenses(entry["license"],
+                                                             conanfile.output)}
+                            if entry.get("license") else {})}
             ref = component["bom-ref"]
             components.setdefault(ref, component)
             refs = edges.setdefault(parent_ref, [])

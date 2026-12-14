@@ -32,9 +32,10 @@ class ConanFile:
     description = None
     topics = None
     homepage = None
-    # Third-party components embedded in the package that are not Conan dependencies, to be
-    # included in the SBOM. A list of dicts, each one requiring at least "name" and "version"
-    embedded_components = None
+    # Extra information of the recipe for the SBOM. Its "embedded" key is a list of third-party
+    # components embedded in the package that are not Conan dependencies, each one a dict with at
+    # least "name" and "version"
+    annotations = None
 
     build_policy = None
     upload_policy = None
@@ -147,7 +148,7 @@ class ConanFile:
         for a in ("name", "user", "channel", "url", "license",
                   "author", "description", "homepage", "build_policy", "upload_policy",
                   "revision_mode", "provides", "deprecated", "win_bash", "win_bash_run",
-                  "default_options", "options_description", "embedded_components"):
+                  "default_options", "options_description", "annotations"):
             v = getattr(self, a, None)
             result[a] = v
 

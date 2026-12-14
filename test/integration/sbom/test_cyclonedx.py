@@ -541,7 +541,7 @@ class TestCyclonedx:
         assert len(set(liba_components)) == len(liba_components) == 2
         assert len(set(liba_deps)) == len(liba_deps) == 2
 
-    def test_sbom_embedded_components(self, cyclone_version, hook_setup_post_package):
+    def test_sbom_embedded(self, cyclone_version, hook_setup_post_package):
         """ components declared in the recipe, not being a Conan dependency, are in the SBOM """
         recipe = textwrap.dedent("""\
             from conan import ConanFile
@@ -549,7 +549,8 @@ class TestCyclonedx:
                 name = "{name}"
                 version = "1.0"
                 requires = {requires}
-                embedded_components = [{{"name": "cjson", "version": "1.7.19"}}]
+                annotations = {{"embedded": [{{"name": "cjson", "version": "1.7.19",
+                                                "license": "MIT"}}]}}
             """)
         tc = hook_setup_post_package
         tc.save({"dep/conanfile.py": recipe.format(name="dep", requires=None),
@@ -560,25 +561,26 @@ class TestCyclonedx:
 
         foo, dep, cjson = content["components"]  # cjson, declared by both, is only once
         assert cjson == {"bom-ref": "pkg:generic/cjson@1.7.19", "name": "cjson", "type": "library",
-                         "purl": "pkg:generic/cjson@1.7.19", "version": "1.7.19"}
+                         "purl": "pkg:generic/cjson@1.7.19", "version": "1.7.19",
+                         "licenses": [{"license": {"id": "MIT"}}]}
         deps = {d["ref"]: d.get("dependsOn") for d in content["dependencies"]}
         assert deps == {foo["bom-ref"]: [dep["bom-ref"], cjson["bom-ref"]],
                         dep["bom-ref"]: [cjson["bom-ref"]]}
 
-    @pytest.mark.parametrize("declared", ['[{"name": "cjson"}]', '"cjson/1.7.19"'])
-    def test_sbom_embedded_components_invalid(self, cyclone_version, hook_setup_post_package,
-                                              declared):
+    @pytest.mark.parametrize("declared", ['{"embedded": [{"name": "cjson"}]}',
+                                           '{"embedded": "cjson/1.7.19"}'])
+    def test_sbom_embedded_invalid(self, cyclone_version, hook_setup_post_package, declared):
         tc = hook_setup_post_package
         conanfile = textwrap.dedent(f"""\
             from conan import ConanFile
             class Foo(ConanFile):
                 name = "foo"
                 version = "1.0"
-                embedded_components = {declared}
+                annotations = {declared}
             """)
         tc.save({"conanfile.py": conanfile})
         tc.run("create .", assert_error=True)
-        assert "embedded_components" in tc.out
+        assert "embedded" in tc.out
 
 
 class TestCyclonedx2:
