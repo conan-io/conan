@@ -1075,6 +1075,52 @@ def test_requires_only_component_target_generation():
     assert "# Requirement pkg::pkg -> pkg::compB (Full link: True)" in target
 
 
+@pytest.mark.parametrize("components", [True, False])
+def test_requires_dependency_without_target(components):
+    """ A dependency with nothing for CMake in its cpp_info has no target, so the packages
+    requiring it must not link it either
+    https://github.com/conan-io/conan/issues/20625
+    """
+    tc = TestClient()
+    empty = textwrap.dedent("""
+        from conan import ConanFile
+
+        class EmptyPkg(ConanFile):
+            name = "emptypkg"
+            version = "1.0"
+
+            def package_info(self):
+                self.cpp_info.libdirs = []
+                self.cpp_info.includedirs = []
+        """)
+    package_info = textwrap.dedent("""
+            def package_info(self):
+                self.cpp_info.components["a"].libdirs = []
+                self.cpp_info.components["a"].requires = ["emptypkg::emptypkg"]
+        """) if components else ""
+    hdr = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Hdr(ConanFile):
+            name = "hdr"
+            version = "1.0"
+            package_type = "header-library"
+            requires = "emptypkg/1.0"
+        """) + textwrap.indent(package_info, "    ")
+    tc.save({"emptypkg/conanfile.py": empty,
+             "hdr/conanfile.py": hdr})
+    tc.run("create emptypkg")
+    tc.run("create hdr")
+    tc.run("install --requires=hdr/1.0 -g CMakeConfigDeps")
+
+    empty_targets = tc.load("emptypkg-Targets-release.cmake")
+    assert "add_library(emptypkg::emptypkg" not in empty_targets
+    hdr_targets = tc.load("hdr-Targets-release.cmake")
+    target = "hdr::a" if components else "hdr::hdr"
+    assert f"add_library({target} INTERFACE IMPORTED)" in hdr_targets
+    assert "emptypkg::emptypkg" not in hdr_targets
+
+
 @pytest.mark.parametrize("requires", [
     None,
     ["base::base"]
