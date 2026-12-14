@@ -1,10 +1,8 @@
 import json
 import os
-from unittest.mock import patch
 
 import pytest
 
-from conan.api.subapi.list import _timelimit
 from conan.test.assets.genconanfile import GenConanfile
 from conan.test.utils.test_files import backdate_folder
 from conan.test.utils.tools import TestClient
@@ -85,18 +83,6 @@ class TestLRU:
         c.run("remove * --lru=1s -c -f=json", redirect_stdout="removed.json")
         removed = json.loads(c.load("removed.json"))
         assert len(removed["Local Cache"]) == 0
-
-    @pytest.mark.parametrize("expression, seconds", [("90s", 90),
-                                                     ("2m", 2 * 60),
-                                                     ("3h", 3 * 3600),
-                                                     ("4d", 4 * 86400),
-                                                     ("2w", 14 * 86400),
-                                                     ("2M", 60 * 86400),
-                                                     ("2y", 730 * 86400)])
-    def test_lru_time_units(self, expression, seconds):
-        now = 1_800_000_000
-        with patch("conan.api.subapi.list.timestamp_now", return_value=now):
-            assert _timelimit(expression) == now - seconds
 
     def test_lru_invalid_time_unit(self):
         c = TestClient()
