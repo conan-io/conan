@@ -70,6 +70,18 @@ def test_meson_to_cstd_flag(cstd, expected):
     assert to_cstd_flag(ConanFileMock(), cstd) == expected
 
 
+@pytest.mark.parametrize("disabled, cstd, cppstd", [
+    (["cstd"], None, "c++17"),
+    (["cppstd"], "c11", None),
+    (["cstd", "cppstd"], None, None),
+])
+def test_meson_std_flags_disable_flags(disabled, cstd, cppstd):
+    conanfile = ConanFileMock()
+    conanfile.conf.define("tools.gnu:disable_flags", disabled)
+    assert to_cstd_flag(conanfile, "11") == cstd
+    assert to_cppstd_flag(conanfile, "gcc", "12", "17") == cppstd
+
+
 @pytest.mark.parametrize("compiler, compiler_version, cppstd, expected", [
     ("gcc", "14.0", "26", "c++26"),
     ("gcc", "14.0", "gnu26", "gnu++26"),

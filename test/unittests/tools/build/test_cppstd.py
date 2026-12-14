@@ -242,3 +242,19 @@ def test_valid_min_cppstd_unsupported_standard():
     """
     conanfile = _create_conanfile("gcc", "9", "Linux", None, "libstdc++")
     assert not valid_min_cppstd(conanfile, "42", False)
+
+
+def test_supported_cppstd_values_are_valid_settings():
+    import yaml
+    from conan.internal.default_settings import default_settings_yml
+    compilers = yaml.safe_load(default_settings_yml)["compiler"]
+    for compiler, definition in compilers.items():
+        versions = (definition or {}).get("version")
+        if "cppstd" not in definition or not isinstance(versions, list):
+            continue
+        valid = {str(v) for v in definition["cppstd"] if v is not None}
+        for version in versions:
+            settings = MockSettings({"compiler": compiler, "compiler.version": str(version)})
+            supported = supported_cppstd(ConanFileMock(settings)) or []
+            invalid = [v for v in supported if v not in valid]
+            assert not invalid, f"{compiler} {version} supports {invalid}, not in settings.yml"
