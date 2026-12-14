@@ -1015,7 +1015,10 @@ def test_hardened_sh(path):
         assert f"MYENVVAR3=value3{sep}init3{sep}value4!!" in c.out
 
 
-def test_modified_virtualbuildenv_does_not_leak_into_dependency_buildenv_info():
+@pytest.mark.parametrize("source, expected", [("dependency", "-Osource"),
+                                              ("profile", "-Osource"),
+                                              (None, None)])
+def test_new_virtualbuildenv_ignores_changes_to_another_instance(source, expected):
     c = TestClient()
     dep = textwrap.dedent("""
         from conan import ConanFile
@@ -1023,7 +1026,7 @@ def test_modified_virtualbuildenv_does_not_leak_into_dependency_buildenv_info():
             name = "dep"
             version = "0.1"
             def package_info(self):
-                self.buildenv_info.append("MYFLAGS", "-Odep")
+                self.buildenv_info.append("MYFLAGS", "-Osource")
         """)
     app = textwrap.dedent("""
         from conan import ConanFile
@@ -1035,10 +1038,12 @@ def test_modified_virtualbuildenv_does_not_leak_into_dependency_buildenv_info():
                 env.append("MYFLAGS", "-Oextra")
                 VirtualBuildEnv(self).generate()
         """)
-    c.save({"dep/conanfile.py": dep, "app/conanfile.py": app})
+    c.save({"dep/conanfile.py": dep if source == "dependency" else GenConanfile("dep", "0.1"),
+            "app/conanfile.py": app,
+            "profile": "[buildenv]\nMYFLAGS=-Osource" if source == "profile" else ""})
     c.run("create dep")
-    c.run("install app")
+    c.run("install app -pr=profile")
     script = "conanbuildenv.bat" if platform.system() == "Windows" else "conanbuildenv.sh"
     content = c.load(os.path.join("app", script))
-    assert "-Odep" in content
     assert "-Oextra" not in content
+    assert ("-Osource" in content) == (expected is not None)
