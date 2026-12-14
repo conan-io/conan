@@ -204,7 +204,7 @@ def workspace_info(conan_api: ConanAPI, parser, subparser, *args):  # noqa
 
 
 def _json_install_build(result):
-    cli_out_write(json.dumps(result["order"], indent=4))
+    cli_out_write(json.dumps(result, indent=4))
 
 
 @conan_subcommand(formatters={"json": _json_install_build})
@@ -293,7 +293,7 @@ def _install_build(conan_api: ConanAPI, parser, subparser, build, *args):
                         ConanOutput().info(f"Command: {cmd}\n")
                         conan_api.command.run(cmd, raise_on_errors=True)
 
-    return {"order": order}
+    return {"build_order": order}
 
 
 @conan_subcommand(formatters={"json": format_graph_json})

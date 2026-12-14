@@ -2659,10 +2659,11 @@ def test_workspace_install_json_output():
     c.run("workspace add libb")
     c.run("workspace add liba")
     c.run("workspace install --build=missing --format=json")
-    print(c.stdout)
     result = json.loads(c.stdout)
     # Same structure as "conan graph build-order", external packages in the first level
-    order = result["order"]
+    assert set(result) == {"build_order"}
+    assert {"order_by", "reduced", "order", "profiles"} == set(result["build_order"])
+    order = result["build_order"]["order"]
     assert [[e["ref"].split("#")[0] for e in level] for level in order] == \
            [["extbin/1.0", "extsrc/1.0"], ["liba/0.1"], ["libb/0.1"], ["app1/0.1"]]
     extbin, extsrc = order[0]
