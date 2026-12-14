@@ -300,6 +300,13 @@ def _has_lib_target(info):
                                  or info.sources or info.objects)
 
 
+def _has_root_lib_target(dep):
+    cpp_info = dep.cpp_info
+    if cpp_info.has_components:
+        return any(_has_lib_target(c) for c in cpp_info.components.values())
+    return _has_lib_target(cpp_info)
+
+
 class _CMakeContextGenerator:
     """Builds filenames and Jinja contexts for one dependency requirement."""
 
@@ -575,7 +582,7 @@ class _CMakeContextGenerator:
                     if d.package_type is PackageType.APP:
                         continue
                     self._missing_root_target_error(d)
-                    if not self._has_root_lib_target(d):
+                    if not _has_root_lib_target(d):
                         continue
                     dep_target = self._ctx.get_cmake_target_name(d)
                     link_feature = self._ctx.get_property("cmake_link_feature", d)
@@ -619,7 +626,7 @@ class _CMakeContextGenerator:
                             if transitive_dep.package_type is PackageType.APP:
                                 continue  # It doesn't make sense to link a package that is an App
                             self._missing_root_target_error(transitive_dep)
-                            if not self._has_root_lib_target(transitive_dep):
+                            if not _has_root_lib_target(transitive_dep):
                                 continue
                             comp = None
                             # replace_requires
@@ -669,13 +676,6 @@ class _CMakeContextGenerator:
                     target["cmake_target_aliases"] = self._get_aliases()
                     libs[target_name] = target
             return libs
-
-        @staticmethod
-        def _has_root_lib_target(dep):
-            cpp_info = dep.cpp_info
-            if cpp_info.has_components:
-                return any(_has_lib_target(c) for c in cpp_info.components.values())
-            return _has_lib_target(cpp_info)
 
         def _get_cmake_lib(self, info, cpp_info_requires, comp_name=None):
             if not _has_lib_target(info):
