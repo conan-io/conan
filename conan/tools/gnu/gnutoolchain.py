@@ -237,10 +237,12 @@ class GnuToolchain:
         if not extra_env_vars:
             # Normally, these are the most common default flags used by MSVC in Windows
             if is_msvc(self._conanfile):
+                arch = self._conanfile.settings.get_safe("arch")
                 extra_env_vars = {"CC": "cl -nologo",
                                   "CXX": "cl -nologo",
                                   "LD": "link -nologo",
-                                  "AR": "lib",
+                                  # lib.exe needs the machine type, flags don't reach it
+                                  "AR": ("lib -machine:ARM64EC" if arch == "arm64ec" else "lib"),
                                   "NM": "dumpbin -symbols",
                                   "OBJDUMP": ":",
                                   "RANLIB": ":",
