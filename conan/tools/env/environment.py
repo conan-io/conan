@@ -784,11 +784,11 @@ class ProfileEnvironment:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            for op, method in (("+=", "append"), ("=+", "prepend"),
-                               ("=!", "unset"), ("=", "define")):
+            operators = (("+=", "append"), ("=+", "prepend"), ("=!", "unset"), ("=", "define"))
+            # The operator is the first one in the line, not any that appears in the value
+            for op, method in sorted((o for o in operators if o[0] in line),
+                                     key=lambda o: line.index(o[0])):
                 tokens = line.split(op, 1)
-                if len(tokens) != 2:
-                    continue
                 pattern_name, value = tokens
                 pattern_name = pattern_name.split(":", 1)
                 if len(pattern_name) == 2:

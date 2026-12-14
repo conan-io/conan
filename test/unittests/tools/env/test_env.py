@@ -586,3 +586,31 @@ def test_define_list_is_not_modified():
     env.define("MyFlags", flags)
     env.append("MyFlags", "-b")
     assert flags == ["-a"]
+
+
+@pytest.mark.parametrize("line, expected", [
+    ("MYVAR=a+=b", "a+=b"),
+    ("MYVAR=a=+b", "a=+b"),
+    ("MYVAR=a=!b", "a=!b"),
+    ("MYVAR=-DX=+1 -DY=!2", "-DX=+1 -DY=!2"),
+    ("MYVAR=(sep=,)a+=b", "a+=b"),
+    ("MYVAR=(path)/a=+b", "/a=+b"),
+    ("pkg/*:MYVAR=a+=b", "a+=b"),
+    ("MYVAR+=a=b", "a=b"),
+    ("MYVAR=+a=b", "a=b"),
+    ("MYVAR=a=b", "a=b"),
+])
+def test_profile_loads_operator_in_value(line, expected):
+    profile_env = ProfileEnvironment.loads(line)
+    env = profile_env.get_profile_env(RecipeReference.loads("pkg/0.1"))
+    with environment_update({"MYVAR": None}):
+        env_vars = env.vars(ConanFileMock())
+        assert list(env_vars.keys()) == ["MYVAR"]
+        assert env_vars["MYVAR"] == expected
+
+
+def test_profile_loads_unset():
+    profile_env = ProfileEnvironment.loads("MYVAR=!")
+    env = profile_env.get_profile_env(RecipeReference.loads("pkg/0.1"))
+    assert list(env.vars(ConanFileMock()).keys()) == ["MYVAR"]
+    assert env.vars(ConanFileMock())["MYVAR"] == ""
