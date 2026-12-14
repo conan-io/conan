@@ -3,6 +3,7 @@ from typing import Dict
 
 from conan.api.model import PackagesList, MultiPackagesList, ListPattern, Remote
 from conan.api.output import ConanOutput, TimedOutput
+from conan.internal.api.list.explain_missing import BinaryDistance, MissingBinariesExplainer
 from conan.internal.api.list.query_parse import filter_package_configs
 from conan.internal.model.recipe_ref import ref_matches
 from conan.internal.paths import CONANINFO
@@ -268,7 +269,7 @@ class ListAPI:
         candidates = []
         ConanOutput().info(f"Finding binaries in the cache")
         pkg_configurations = self._packages_configurations(ref)
-        candidates.extend(_BinaryDistance(pref, data, conaninfo)
+        candidates.extend(BinaryDistance(pref, data, conaninfo)
                           for pref, data in pkg_configurations.items())
 
         for remote in remotes:
@@ -278,7 +279,7 @@ class ListAPI:
             except Exception as e:
                 ConanOutput().error(f"Error in remote '{remote.name}': {e}")
             else:
-                candidates.extend(_BinaryDistance(pref, data, conaninfo, remote)
+                candidates.extend(BinaryDistance(pref, data, conaninfo, remote)
                                   for pref, data in pkg_configurations.items())
 
         candidates.sort()
@@ -298,6 +299,24 @@ class ListAPI:
             remote = candidate.remote.name if candidate.remote else "Local Cache"
             rev_dict["packages"][pref.package_id]["remote"] = remote
         return pkglist
+
+    def explain_graph_missing_binaries(self, deps_graph, remotes, missing=None):
+        """ (Experimental) Analyze all the missing and invalid binaries of an already computed
+        dependency graph (with binaries already evaluated with
+        :meth:`analyze_binaries() <conan.api.subapi.graph.GraphAPI.analyze_binaries>`).
+        Each one is compared with its closest existing binaries in the cache and the remotes,
+        following the differences in the dependencies upstream, to find the root causes of
+        the missing binaries.
+
+        :param deps_graph: The dependency graph, with its binaries evaluated.
+        :param remotes: List of :class:`Remote <conan.api.model.Remote>` objects to search
+          binaries in.
+        :param missing: Optional pattern of references to analyze even if they are not missing.
+        :return: A ``dict`` with the ``missing`` node ids, the analyzed ``nodes``, the
+          ``root_causes`` and the ``remote_errors``.
+        """
+        explainer = MissingBinariesExplainer(deps_graph, self._packages_configurations, remotes)
+        return explainer.explain(missing)
 
     def find_remotes(self, package_list, remotes):
         """
@@ -395,119 +414,6 @@ class ListAPI:
                 filtered_nodes[node_name] = node
 
         return filtered_nodes
-
-
-class _BinaryDistance:
-    def __init__(self, pref, binary, expected, remote=None):
-        self.remote = remote
-        self.pref = pref
-        self.binary_config = binary
-
-        # Settings, special handling for os/arch
-        binary_settings = binary.get("settings", {})
-        expected_settings = expected.get("settings", {})
-
-        platform = {k: v for k, v in binary_settings.items() if k in ("os", "arch")}
-        expected_platform = {k: v for k, v in expected_settings.items() if k in ("os", "arch")}
-        self.platform_diff = self._calculate_diff(platform, expected_platform)
-
-        binary_settings = {k: v for k, v in binary_settings.items() if k not in ("os", "arch")}
-        expected_settings = {k: v for k, v in expected_settings.items() if k not in ("os", "arch")}
-        self.settings_diff = self._calculate_diff(binary_settings, expected_settings)
-
-        self.settings_target_diff = self._calculate_diff(binary, expected, "settings_target")
-        self.options_diff = self._calculate_diff(binary, expected, "options")
-        self.deps_diff = self._requirement_diff(binary, expected, "requires")
-        self.build_requires_diff = self._requirement_diff(binary, expected, "build_requires")
-        self.python_requires_diff = self._requirement_diff(binary, expected, "python_requires")
-        self.confs_diff = self._calculate_diff(binary,  expected, "conf")
-
-    @staticmethod
-    def _requirement_diff(binary_requires, expected_requires, item):
-        binary_requires = binary_requires.get(item, {})
-        expected_requires = expected_requires.get(item, {})
-        output = {}
-        binary_requires = [RecipeReference.loads(r) for r in binary_requires]
-        expected_requires = [RecipeReference.loads(r) for r in expected_requires]
-        binary_requires = {r.name: r for r in binary_requires}
-        for r in expected_requires:
-            existing = binary_requires.get(r.name)
-            if not existing or r != existing:
-                output.setdefault("expected", []).append(repr(r))
-                output.setdefault("existing", []).append(repr(existing))
-        expected_requires = {r.name: r for r in expected_requires}
-        for r in binary_requires.values():
-            existing = expected_requires.get(r.name)
-            if not existing or r != existing:
-                if repr(existing) not in output.get("expected", ()):
-                    output.setdefault("expected", []).append(repr(existing))
-                if repr(r) not in output.get("existing", ()):
-                    output.setdefault("existing", []).append(repr(r))
-        return output
-
-    @staticmethod
-    def _calculate_diff(binary_confs, expected_confs, item=None):
-        if item is not None:
-            binary_confs = binary_confs.get(item, {})
-            expected_confs = expected_confs.get(item, {})
-        output = {}
-        for k, v in expected_confs.items():
-            value = binary_confs.get(k)
-            if value != v:
-                output.setdefault("expected", []).append(f"{k}={v}")
-                output.setdefault("existing", []).append(f"{k}={value}")
-        for k, v in binary_confs.items():
-            value = expected_confs.get(k)
-            if value != v:
-                if f"{k}={value}" not in output.get("expected", ()):
-                    output.setdefault("expected", []).append(f"{k}={value}")
-                if f"{k}={v}" not in output.get("existing", ()):
-                    output.setdefault("existing", []).append(f"{k}={v}")
-        return output
-
-    def __lt__(self, other):
-        return self.distance < other.distance
-
-    def explanation(self):
-        if self.platform_diff:
-            return "This binary belongs to another OS or Architecture, highly incompatible."
-        if self.settings_diff:
-            return "This binary was built with different settings."
-        if self.settings_target_diff:
-            return "This binary was built with different settings_target."
-        if self.options_diff:
-            return "This binary was built with the same settings, but different options"
-        if self.deps_diff:
-            return "This binary has same settings and options, but different dependencies"
-        if self.build_requires_diff:
-            return "This binary has same settings, options and dependencies, but different build_requires"
-        if self.python_requires_diff:
-            return "This binary has same settings, options and dependencies, but different python_requires"
-        if self.confs_diff:
-            return "This binary has same settings, options and dependencies, but different confs"
-        return "This binary is an exact match for the defined inputs"
-
-    @property
-    def distance(self):
-        return (len(self.platform_diff.get("expected", [])),
-                len(self.settings_diff.get("expected", [])),
-                len(self.settings_target_diff.get("expected", [])),
-                len(self.options_diff.get("expected", [])),
-                len(self.deps_diff.get("expected", [])),
-                len(self.build_requires_diff.get("expected", [])),
-                len(self.python_requires_diff.get("expected", [])),
-                len(self.confs_diff.get("expected", [])))
-
-    def serialize(self):
-        return {"platform": self.platform_diff,
-                "settings": self.settings_diff,
-                "settings_target": self.settings_target_diff,
-                "options": self.options_diff,
-                "dependencies": self.deps_diff,
-                "build_requires": self.build_requires_diff,
-                "python_requires": self.python_requires_diff,
-                "confs": self.confs_diff,
-                "explanation": self.explanation()}
 
 
 def _get_cache_packages_binary_info(cache, prefs) -> Dict[PkgReference, dict]:
