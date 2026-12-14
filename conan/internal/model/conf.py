@@ -306,6 +306,8 @@ class _ConfValue:
         o_type = other._value_type
 
         important = other._important and not self._important
+        if important:
+            self._important = True
         if v_type is list and o_type is list:
             # If important, we swap values to prioritize the other
             v1, v2 = (other._value, self._value) if important else (self._value, other._value)
