@@ -169,8 +169,24 @@ def json_vuln_formatter(result):
 
 def _render_vulns(vulns, template):
     from conan import __version__
+    packages = {}
+    for vuln in vulns:
+        packages.setdefault(vuln["package"], vuln["status"])
+    severities = {name: 0 for name in sorted(severity_order, key=severity_order.get, reverse=True)}
+    for vuln in vulns:
+        if vuln["status"] == "vulnerable":
+            name = vuln["severity"].split(" - ")[-1]
+            severities[name] = severities.get(name, 0) + 1
+    stats = {
+        "packages": len(packages),
+        "vulnerable": sum(1 for s in packages.values() if s == "vulnerable"),
+        "clean": sum(1 for s in packages.values() if s == "clean"),
+        "errors": sum(1 for s in packages.values() if s == "error"),
+        "vulnerabilities": sum(severities.values()),
+        "severities": severities,
+    }
     template = Template(template, autoescape=select_autoescape(['html', 'xml']))
-    return template.render(vulns=vulns, version=__version__)
+    return template.render(vulns=vulns, version=__version__, stats=stats)
 
 
 vuln_html = """
@@ -181,45 +197,67 @@ vuln_html = """
   <title>Conan Audit Vulnerabilities Report</title>
   <link rel="stylesheet" href="https://cdn.datatables.net/2.3.4/css/dataTables.dataTables.min.css">
   <style>
-    body { margin: 0; padding: 0; font-family: Arial, sans-serif; background: #333; color: #ffffff; }
-    .container { width: 95%; margin: 40px auto; padding: 20px; background: #222; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-radius: 8px; }
-    h1 { text-align: center; margin-bottom: 20px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; table-layout: fixed; padding-top: 10px;}
+    :root { --bg: #0d1117; --panel: #161b22; --panel-2: #1c2128; --border: #30363d; --border-soft: #21262d; --text: #e6edf3; --muted: #8b949e; --accent: #6366f1; --link: #58a6ff; }
+    body { margin: 0; padding: 0; font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    .container { box-sizing: border-box; width: 95%; max-width: 1500px; margin: 32px auto; padding: 28px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+    .report-header { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+    .report-header svg { height: 46px; flex: none; }
+    h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
+    .subtitle { margin: 2px 0 0; color: var(--muted); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat { padding: 12px 16px; background: var(--bg); border: 1px solid var(--border-soft); border-left: 4px solid var(--muted); border-radius: 8px; }
+    .stat-value { display: block; font-size: 26px; font-weight: 650; line-height: 1.2; }
+    .stat-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+    .stat-bad { border-left-color: #f85149; }
+    .stat-ok { border-left-color: #3fb950; }
+    .stat-warn { border-left-color: #d29922; }
+    .stat-total { border-left-color: var(--accent); }
+    .stat-severities { display: flex; flex-wrap: wrap; align-content: center; gap: 6px; border-left-color: #8957e5; }
+    .stat-severities .stat-label { flex-basis: 100%; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; table-layout: fixed; }
     col[data-dt-column="0"] { width: 18%; }
-    col[data-dt-column="1"] { width: 12%; }
+    col[data-dt-column="1"] { width: 13%; }
     col[data-dt-column="2"] { width: auto; }
-    thead { background: #333; color: #fff; }
-    thead th { padding: 12px; text-align: left; }
-    tbody tr { border-bottom: 1px solid #ddd; }
-    tbody tr:hover { background: #f0f0f0; }
-    td { padding: 10px; vertical-align: top; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; word-break: break-word;}
-    .severity-badge { padding: 2px 4px; border-radius: 4px; color: #fff; font-weight: bold; display: inline-block; }
-    .severity-Critical { background: #d9534f; animation: pulse 2s infinite; }
-    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(217,83,79,0.7); } 70% { box-shadow: 0 0 0 12px rgba(217,83,79,0); } 100% { box-shadow: 0 0 0 0 rgba(217,83,79,0); } }
-    .severity-High { background: #f0ad4e; }
-    .severity-Medium { background: #f7ecb5; color: #333; }
-    .severity-Low { background: #5cb85c; }
-    .footer { text-align: center; color: #666; margin-bottom: 10px; }
-    a { color: #007bff; text-decoration: none; }
+    #vuln_table thead th { padding: 12px; text-align: left; background: var(--bg); color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); }
+    #vuln_table tbody > tr > * { box-shadow: none; border-top: 1px solid var(--border-soft); background: transparent; color: var(--text); }
+    #vuln_table tbody > tr:hover > * { background: var(--panel-2); }
+    td { padding: 14px 12px; vertical-align: top; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; word-break: break-word; }
+    .pkg { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .pkg-name { font-weight: 650; }
+    .pkg-version { color: var(--muted); }
+    .severity-badge { padding: 2px 8px; border-radius: 999px; color: #fff; font-weight: 650; font-size: 12px; display: inline-block; }
+    .severity-Critical { background: #da3633; animation: pulse 2s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(218,54,51,0.6); } 70% { box-shadow: 0 0 0 10px rgba(218,54,51,0); } 100% { box-shadow: 0 0 0 0 rgba(218,54,51,0); } }
+    .severity-High { background: #d9731a; }
+    .severity-Medium { background: #e3b341; color: #1c1c1c; }
+    .severity-Low { background: #2f81f7; }
+    .vuln-id { display: block; margin-top: 8px; font-size: 13px; }
+    .cvss { color: var(--muted); font-size: 12px; }
+    .footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .footer p { margin: 4px 0; }
+    a { color: var(--link); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .jfrog-research-summary { padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #555; }
-    .jfrog-research-details { margin-top: 10px; }
+    .jfrog-research-summary { padding: 12px 14px; border-radius: 8px; margin-bottom: 14px; background: var(--bg); border: 1px solid var(--border-soft); border-left: 3px solid #3fb950; }
+    .jfrog-research-details { margin-top: 8px; }
+    .jfrog-research-details ul { margin: 4px 0 8px; }
+    .fix-chip { padding: 1px 8px; margin-right: 4px; border: 1px solid #238636; border-radius: 999px; background: rgba(46,160,67,0.15); color: #7ee787; font: 12px ui-monospace, Menlo, Consolas, monospace; display: inline-block; }
     #vuln_table th.dt-type-numeric, #vuln_table td.dt-type-numeric { text-align: left; }
     #vuln_table th.dt-type-numeric .dt-column-header { flex-direction: row; }
-    .status-badge { padding: 2px 6px; border-radius: 4px; font-weight: bold; display: inline-block; }
-    .status-clean { background: #2e7d32; color: #fff; }
-    .status-error { background: #8a6d3b; color: #fff; }
-    #filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; padding: 12px 16px; background: #2b2b2b; border: 1px solid #444; border-radius: 8px; }
+    .status-badge { padding: 2px 8px; border-radius: 999px; font-weight: 650; font-size: 12px; display: inline-block; }
+    .status-clean { background: rgba(46,160,67,0.2); color: #7ee787; border: 1px solid #238636; }
+    .status-error { background: rgba(210,153,34,0.2); color: #e3b341; border: 1px solid #9e6a03; }
+    #filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border-soft); border-radius: 8px; }
     #filters label.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
-    #filters input[type="checkbox"] { appearance: none; position: relative; width: 32px; height: 18px; margin: 0; border-radius: 9px; background: #555; cursor: pointer; flex: none; }
+    #filters input[type="checkbox"] { appearance: none; position: relative; width: 32px; height: 18px; margin: 0; border-radius: 9px; background: #484f58; cursor: pointer; flex: none; transition: background .15s; }
     #filters input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
-    #filters input[type="checkbox"]:checked { background: #6366f1; }
+    #filters input[type="checkbox"]:checked { background: var(--accent); }
     #filters input[type="checkbox"]:checked::after { transform: translateX(14px); }
-    #filters input[type="search"] { flex: 1 1 200px; min-width: 160px; padding: 6px 10px; border: 1px solid #555; border-radius: 6px; background: #222; color: #fff; font: inherit; outline: none; }
-    #filters input[type="search"]:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.3); }
-    #filters button { padding: 5px 12px; border: 1px solid #555; border-radius: 6px; background: #333; color: #fff; font: inherit; cursor: pointer; }
-    #filters button:hover { border-color: #6366f1; color: #a5b4fc; }
-    #filter_summary { margin-left: auto; color: #bbb; }
+    #filters input[type="search"], .dt-container input, .dt-container select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; outline: none; }
+    #filters input[type="search"] { flex: 1 1 200px; min-width: 160px; }
+    #filters input[type="search"]:focus, .dt-container input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.3); }
+    #filters button { padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; }
+    #filters button:hover { border-color: var(--accent); color: #a5b4fc; }
+    #filter_summary { margin-left: auto; color: var(--muted); }
   </style>
   <script
     src="https://code.jquery.com/jquery-3.7.1.min.js"
@@ -282,7 +320,36 @@ vuln_html = """
 </head>
 <body>
   <div class="container">
-    <h1>Conan Audit Vulnerabilities Report</h1>
+    <div class="report-header">
+      <svg viewBox="368 0 266 264" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M501 263.003L369.331 189.647L369 73.1022L500.602 146.459L500.934 263.003H501Z" fill="url(#conan-logo-gradient)"/>
+        <path d="M500.67 146.458L369.068 73.1021L501.067 0L632.67 73.3562L500.67 146.458Z" fill="#86C7F7"/>
+        <path d="M500.669 146.459L501 263.004L564.383 227.945V111.147L500.669 146.459Z" fill="#A9DCFC"/>
+        <path d="M633 189.964L632.669 73.3563L569.285 108.478V225.213L633 189.964Z" fill="#A9DCFC"/>
+        <path d="M569.285 108.479L564.384 111.146V227.944L569.285 225.213V108.479Z" fill="url(#conan-logo-gradient)"/>
+        <defs><linearGradient id="conan-logo-gradient"><stop stop-color="#0086FD"/><stop offset="1" stop-color="#21AFFF"/></linearGradient></defs>
+      </svg>
+      <div>
+        <h1>Conan Audit Vulnerabilities Report</h1>
+        <p class="subtitle">{{ stats.vulnerabilities }} vulnerabilit{{ 'y' if stats.vulnerabilities == 1 else 'ies' }} found in {{ stats.vulnerable }} of {{ stats.packages }} package{{ '' if stats.packages == 1 else 's' }}</p>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat stat-total"><span class="stat-value">{{ stats.packages }}</span><span class="stat-label">Packages scanned</span></div>
+      <div class="stat stat-bad"><span class="stat-value">{{ stats.vulnerable }}</span><span class="stat-label">With vulnerabilities</span></div>
+      <div class="stat stat-ok"><span class="stat-value">{{ stats.clean }}</span><span class="stat-label">Without vulnerabilities</span></div>
+      {% if stats.errors %}
+      <div class="stat stat-warn"><span class="stat-value">{{ stats.errors }}</span><span class="stat-label">Not checked</span></div>
+      {% endif %}
+      {% if stats.vulnerabilities %}
+      <div class="stat stat-severities">
+        <span class="stat-label">Vulnerabilities by severity</span>
+        {% for name, count in stats.severities.items() if count %}
+        <span class="severity-badge severity-{{ name }}">{{ count }} {{ name }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
     <div id="filters">
       <label class="switch">
         <input type="checkbox" id="hide_clean">
@@ -312,8 +379,9 @@ vuln_html = """
         {% set severity_id = parts[0] %}
         {% set severity_label = parts[1] if parts|length > 1 else parts[0] %}
         <tr data-package="{{ vuln.package }}" data-status="{{ vuln.status }}">
-          <td>
-            {{ vuln.package }}
+          <td class="pkg">
+            {% set pkg_name, _, pkg_version = vuln.package.partition('/') %}
+            <span class="pkg-name">{{ pkg_name }}</span>{% if pkg_version %}<span class="pkg-version">/{{ pkg_version }}</span>{% endif %}
           </td>
           <td data-order="{{ vuln.severity_rank * 100 + (vuln.preferred_score or 0) }}">
             {% if vuln.status == 'clean' %}
@@ -326,14 +394,16 @@ vuln_html = """
               {% else %}
                 {{ vuln.severity }}
               {% endif %}
-              <br>
-              <br>
-              {% if vuln.withdrawn %}
-                  <span style="color: #00ced1; font-weight: bold;">[WITHDRAWN]</span><br>
-              {% endif %}
-              <b>{{ vuln.vuln_id }}</b>
-              {% if vuln.score_v3 %}<br/>CVSS <i>v3</i>: {{ vuln.score_v3 }}{% endif %}
-              {% if vuln.score_v4 %}<br/>CVSS <i>v4</i>: {{ vuln.score_v4 }}{% endif %}
+              <span class="vuln-id">
+                {% if vuln.withdrawn %}
+                    <span style="color: #00ced1; font-weight: bold;">[WITHDRAWN]</span><br>
+                {% endif %}
+                <b>{{ vuln.vuln_id }}</b>
+              </span>
+              <span class="cvss">
+                {% if vuln.score_v3 %}CVSS <i>v3</i>: {{ vuln.score_v3 }}{% endif %}
+                {% if vuln.score_v4 %}<br/>CVSS <i>v4</i>: {{ vuln.score_v4 }}{% endif %}
+              </span>
             {% endif %}
           </td>
           <td>
@@ -376,7 +446,7 @@ vuln_html = """
                     <strong>Fixed in version(s):</strong>
                     <br>
                     {% for version in vuln.fixVersions %}
-                        <span class="severity-badge severity-Medium">{{ version }}</span>
+                        <span class="fix-chip">{{ version }}</span>
                     {% endfor %}
                 </div>
             {% endif %}

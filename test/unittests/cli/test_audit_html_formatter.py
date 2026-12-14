@@ -21,7 +21,7 @@ _RESULT = {
 
 
 def _rows(html):
-    rows = re.findall(r'<tr data-package="([^"]+)" data-status="([^"]+)">\s*<td>.*?</td>\s*'
+    rows = re.findall(r'<tr data-package="([^"]+)" data-status="([^"]+)">\s*<td[^>]*>.*?</td>\s*'
                       r'<td data-order="([^"]+)">', html, re.DOTALL)
     return [(package, status, float(order)) for package, status, order in rows]
 
