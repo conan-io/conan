@@ -183,7 +183,7 @@ compiler:
     qcc:
         version: ["4.4", "5.4", "8.3", "12.2"]
         libcxx: [cxx, gpp, cpp, cpp-ne, accp, acpp-ne, ecpp, ecpp-ne]
-        cppstd: [null, 98, gnu98, 11, gnu11, 14, gnu14, 17, gnu17]
+        cppstd: [null, 98, gnu98, 11, gnu11, 14, gnu14, 17, gnu17, 20, gnu20]
     mcst-lcc:
         version: ["1.19", "1.20", "1.21", "1.22", "1.23", "1.24", "1.25"]
         libcxx: [libstdc++, libstdc++11]
