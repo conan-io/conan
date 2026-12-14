@@ -612,6 +612,7 @@ def test_audit_cvss_versions(score, out):
                 assert f'CVSS v3: {score["v3"]["baseScore"]}' in tc.out
         else:
             assert "CVE-2023-45853" in tc.out
+            assert 'id="hide_clean"' in tc.out
             assert f"Critical ({score['preferredBaseScore']})" in tc.out
             if "v4" in score:
                 assert f'CVSS <i>v4</i>: {score["v4"]["baseScore"]}' in tc.out

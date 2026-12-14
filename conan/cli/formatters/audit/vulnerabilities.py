@@ -185,8 +185,8 @@ vuln_html = """
     .container { width: 95%; margin: 40px auto; padding: 20px; background: #222; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-radius: 8px; }
     h1 { text-align: center; margin-bottom: 20px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 20px; table-layout: fixed; padding-top: 10px;}
-    col[data-dt-column="0"] { width: 10%; }
-    col[data-dt-column="1"] { width: 10%; }
+    col[data-dt-column="0"] { width: 18%; }
+    col[data-dt-column="1"] { width: 12%; }
     col[data-dt-column="2"] { width: auto; }
     thead { background: #333; color: #fff; }
     thead th { padding: 12px; text-align: left; }
@@ -204,6 +204,22 @@ vuln_html = """
     a:hover { text-decoration: underline; }
     .jfrog-research-summary { padding: 10px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #555; }
     .jfrog-research-details { margin-top: 10px; }
+    #vuln_table th.dt-type-numeric, #vuln_table td.dt-type-numeric { text-align: left; }
+    #vuln_table th.dt-type-numeric .dt-column-header { flex-direction: row; }
+    .status-badge { padding: 2px 6px; border-radius: 4px; font-weight: bold; display: inline-block; }
+    .status-clean { background: #2e7d32; color: #fff; }
+    .status-error { background: #8a6d3b; color: #fff; }
+    #filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; padding: 12px 16px; background: #2b2b2b; border: 1px solid #444; border-radius: 8px; }
+    #filters label.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+    #filters input[type="checkbox"] { appearance: none; position: relative; width: 32px; height: 18px; margin: 0; border-radius: 9px; background: #555; cursor: pointer; flex: none; }
+    #filters input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    #filters input[type="checkbox"]:checked { background: #6366f1; }
+    #filters input[type="checkbox"]:checked::after { transform: translateX(14px); }
+    #filters input[type="search"] { flex: 1 1 200px; min-width: 160px; padding: 6px 10px; border: 1px solid #555; border-radius: 6px; background: #222; color: #fff; font: inherit; outline: none; }
+    #filters input[type="search"]:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.3); }
+    #filters button { padding: 5px 12px; border: 1px solid #555; border-radius: 6px; background: #333; color: #fff; font: inherit; cursor: pointer; }
+    #filters button:hover { border-color: #6366f1; color: #a5b4fc; }
+    #filter_summary { margin-left: auto; color: #bbb; }
   </style>
   <script
     src="https://code.jquery.com/jquery-3.7.1.min.js"
@@ -212,20 +228,71 @@ vuln_html = """
   <script src="https://cdn.datatables.net/2.3.4/js/dataTables.min.js"></script>
   <script>
     $(document).ready(function(){
-      $('#vuln_table').DataTable({
+      const table = $('#vuln_table').DataTable({
         "columnDefs": [
           { "orderable": true, "targets": [0, 1] },
           { "orderable": false, "targets": [2] }
         ],
         "order": [[1, "desc"]],
         "autoWidth": false,
+        "pageLength": 25,
+        "lengthMenu": [10, 25, 50, 100, { "label": "All", "value": -1 }],
       });
+
+      const parsePatterns = (value) => value.split(',')
+        .map(pattern => pattern.trim().toLowerCase())
+        .filter(pattern => pattern.length > 0);
+      const matchesAny = (pkg, patterns) => patterns.some(pattern => pkg.includes(pattern));
+
+      $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+        if (settings.nTable.id !== 'vuln_table') return true;
+        const row = table.row(dataIndex).node().dataset;
+        const pkg = row.package.toLowerCase();
+        // Packages that could not be checked are never hidden: their status is unknown
+        if ($('#hide_clean').is(':checked') && row.status === 'clean') return false;
+        const only = parsePatterns($('#show_only').val());
+        if (only.length > 0 && !matchesAny(pkg, only)) return false;
+        const hidden = parsePatterns($('#hide_pkgs').val());
+        return !matchesAny(pkg, hidden);
+      });
+
+      const countPackages = (nodes) => new Set($(nodes).map((i, tr) => tr.dataset.package).get()).size;
+      const countVulns = (nodes) => $(nodes).filter((i, tr) => tr.dataset.status === 'vulnerable').length;
+      const plural = (n, singular, pluralForm) => `${n} ${n === 1 ? singular : pluralForm}`;
+
+      function updateSummary() {
+        const shown = table.rows({ search: 'applied' }).nodes();
+        const all = table.rows().nodes();
+        $('#filter_summary').text(
+          `Showing ${countPackages(shown)} of ${plural(countPackages(all), 'package', 'packages')}` +
+          ` · ${plural(countVulns(shown), 'vulnerability', 'vulnerabilities')}`);
+      }
+
+      $('#hide_clean').on('change', () => table.draw());
+      $('#show_only, #hide_pkgs').on('input', () => table.draw());
+      $('#reset_filters').on('click', function() {
+        $('#hide_clean').prop('checked', false);
+        $('#show_only, #hide_pkgs').val('');
+        table.draw();
+      });
+      table.on('draw', updateSummary);
+      updateSummary();
     });
   </script>
 </head>
 <body>
   <div class="container">
     <h1>Conan Audit Vulnerabilities Report</h1>
+    <div id="filters">
+      <label class="switch">
+        <input type="checkbox" id="hide_clean">
+        Hide packages without vulnerabilities
+      </label>
+      <input type="search" id="show_only" placeholder="Show only: zlib, openssl" title="Show only the packages matching any of these comma separated names" aria-label="Show only packages">
+      <input type="search" id="hide_pkgs" placeholder="Hide: gtest, fmt" title="Hide the packages matching any of these comma separated names" aria-label="Hide packages">
+      <button type="button" id="reset_filters">Reset</button>
+      <span id="filter_summary"></span>
+    </div>
     <table id="vuln_table" class="stripe">
       <colgroup>
         <col class="pkg-col">
@@ -244,25 +311,30 @@ vuln_html = """
         {% set parts = vuln.severity.split(' - ') %}
         {% set severity_id = parts[0] %}
         {% set severity_label = parts[1] if parts|length > 1 else parts[0] %}
-        <tr>
+        <tr data-package="{{ vuln.package }}" data-status="{{ vuln.status }}">
           <td>
             {{ vuln.package }}
           </td>
-          <td>
-            <span style="display: none">{{ vuln.preferred_score }}</span>
-            {% if vuln.severity not in ['N/A', ''] %}
-              <span class="severity-badge severity-{{ severity_label }}">{{ severity_label }} {% if vuln.preferred_score %}({{ vuln.preferred_score }}){% endif %}</span>
+          <td data-order="{{ vuln.severity_rank * 100 + (vuln.preferred_score or 0) }}">
+            {% if vuln.status == 'clean' %}
+              <span class="status-badge status-clean">No CVEs</span>
+            {% elif vuln.status == 'error' %}
+              <span class="status-badge status-error">Error</span>
             {% else %}
-              {{ vuln.severity }}
+              {% if vuln.severity not in ['N/A', ''] %}
+                <span class="severity-badge severity-{{ severity_label }}">{{ severity_label }} {% if vuln.preferred_score %}({{ vuln.preferred_score }}){% endif %}</span>
+              {% else %}
+                {{ vuln.severity }}
+              {% endif %}
+              <br>
+              <br>
+              {% if vuln.withdrawn %}
+                  <span style="color: #00ced1; font-weight: bold;">[WITHDRAWN]</span><br>
+              {% endif %}
+              <b>{{ vuln.vuln_id }}</b>
+              {% if vuln.score_v3 %}<br/>CVSS <i>v3</i>: {{ vuln.score_v3 }}{% endif %}
+              {% if vuln.score_v4 %}<br/>CVSS <i>v4</i>: {{ vuln.score_v4 }}{% endif %}
             {% endif %}
-            <br>
-            <br>
-            {% if vuln.withdrawn %}
-                <span style="color: #00ced1; font-weight: bold;">[WITHDRAWN]</span><br>
-            {% endif %}
-            <b>{{ vuln.vuln_id }}</b>
-            {% if vuln.score_v3 %}<br/>CVSS <i>v3</i>: {{ vuln.score_v3 }}{% endif %}
-            {% if vuln.score_v4 %}<br/>CVSS <i>v4</i>: {{ vuln.score_v4 }}{% endif %}
           </td>
           <td>
             {% for research in vuln.advisories %}
@@ -340,14 +412,17 @@ def html_vuln_formatter(result):
     for ref, pkg_info in result["data"].items():
         edges = pkg_info.get("vulnerabilities", {}).get("edges", [])
         if not edges:
-            description = "No vulnerabilities found." if "error" not in pkg_info \
-                else pkg_info["error"].get("details", "")
+            error = "error" in pkg_info
+            description = pkg_info["error"].get("details", "") if error \
+                else "No vulnerabilities found."
             vulns.append({
                 "package": ref,
-                "vuln_id": "-",
+                "status": "error" if error else "clean",
+                "vuln_id": None,
                 "aliases": [],
                 "severity": "N/A",
-                "score": "-",
+                "severity_rank": 0,
+                "preferred_score": None,
                 "description": description,
                 "references": [],
                 "withdrawn": False,
@@ -362,7 +437,8 @@ def html_vuln_formatter(result):
                 node = vuln["node"]
                 name = node.get("name")
                 sev = node.get("severity", "Medium")
-                sev = f"{severity_order.get(sev, 2)} - {sev}"
+                severity_rank = severity_order.get(sev, 2)
+                sev = f"{severity_rank} - {sev}"
                 cvss = node.get("cvss", {})
                 preferred_score = cvss.get("preferredBaseScore")
                 score_v3 = 0
@@ -383,9 +459,11 @@ def html_vuln_formatter(result):
                                 for fix in fix_edge['node'].get("fixVersions", [])]
                 vulns.append({
                     "package": ref,
+                    "status": "vulnerable",
                     "vuln_id": name,
                     "aliases": aliases,
                     "severity": sev,
+                    "severity_rank": severity_rank,
                     "preferred_score": preferred_score,
                     "score_v3": score_v3,
                     "score_v4": score_v4,
