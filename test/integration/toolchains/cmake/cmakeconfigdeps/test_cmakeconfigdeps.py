@@ -1519,6 +1519,170 @@ class TestRequireTraitsFiltering:
             assert "add_library(dep::dep" in cmake
 
 
+def test_shared_dependencies_of_shared_library_not_linked_to_consumers():
+    """Issue #20626: consumer -> mid (shared) -> low (shared). The consumer's requirement on
+    low has libs=False, so mid::core must not fully link low::low (it would leak low's
+    libraries to every consumer of mid::core), only compile-only it."""
+    c = TestClient()
+    low = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+        class Low(ConanFile):
+            name = "low"
+            version = "1.0"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "shared-library"
+
+            def package(self):
+                for n in ("a", "b"):
+                    save(self, os.path.join(self.package_folder, "lib", f"lib{n}.so"), "")
+                    save(self, os.path.join(self.package_folder, "include", f"{n}.h"), "")
+
+            def package_info(self):
+                self.cpp_info.components["a"].libs = ["a"]
+                self.cpp_info.components["b"].libs = ["b"]
+                self.cpp_info.components["b"].requires = ["a"]
+        """)
+    mid = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+        class Mid(ConanFile):
+            name = "mid"
+            version = "1.0"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "shared-library"
+
+            def requirements(self):
+                self.requires("low/1.0")
+
+            def package(self):
+                save(self, os.path.join(self.package_folder, "lib", "libcore.so"), "")
+                save(self, os.path.join(self.package_folder, "include", "core.h"), "")
+
+            def package_info(self):
+                self.cpp_info.components["core"].libs = ["core"]
+                self.cpp_info.components["core"].requires = ["low::low"]
+        """)
+    c.save({"low/conanfile.py": low,
+            "mid/conanfile.py": mid})
+    c.run("create low")
+    c.run("create mid")
+    c.run("install --requires=mid/1.0 -g CMakeConfigDeps --output-folder=out")
+    targets = c.load("out/mid-Targets-release.cmake")
+    print(targets)
+    assert "# Requirement mid::core -> low::low (Full link: False)" in targets
+    assert "$<COMPILE_ONLY:$<$<CONFIG:RELEASE>:low::low>>" in targets
+
+
+def test_shared_component_dependencies_of_shared_library_not_linked_to_consumers():
+    """Issue #20626: same graph as above, but mid::core requires the real component
+    low::b instead of the global low::low target. The consumer's requirement on low still has
+    libs=False, so the edge must not be a full link either."""
+    c = TestClient()
+    low = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+        class Low(ConanFile):
+            name = "low"
+            version = "1.0"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "shared-library"
+
+            def package(self):
+                for n in ("a", "b"):
+                    save(self, os.path.join(self.package_folder, "lib", f"lib{n}.so"), "")
+                    save(self, os.path.join(self.package_folder, "include", f"{n}.h"), "")
+
+            def package_info(self):
+                self.cpp_info.components["a"].libs = ["a"]
+                self.cpp_info.components["b"].libs = ["b"]
+                self.cpp_info.components["b"].requires = ["a"]
+        """)
+    mid = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+        class Mid(ConanFile):
+            name = "mid"
+            version = "1.0"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "shared-library"
+
+            def requirements(self):
+                self.requires("low/1.0")
+
+            def package(self):
+                save(self, os.path.join(self.package_folder, "lib", "libcore.so"), "")
+                save(self, os.path.join(self.package_folder, "include", "core.h"), "")
+
+            def package_info(self):
+                self.cpp_info.components["core"].libs = ["core"]
+                self.cpp_info.components["core"].requires = ["low::b"]
+        """)
+    c.save({"low/conanfile.py": low,
+            "mid/conanfile.py": mid})
+    c.run("create low")
+    c.run("create mid")
+    c.run("install --requires=mid/1.0 -g CMakeConfigDeps --output-folder=out")
+    targets = c.load("out/mid-Targets-release.cmake")
+    assert "# Requirement mid::core -> low::b (Full link: False)" in targets
+    assert "$<COMPILE_ONLY:$<$<CONFIG:RELEASE>:low::b>>" in targets
+
+
+def test_shared_dependencies_of_shared_library_no_components_not_linked_to_consumers():
+    """Issue #20626: same graph, but neither package defines components. The consumer's
+    requirement on low has libs=False, so mid::mid must not fully link low::low."""
+    c = TestClient()
+    low = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+        class Low(ConanFile):
+            name = "low"
+            version = "1.0"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "shared-library"
+
+            def package(self):
+                save(self, os.path.join(self.package_folder, "lib", "liblow.so"), "")
+                save(self, os.path.join(self.package_folder, "include", "low.h"), "")
+
+            def package_info(self):
+                self.cpp_info.libs = ["low"]
+        """)
+    mid = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+        class Mid(ConanFile):
+            name = "mid"
+            version = "1.0"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "shared-library"
+
+            def requirements(self):
+                self.requires("low/1.0")
+
+            def package(self):
+                save(self, os.path.join(self.package_folder, "lib", "libmid.so"), "")
+                save(self, os.path.join(self.package_folder, "include", "mid.h"), "")
+
+            def package_info(self):
+                self.cpp_info.libs = ["mid"]
+        """)
+    c.save({"low/conanfile.py": low,
+            "mid/conanfile.py": mid})
+    c.run("create low")
+    c.run("create mid")
+    c.run("install --requires=mid/1.0 -g CMakeConfigDeps --output-folder=out")
+    targets = c.load("out/mid-Targets-release.cmake")
+    assert "# Requirement mid::mid -> low::low (Full link: False)" in targets
+    assert "$<COMPILE_ONLY:$<$<CONFIG:RELEASE>:low::low>>" in targets
+
+
 def test_find_mode_none():
     tc = TestClient()
 

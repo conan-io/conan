@@ -559,6 +559,10 @@ class _CMakeContextGenerator:
             assert isinstance(pkg_type, PackageType), f"Pkg type {pkg_type} {type(pkg_type)}"
             dep = self._ctx.dep
             transitive_reqs = self._ctx.transitive_reqs
+            # transitive_reqs holds the requirement of dep to its own dependencies, but its traits
+            # have to be those of the consumer graph (libs=False for shared libs depending on
+            # shared libs), not the ones that dep declares in its recipe
+            consumer_libs = {d: r.libs for r, d in self._ctx.consumer_conanfile.dependencies.items()}
 
             if not requires and not components:  # global cpp_info without components definition
                 # require the pkgname::pkgname base (user defined) or INTERFACE base target
@@ -569,7 +573,7 @@ class _CMakeContextGenerator:
                     dep_target = self._ctx.get_cmake_target_name(d)
                     link_feature = self._ctx.get_property("cmake_link_feature", d)
                     result[dep_target] = {
-                        "link": req.libs,
+                        "link": consumer_libs.get(d, req.libs),
                         "link_feature": link_feature,
                         "dependency": (d, None)
                     }
@@ -610,7 +614,8 @@ class _CMakeContextGenerator:
                             # replace_requires
                             default_target = (f"{transitive_dep.ref.name}::"
                                               f"{transitive_dep.ref.name}")
-                            link = req.libs  # Do what the requirement to that package says
+                            # Do what the requirement to that package says
+                            link = consumer_libs.get(transitive_dep, req.libs)
                         else:
                             if dep_comp.type is PackageType.APP or dep_comp.exe:
                                 continue  # It doesn't make sense to link a package that is an App
@@ -620,8 +625,9 @@ class _CMakeContextGenerator:
                             # the other package can be an APP containing a LIB component
                             # (libtool->automake(app) case) and req.libs may not be defined
                             link = not (pkg_type is PackageType.SHARED and
-                                        dep_comp.type is PackageType.SHARED)
-                        link = req.libs or link
+                                        (dep_comp.type or transitive_dep.package_type)
+                                        is PackageType.SHARED)
+                        link = consumer_libs.get(transitive_dep, req.libs) or link
                         dep_target = self._ctx.get_property("cmake_target_name", transitive_dep, comp)
                         dep_target = dep_target or default_target
                         link_feature = self._ctx.get_property("cmake_link_feature", transitive_dep, comp)
