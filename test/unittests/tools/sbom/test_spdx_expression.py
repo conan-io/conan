@@ -30,12 +30,9 @@ from conan.test.utils.tools import redirect_output
     ],
 )
 def test_license_field(license_value, expected):
-    component = type("Component", (), {})()
-    component.conanfile = ConanFileMock()
-    component.conanfile.license = license_value
     output = RedirectedTestOutput()
     with redirect_output(output):
-        entry = _calculate_licenses(component)[0]
+        entry = _calculate_licenses(license_value, ConanFileMock().output)[0]
     field = next(iter(entry.get("license", entry)))
     assert field == expected
     if isinstance(license_value, tuple):
