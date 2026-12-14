@@ -108,8 +108,8 @@ class ConfigAPI:
         requested_requires, urls = loadconanconfig_yml(path)
         if urls:
             new_remotes = [Remote(f"config_install_url{'_' + str(i)}", url=url,
-                                  verify_ssl=url_verify_ssl)
-                           for i, (url, url_verify_ssl) in enumerate(urls)]
+                                  verify_ssl=url_verify_ssl, force_auth=url_force_auth)
+                           for i, (url, url_verify_ssl, url_force_auth) in enumerate(urls)]
             remotes = remotes or []
             remotes += new_remotes
         return requested_requires, remotes

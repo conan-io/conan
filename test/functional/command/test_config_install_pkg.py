@@ -1,12 +1,14 @@
 import json
 import os
 import textwrap
+from unittest import mock
 
 import pytest
 import yaml
 
 from conan.api.model import RecipeReference
 from conan.api.subapi.config import ConfigAPI
+from conan.errors import ConanException
 from conan.internal.cache.home_paths import HomePaths
 from conan.internal.model.conanconfig import loadconanconfig_yml
 from conan.internal.util.files import load
@@ -533,7 +535,7 @@ class TestConanConfigYmlInsecureParsing:
             """)
         (tmp_path / "conanconfig.yml").write_text(yml)
         _, urls = loadconanconfig_yml(str(tmp_path / "conanconfig.yml"))
-        assert urls == [("https://some.server.com", True)]
+        assert urls == [("https://some.server.com", True, False)]
 
     def test_url_dict_form_no_verify_ssl_defaults_secure(self, tmp_path):
         yml = textwrap.dedent("""\
@@ -544,7 +546,7 @@ class TestConanConfigYmlInsecureParsing:
             """)
         (tmp_path / "conanconfig.yml").write_text(yml)
         _, urls = loadconanconfig_yml(str(tmp_path / "conanconfig.yml"))
-        assert urls == [("https://some.server.com", True)]
+        assert urls == [("https://some.server.com", True, False)]
 
     def test_url_dict_form_verify_ssl_false(self, tmp_path):
         yml = textwrap.dedent("""\
@@ -556,7 +558,7 @@ class TestConanConfigYmlInsecureParsing:
             """)
         (tmp_path / "conanconfig.yml").write_text(yml)
         _, urls = loadconanconfig_yml(str(tmp_path / "conanconfig.yml"))
-        assert urls == [("https://some.server.com", False)]
+        assert urls == [("https://some.server.com", False, False)]
 
     def test_url_dict_form_verify_ssl_true_explicit(self, tmp_path):
         yml = textwrap.dedent("""\
@@ -568,7 +570,7 @@ class TestConanConfigYmlInsecureParsing:
             """)
         (tmp_path / "conanconfig.yml").write_text(yml)
         _, urls = loadconanconfig_yml(str(tmp_path / "conanconfig.yml"))
-        assert urls == [("https://some.server.com", True)]
+        assert urls == [("https://some.server.com", True, False)]
 
     def test_url_mixed_forms(self, tmp_path):
         yml = textwrap.dedent("""\
@@ -581,8 +583,8 @@ class TestConanConfigYmlInsecureParsing:
             """)
         (tmp_path / "conanconfig.yml").write_text(yml)
         _, urls = loadconanconfig_yml(str(tmp_path / "conanconfig.yml"))
-        assert urls == [("https://secure.server.com", True),
-                        ("https://insecure.server.com", False)]
+        assert urls == [("https://secure.server.com", True, False),
+                        ("https://insecure.server.com", False, False)]
 
     def test_no_urls_section(self, tmp_path):
         yml = textwrap.dedent("""\
@@ -666,3 +668,45 @@ class TestConfigInstallPkgInsecure:
         c.run("config install-pkg .")
         _check_conf(c, "myconf_b/0.1")
         _check_conf_file(c, ["myconf_a/0.1", "myconf_b/0.1"])
+
+
+class TestConfigInstallPkgForceAuth:
+    """force_auth for the remotes defined by --url and by conanconfig.yml urls"""
+
+    def test_conanconfig_urls_force_auth(self, tmp_path):
+        yml = textwrap.dedent("""\
+            packages:
+              - myconf/0.1
+            urls:
+              - https://plain.com
+              - url: https://default.com
+              - url: https://forced.com
+                force_auth: true
+            """)
+        (tmp_path / "conanconfig.yml").write_text(yml)
+        _, urls = loadconanconfig_yml(str(tmp_path / "conanconfig.yml"))
+        assert urls == [("https://plain.com", True, False),
+                        ("https://default.com", True, False),
+                        ("https://forced.com", True, True)]
+        _, remotes = ConfigAPI.load_conanconfig(str(tmp_path / "conanconfig.yml"), remotes=None)
+        assert [r.force_auth for r in remotes] == [False, False, True]
+
+    def test_force_auth_cli(self):
+        c = TestClient()
+        captured = []
+
+        def fetch_packages(self, requires, lockfile=None, remotes=None, profile=None):
+            captured.extend(remotes)
+            raise ConanException("stop here")
+
+        with mock.patch.object(ConfigAPI, "fetch_packages", fetch_packages):
+            c.run("config install-pkg myconf/0.1 --url=https://myurl --force-auth",
+                  assert_error=True)
+        assert len(captured) == 1
+        assert captured[0].url == "https://myurl"
+        assert captured[0].force_auth is True
+
+    def test_force_auth_requires_url(self):
+        c = TestClient()
+        c.run("config install-pkg myconf/0.1 --force-auth", assert_error=True)
+        assert "'--force-auth' argument requires '--url' argument" in c.out

@@ -276,6 +276,25 @@ def test_compose_conf_dict_updates():
                          "user.company:mydict2={'1': 'a', '2': 'b'}\n")
 
 
+@pytest.mark.parametrize("layers, expected", [
+    (["!=1", "=2"], 1),
+    (["!=1", "=2", "=3"], 1),
+    (["!=1", "=2", "=3", "=4"], 1),
+    (["=1", "!=2", "=3", "=4"], 2),
+    (["!=1", "!=2", "=3"], 2),
+    (["!=1", "=2", "!=3", "=4"], 3),
+    (["!=1", "=2", "!=3"], 3),
+    (["!=[1]", "=[2]", "=[3]"], [1]),
+])
+def test_compose_conf_important_many_layers(layers, expected):
+    c = ConfDefinition()
+    for layer in layers:
+        other = ConfDefinition()
+        other.loads(f"user.company:value{layer}", profile=True)
+        c.update_conf_definition(other)
+    assert c.get("user.company:value") == expected
+
+
 def test_compose_conf_numbers():
     c = ConfDefinition()
     c.loads("user.version:value=8.1\n"

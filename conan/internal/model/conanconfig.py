@@ -28,9 +28,10 @@ def loadconanconfig_yml(filename):
             urls = []
             for u in urls_raw:
                 if isinstance(u, str):
-                    urls.append((u, True))
+                    urls.append((u, True, False))
                 else:
-                    urls.append((u["url"], u.get("verify_ssl", True)))
+                    urls.append((u["url"], u.get("verify_ssl", True),
+                                 u.get("force_auth", False)))
     except Exception as e:
         raise ConanException(f"Error while loading config file {filename}: {str(e)}")
     return config_versions, urls

@@ -296,6 +296,21 @@ def test_dict_access():
     assert dict(env_vars.items()) == {"MyVar": "MyValue"}
 
 
+@pytest.mark.parametrize("previous", ["-DX={a}", "{}", "{{a}}", "{name}", "a}b{"])
+def test_previous_value_with_braces(previous):
+    env = Environment()
+    env.append("MyVar", "-O2")
+    env.prepend_path("MyPath", "MyValue")
+    with environment_update({"MyVar": previous, "MyPath": previous}):
+        env_vars = env.vars(ConanFileMock())
+        assert env_vars["MyVar"] == f"{previous} -O2"
+        assert dict(env_vars.items())["MyVar"] == f"{previous} -O2"
+        assert env_vars["MyPath"].startswith("MyValue")
+        assert env_vars["MyPath"].endswith(previous)
+        with env_vars.apply():
+            assert os.getenv("MyVar") == f"{previous} -O2"
+
+
 def test_env_win_bash():
     conanfile = ConanFileMock()
     conanfile.settings_build = MockSettings({"os": "Windows"})
