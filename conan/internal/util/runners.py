@@ -9,15 +9,13 @@ from conan.errors import ConanException
 from conan.internal.util.files import load
 
 
-@contextmanager
-def _no_bundle_env_cleaning():
-    yield
-
-
 # Default for all environments: nothing to clean.
 # Overridden below when running from the PyInstaller bundle
 # on Windows (DLL directory) or Linux (LD_LIBRARY_PATH).
-pyinstaller_bundle_env_cleaned = _no_bundle_env_cleaning
+@contextmanager
+def pyinstaller_bundle_env_cleaned():
+    yield
+
 
 if getattr(sys, 'frozen', False):
     if sys.platform == "win32":
