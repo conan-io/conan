@@ -280,3 +280,28 @@ def test_vcvars_ps1_multiline_env_var(powershell):
     assert "INJECTED=[]" in c.out
     assert "MULTILINE=[first line\nrequires cmake/[>=4.2 <5]\nINJECTED=surprise]" in c.out.replace(
         "\r\n", "\n")
+
+
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows powershell")
+@pytest.mark.parametrize("powershell", ["powershell.exe", "pwsh"])
+def test_vcvars_ps1_non_ascii_env_var(powershell):
+    # https://github.com/conan-io/conan/pull/20604#issuecomment
+    # Characters outside the console code page (950 here) must not be changed by conanvcvars.ps1
+    client = TestClient()
+    vs_path = os.path.join(client.current_folder, "fake_vs")
+    client.save({"conanfile.txt": "[generators]\nVCVars",
+                 "fake_vs/VC/Auxiliary/Build/vcvarsall.bat": "@echo off"})
+    client.run("install . -s os=Windows -s arch=x86_64 -s compiler=msvc -s compiler.version=193 "
+               "-s compiler.runtime=dynamic -s build_type=Release -c tools.env.virtualenv:powershell=True "
+               f'-c tools.microsoft.msbuild:installation_path="{vs_path}"')
+    client.save({"repro.ps1": textwrap.dedent(r"""
+        $env:NON_ASCII = "caf" + [char]0xE9 + " " + [char]::ConvertFromUtf32(0x1F600)
+        $env:NON_ASCII_ONE = [string][char]0xE9
+        $before = $env:NON_ASCII
+        .\conanvcvars.ps1
+        Write-Host "SAME=[$($env:NON_ASCII -eq $before)]"
+        Write-Host "ONE=[$($env:NON_ASCII_ONE -eq [string][char]0xE9)]"
+        """)})
+    client.run_command(f"chcp 950 >nul && {powershell} -NoProfile -File repro.ps1")
+    assert "SAME=[True]" in client.out
+    assert "ONE=[True]" in client.out
