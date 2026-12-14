@@ -118,3 +118,7 @@ ConanCenter has binaries for common configurations. For the rest, `--build=missi
 | `Requirement '...' not in lockfile` | Run `conan lock create .` |
 | `ImportError: cannot import name 'ConanFile' from 'conans'` or `Invalid generator 'cmake'` | Conan 1 syntax. Translate it with `references/conan1-migration.md` |
 | CMake: `Could not find a package configuration file provided by "X"` | CMake ran without the Conan toolchain. Configure with the preset, and use the `find_package()` name that `conan install` printed |
+
+## Report bugs
+
+If Conan prints a Python traceback from its own code instead of an `ERROR:` message, it is probably a Conan bug. Search the existing issues first, and if one matches, give the user its link. Otherwise, write the whole report for the user, ready to paste: a title, what happened and what was expected, the output of `conan --version`, the profile, the command, the full error and a minimal conanfile that reproduces it. Conan bugs go to https://github.com/conan-io/conan/issues, and bugs in a ConanCenter recipe go to https://github.com/conan-io/conan-center-index/issues. Let the user open the issue.
