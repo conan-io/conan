@@ -80,6 +80,24 @@ def test_info_build_order():
     assert "<body>" in c.stdout
 
 
+@pytest.mark.parametrize("order_by", ["recipe", "configuration"])
+def test_info_build_order_html_dependency_links(order_by):
+    c = TestClient()
+    c.save({"dep/conanfile.py": GenConanfile("dep", "0.1"),
+            "pkg/conanfile.py": GenConanfile("pkg", "0.1").with_requires("dep/0.1"),
+            "consumer/conanfile.txt": "[requires]\npkg/0.1"})
+    c.run("export dep")
+    c.run("export pkg")
+    c.run(f"graph build-order consumer --order-by={order_by} --build=missing --format=html")
+    html = c.stdout
+    assert '<svg class="links" id="links"' in html
+    assert '<g id="link-paths">' in html
+    assert '<input type="checkbox" id="all-links">' in html
+    assert 'class="cn-switch toolbar-switch"' in html
+    assert "marker" not in html
+    html.encode("ascii")
+
+
 def test_info_build_order_configuration():
     c = TestClient()
     c.save({"dep/conanfile.py": GenConanfile(),

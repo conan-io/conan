@@ -28,7 +28,7 @@ build_order_html = r"""
     .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--cn-muted); font-size: 12px; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .legend-sep { color: var(--cn-border-strong); user-select: none; }
-    main { flex: 1; min-height: 0; padding: 14px 20px 20px; width: 100%; overflow: hidden; }
+    main { position: relative; flex: 1; min-height: 0; padding: 14px 20px 20px; width: 100%; overflow: hidden; }
     .levels { display: flex; align-items: stretch; gap: 12px; height: 100%; width: 100%; }
     .level { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden;
              background: var(--cn-surface); border: 1px solid var(--cn-border); border-radius: var(--cn-radius); box-shadow: var(--cn-shadow); }
@@ -88,6 +88,13 @@ build_order_html = r"""
     .tag-context { background: var(--cn-surface-2); color: var(--cn-muted); border-color: var(--cn-border-strong); }
     .tag-context.tag-context-build { background: var(--cn-warn-bg); color: var(--cn-warn); border-color: var(--cn-warn-line); }
     .legend .tag { pointer-events: none; }
+    .legend-line { width: 22px; height: 2px; flex: none; border-radius: 1px; background: var(--cn-accent); }
+    .toolbar-switch { margin-left: auto; gap: 8px; font-size: 13px; color: var(--cn-text-2); }
+    .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 10; }
+    .link { fill: none; stroke-linecap: round; }
+    .link-dim { stroke: var(--cn-muted); stroke-width: 1; stroke-opacity: .4; }
+    .link-halo { stroke: var(--cn-surface); stroke-width: 5; stroke-opacity: .75; }
+    .link-hot { stroke: var(--cn-accent); stroke-width: 2; }
     .pkg-body { display: none; border-top: 1px solid var(--cn-border); padding: 12px; font-size: 13px; background: var(--cn-surface-2); max-height: 340px; overflow-y: auto; }
     .section { margin-bottom: 10px; }
     .section:last-child { margin-bottom: 0; }
@@ -146,11 +153,18 @@ build_order_html = r"""
       <span class="legend-sep">|</span>
       <span><span class="tag tag-deps-down">&darr;</span> Depends on</span>
       <span><span class="tag tag-deps-up">&uarr;</span> Depended on by</span>
+      <span class="legend-sep">|</span>
+      <span><span class="legend-line"></span> Line to a dependency</span>
     </div>
+    <label class="cn-switch toolbar-switch" title="Draw a line from every package to each package it depends on. Without it, only the lines of the selected package are drawn.">
+      <input type="checkbox" id="all-links">
+      All lines
+    </label>
   </div>
 
   <main>
     <div class="levels" id="levels"></div>
+    <svg class="links" id="links" aria-hidden="true"><g id="link-paths"></g></svg>
     <div class="empty-msg" id="empty" style="display:none">No packages match the filter.</div>
   </main>
 
@@ -441,6 +455,7 @@ build_order_html = r"""
     function clearHighlights() {
       clearHighlightClasses();
       updateScrollHints();
+      scheduleLinks();
     }
 
     function getLinkedPackages(body) {
@@ -519,6 +534,96 @@ build_order_html = r"""
         updateScrollHints();
         setTimeout(updateScrollHints, 100);
       });
+      scheduleLinks();
+    }
+
+    let linkFrame = 0;
+
+    function scheduleLinks() {
+      if (!linkFrame) linkFrame = requestAnimationFrame(drawLinks);
+    }
+
+    function cardAnchor(entry, origin, bodyRects) {
+      if (!entry.el) {
+        entry.el = document.getElementById(entry.id);
+        entry.head = entry.el.querySelector(".pkg-head");
+        entry.scroller = entry.el.closest(".level-body");
+      }
+      if (!entry.el.offsetParent) return null;
+      let body = bodyRects.get(entry.scroller);
+      if (!body) {
+        body = entry.scroller.getBoundingClientRect();
+        bodyRects.set(entry.scroller, body);
+      }
+      const head = entry.head.getBoundingClientRect();
+      const top = Math.max(head.top, body.top);
+      const bottom = Math.min(head.bottom, body.bottom);
+      if (bottom <= top) return null;
+      const card = entry.el.getBoundingClientRect();
+      return { left: card.left - origin.left, right: card.right - origin.left, y: (top + bottom) / 2 - origin.top };
+    }
+
+    function linkPath(from, to) {
+      let x1, x2;
+      if (to.right <= from.left + 1) {
+        x1 = from.left;
+        x2 = to.right;
+      } else if (to.left >= from.right - 1) {
+        x1 = from.right;
+        x2 = to.left;
+      } else {
+        return "";
+      }
+      const mid = ((x1 + x2) / 2).toFixed(1);
+      const y1 = from.y.toFixed(1);
+      const y2 = to.y.toFixed(1);
+      return `M${x1.toFixed(1)} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2.toFixed(1)} ${y2}`;
+    }
+
+    function drawLinks() {
+      linkFrame = 0;
+      const layer = document.getElementById("link-paths");
+      const showAll = document.getElementById("all-links").checked;
+      const activeEl = document.querySelector(".pkg.active");
+      const activePref = activeEl ? activeEl.dataset.pref : null;
+      if (!showAll && !activePref) {
+        layer.textContent = "";
+        return;
+      }
+
+      const origin = document.getElementById("links").getBoundingClientRect();
+      const bodyRects = new Map();
+      const anchors = new Map();
+      const anchorOf = entry => {
+        if (!anchors.has(entry)) anchors.set(entry, cardAnchor(entry, origin, bodyRects));
+        return anchors.get(entry);
+      };
+      const addEdge = (paths, from, to) => {
+        const a = anchorOf(from);
+        const b = anchorOf(to);
+        const d = a && b ? linkPath(a, b) : "";
+        if (d) paths.push(d);
+      };
+
+      const dim = [];
+      const hot = [];
+      if (showAll) {
+        PACKAGE_INDEX.forEach(from => from.pkg.depends.forEach(depPref => {
+          const to = PACKAGE_INDEX.get(depPref);
+          if (to && from.pkg.pref !== activePref && depPref !== activePref) addEdge(dim, from, to);
+        }));
+      }
+      const self = PACKAGE_INDEX.get(activePref);
+      if (self) {
+        const { deps, dependents } = getRelations(activePref);
+        deps.forEach(to => addEdge(hot, self, to));
+        dependents.forEach(from => addEdge(hot, from, self));
+      }
+
+      layer.innerHTML =
+        dim.map(d => `<path class="link link-dim" d="${d}"/>`).join("") +
+        hot.map(d => `<path class="link link-halo" d="${d}"/>`).join("") +
+        hot.map(d => `<path class="link link-hot" d="${d}"/>`).join("");
     }
 
     function focusPackage(id) {
@@ -624,7 +729,10 @@ build_order_html = r"""
       document.getElementById("search").addEventListener("input", () => {
         applyFilters();
         updateScrollHints();
+        scheduleLinks();
       });
+
+      document.getElementById("all-links").addEventListener("change", scheduleLinks);
 
       document.getElementById("levels").addEventListener("click", e => {
         const hint = e.target.closest(".scroll-hint");
@@ -660,10 +768,18 @@ build_order_html = r"""
       });
 
       document.querySelectorAll(".level-body").forEach(body => {
-        body.addEventListener("scroll", updateScrollHints, { passive: true });
+        body.addEventListener("scroll", () => {
+          updateScrollHints();
+          scheduleLinks();
+        }, { passive: true });
       });
 
       window.addEventListener("resize", updateScrollHints, { passive: true });
+      if (window.ResizeObserver) {
+        new ResizeObserver(scheduleLinks).observe(document.getElementById("levels"));
+      } else {
+        window.addEventListener("resize", scheduleLinks, { passive: true });
+      }
     }
 
     buildIndexes(ORDER_DATA);
