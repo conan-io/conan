@@ -628,21 +628,3 @@ class TestConsistentTrait:
         assert len(graph["graph"]["nodes"]) == 7
         # c.run("graph info plugin --format=html", redirect_stdout="graph.html")
         # c.open("graph.html")
-
-
-def test_conflict_fix():
-    c = TestClient()
-    c.save({"zlib/conanfile.py": GenConanfile("zlib"),
-            "legacy/conanfile.py": GenConanfile("legacy", "1.0").with_requires("zlib/1.2.13"),
-            "app/conanfile.txt": "[requires]\nzlib/1.3.1\nlegacy/1.0"})
-    c.run("export zlib --version=1.2.13")
-    c.run("export zlib --version=1.3.1")
-    c.run("export legacy")
-    c.run("install app", assert_error=True)
-    assert ("ERROR: Version conflict: Conflict between zlib/1.2.13 and zlib/1.3.1 in the graph.\n"
-            "Conflict originates from legacy/1.0\n\n"
-            "To keep zlib/1.3.1, force it in the consumer conanfile.py with "
-            "self.requires(\"zlib/1.3.1\", force=True). A conanfile.txt cannot force versions, "
-            "so replace it with a conanfile.py.\n"
-            "Run 'conan graph info ... --format=html > graph.html' and open 'graph.html' to "
-            "inspect the conflict graphically.\n") in c.out

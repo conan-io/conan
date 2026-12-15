@@ -29,17 +29,9 @@ class GraphConflictError(GraphError):
         conflicting_node_msg = ""
         if conflicting_node is not None:
             conflicting_node_msg = f"\nConflict originates from {conflicting_node}\n"
-        fix_msg = ""
-        # A force=True in the consumer doesn't reach the dependencies of tool requires
-        if not self.require.build:
-            ref = self.prev_require.ref
-            fix_msg = f"\nTo keep {ref}, force it in the consumer conanfile.py with " \
-                      f"self.requires(\"{ref}\", force=True). A conanfile.txt cannot force " \
-                      f"versions, so replace it with a conanfile.py."
         return f"Version conflict: " \
                f"Conflict between {self.require.ref} and {self.prev_require.ref} in the graph." \
                f"{conflicting_node_msg}" \
-               f"{fix_msg}" \
                f"\nRun 'conan graph info ... --format=html > graph.html' " \
                f"and open 'graph.html' to inspect the conflict graphically."
 
