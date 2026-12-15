@@ -781,52 +781,53 @@ class ProfileEnvironment:
     def loads(text):
         result = ProfileEnvironment()
         for line in text.splitlines():
-            line = line.strip()
+            line: str = line.strip()
             if not line or line.startswith("#"):
                 continue
-            operators = (("+=", "append"), ("=+", "prepend"), ("=!", "unset"), ("=", "define"))
-            # The operator is the first one in the line, not any that appears in the value
-            for op, method in sorted((o for o in operators if o[0] in line),
-                                     key=lambda o: line.index(o[0])):
-                tokens = line.split(op, 1)
-                pattern_name, value = tokens
-                pattern_name = pattern_name.split(":", 1)
-                if len(pattern_name) == 2:
-                    pattern, name = pattern_name
-                else:
-                    pattern, name = None, pattern_name[0]
-
-                # strip whitespaces before/after =
-                # values are not strip() unless they are a path, to preserve potential whitespaces
-                name = name.strip()
-
-                # When loading from profile file, latest line has priority
-                env = Environment()
-                if method == "unset":
-                    env.unset(name)
-                elif value.strip().startswith("(sep="):
-                    value = value.strip()
-                    sep = value[5]
-                    value = value[7:]
-                    if value.strip().startswith("(path)"):
-                        msg = f"Cannot use (sep) and (path) qualifiers simultaneously: {line}"
-                        raise ConanException(msg)
-                    getattr(env, method)(name, value, separator=sep)
-                else:
-                    if value.strip().startswith("(path)"):
-                        value = value.strip()
-                        value = value[6:]
-                        method = method + "_path"
-                    getattr(env, method)(name, value)
-
-                existing = result._environments.get(pattern)
-                if existing is None:
-                    result._environments[pattern] = env
-                else:
-                    result._environments[pattern] = env.compose_env(existing)
-                break
+            partitions = [
+                (*line.partition(op), method)
+                for op, method in (("+=", "append"), ("=+", "prepend"), ("=!", "unset"), ("=", "define"))
+            ]
+            sorted_partitions = sorted((p for p in partitions if p[1]), key=lambda x: len(x[0]))
+            if sorted_partitions:
+                pattern_name, op, value, method = sorted_partitions[0]
             else:
-                raise ConanException("Bad env definition: {}".format(line))
+                raise ConanException(f"Bad env definition: {line}")
+
+            pattern_name = pattern_name.split(":", 1)
+            if len(pattern_name) == 2:
+                pattern, name = pattern_name
+            else:
+                pattern, name = None, pattern_name[0]
+
+            # strip whitespaces before/after =
+            # values are not strip() unless they are a path, to preserve potential whitespaces
+            name = name.strip()
+
+            # When loading from profile file, latest line has priority
+            env = Environment()
+            if method == "unset":
+                env.unset(name)
+            elif value.strip().startswith("(sep="):
+                value = value.strip()
+                sep = value[5]
+                value = value[7:]
+                if value.strip().startswith("(path)"):
+                    msg = f"Cannot use (sep) and (path) qualifiers simultaneously: {line}"
+                    raise ConanException(msg)
+                getattr(env, method)(name, value, separator=sep)
+            else:
+                if value.strip().startswith("(path)"):
+                    value = value.strip()
+                    value = value[6:]
+                    method = method + "_path"
+                getattr(env, method)(name, value)
+
+            existing = result._environments.get(pattern)
+            if existing is None:
+                result._environments[pattern] = env
+            else:
+                result._environments[pattern] = env.compose_env(existing)
         return result
 
 
