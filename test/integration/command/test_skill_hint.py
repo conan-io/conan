@@ -3,7 +3,8 @@ import pytest
 from conan.internal.util.agents import SKILL_URL
 from conan.test.utils.tools import TestClient
 
-HINT = f"Coding agents: if you have not loaded the Conan skill, read {SKILL_URL}\n"
+HINT = ("Coding agents: the Conan skill covers the Conan 2 workflow and common errors. "
+        f"If you have not loaded it, read {SKILL_URL}\n")
 
 
 @pytest.mark.parametrize("command, error", [

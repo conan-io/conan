@@ -27,5 +27,6 @@ def ai_agent():
 def skill_hint(error):
     """ Adds the link to the Conan skill to an error message when a coding agent runs Conan """
     if ai_agent():
-        return f"{error}\nCoding agents: if you have not loaded the Conan skill, read {SKILL_URL}"
+        return (f"{error}\nCoding agents: the Conan skill covers the Conan 2 workflow and common "
+                f"errors. If you have not loaded it, read {SKILL_URL}")
     return error
