@@ -4,6 +4,7 @@ import os
 from jinja2 import Template, select_autoescape
 
 from conan.api.output import cli_out_write
+from conan.cli.formatters.html_theme import theme_context
 from conan.cli.formatters.list.search_table_html import list_packages_html_template
 from conan import __version__
 
@@ -20,5 +21,5 @@ def list_packages_html(result):
             template = handle.read()
     template = Template(template, autoescape=select_autoescape(['html', 'xml']))
     content = template.render(results=json.dumps(results), base_template_path=template_folder,
-                              version=__version__, cli_args=cli_args)
+                              version=__version__, cli_args=cli_args, **theme_context())
     cli_out_write(content)

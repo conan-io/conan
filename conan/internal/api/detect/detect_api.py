@@ -281,10 +281,15 @@ def default_msvc_runtime(compiler):
         return None, None
     if compiler == "clang":
         # It could be LLVM/Clang with VS runtime or Msys2 with libcxx
-        ConanOutput(scope="detect_api").warning("Assuming LLVM/Clang in Windows with VS 17 2022")
+        # Use the runtime of the newest installed Visual Studio, falling back to VS 17 2022
+        ide_version = _detect_vs_ide_version()
+        runtime_version = {"18": "v145", "17": "v143", "16": "v142",
+                           "15": "v141"}.get(str(ide_version), "v143")
+        ConanOutput(scope="detect_api").warning(f"Assuming LLVM/Clang in Windows with VS "
+                                                f"runtime {runtime_version}")
         ConanOutput(scope="detect_api").warning("If Msys2/Clang need to remove compiler.runtime* "
                                                 "and define compiler.libcxx")
-        return "dynamic", "v143"
+        return "dynamic", runtime_version
     elif compiler == "msvc":
         # Add default mandatory fields for MSVC compiler
         return "dynamic", None
@@ -398,6 +403,28 @@ def default_cstd(compiler, compiler_version):
     return default
 
 
+def _intel_driver_mode(executable):
+    if not executable:
+        return None
+    driver = os.path.basename(executable.strip('"')).lower()
+    if driver.endswith(".exe"):
+        driver = driver[:-4]
+    if driver in ("icx", "icpx", "icx-cl", "icx-cc"):
+        return "icx"
+    if driver in ("dpcpp", "dpcpp-cl"):
+        return "dpcpp"
+    return None
+
+
+def default_intel_compiler_mode(compiler_exe):
+    mode = _intel_driver_mode(compiler_exe)
+    if mode == "icx" and _intel_driver_mode(os.environ.get("CXX")) == "dpcpp":
+        return "dpcpp"
+    if mode is None:
+        ConanOutput(scope="detect_api").warning(
+            f"Couldn't determine Intel compiler mode from '{compiler_exe}'")
+    return mode
+
 def detect_default_compiler():
     """
         find the default compiler on the build machine
@@ -425,7 +452,7 @@ def detect_default_compiler():
                 output.error("%s detected as a frontend using apple-clang. "
                              "Compiler not supported" % command)
             return gcc, gcc_version, compiler_exe
-        if "icpx" in command or "icx" in command:
+        if _intel_driver_mode(command) is not None:
             intel, intel_version, compiler_exe = detect_intel_compiler(command)
             return intel, intel_version, compiler_exe
         if platform.system() == "SunOS" and command.lower() == "cc":
@@ -653,8 +680,8 @@ def default_compiler_version(compiler, version):
         return major
     elif compiler == "msvc":
         return major
-    elif compiler == "intel-cc":
-        return major
+    elif compiler == "intel-cc" and len(tokens) > 1:
+        return Version(f"{major}.{minor}")
     return version
 
 

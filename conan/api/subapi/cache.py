@@ -20,7 +20,7 @@ from conan.api.model import RecipeReference
 from conan.internal.api.uploader import PackagePreparator
 from conan.internal.rest.pkg_sign import PkgSignaturesPlugin
 from conan.internal.util.dates import revision_timestamp_now
-from conan.internal.util.files import rmdir, mkdir, remove, save
+from conan.internal.util.files import rmdir, mkdir, remove, save, is_dirty
 
 
 class CacheAPI:
@@ -43,9 +43,9 @@ class CacheAPI:
         it is completely forbidden to modify any of its contents.
 
         :param ref: RecipeReference. If it includes recipe revision, that exact revision will be
-           returned, if it doesn't include recipe revision, it will return the latest revision one.
+            returned, if it doesn't include recipe revision, it will return the latest revision one.
         :return: path to the folder, as a string
-        :raises: ConanExcepcion if the folder doesn't exist
+        :raises: ConanException if the folder doesn't exist
         """
 
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
@@ -61,9 +61,9 @@ class CacheAPI:
         (recipe revision).
 
         :param ref: RecipeReference. If it includes recipe revision, that exact revision will be
-           returned, if it doesn't include recipe revision, it will return the latest revision one.
+            returned, if it doesn't include recipe revision, it will return the latest revision one.
         :return: path to the folder, as a string
-        :raises: ConanExcepcion if the folder doesn't exist
+        :raises: ConanException if the folder doesn't exist
         """
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         ref = _resolve_latest_ref(cache, ref)
@@ -80,9 +80,9 @@ class CacheAPI:
         it is completely forbidden to modify any of its contents.
 
         :param ref: RecipeReference. If it includes recipe revision, that exact revision will be
-           returned, if it doesn't include recipe revision, it will return the latest revision one.
+            returned, if it doesn't include recipe revision, it will return the latest revision one.
         :return: path to the folder, as a string
-        :raises: ConanExcepcion if the folder doesn't exist
+        :raises: ConanException if the folder doesn't exist
         """
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         ref = _resolve_latest_ref(cache, ref)
@@ -99,9 +99,9 @@ class CacheAPI:
         it is completely forbidden to modify any of its contents.
 
         :param ref: RecipeReference. If it includes recipe revision, that exact revision will be
-           returned, if it doesn't include recipe revision, it will return the latest revision one.
+            returned, if it doesn't include recipe revision, it will return the latest revision one.
         :return: path to the folder, as a string
-        :raises: ConanExcepcion if the folder doesn't exist
+        :raises: ConanException if the folder doesn't exist
         """
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         ref = _resolve_latest_ref(cache, ref)
@@ -121,7 +121,7 @@ class CacheAPI:
            returned, if it doesn't include recipe revision, it will return the latest revision one.
            Exactly same behavior for the package revision.
         :return: path to the folder, as a string
-        :raises: ConanExcepcion if the folder doesn't exist
+        :raises: ConanException if the folder doesn't exist
         """
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         pref = _resolve_latest_pref(cache, pref)
@@ -135,11 +135,11 @@ class CacheAPI:
         the metadata files are not taken into account into the computation of the package hash
         (package revision).
 
-       :param pref: PkgReference. If it includes recipe revision, that exact revision will be
-           returned, if it doesn't include recipe revision, it will return the latest revision one.
-           Exactly same behavior for the package revision.
-       :return: path to the folder, as a string
-       :raises: ConanExcepcion if the folder doesn't exist
+        :param pref: PkgReference. If it includes recipe revision, that exact revision will be
+            returned, if it doesn't include recipe revision, it will return the latest revision one.
+            Exactly same behavior for the package revision.
+        :return: path to the folder, as a string
+        :raises: ConanException if the folder doesn't exist
         """
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         pref = _resolve_latest_pref(cache, pref)
@@ -151,7 +151,9 @@ class CacheAPI:
 
         If the recipe implements the :ref:`finalize() <reference_conanfile_methods_finalize>`
         method and it has already been executed, the path of the finalized folder is returned
-        instead.
+        instead. If that ``finalize()`` failed or was interrupted, its folder is still returned,
+        with a warning, as its contents can be incomplete. The next install will remove it and
+        run ``finalize()`` again.
 
         This folder is exclusively for **read-only** access, typically for debugging purposes,
         it is completely forbidden to modify any of its contents.
@@ -160,13 +162,18 @@ class CacheAPI:
            returned, if it doesn't include recipe revision, it will return the latest revision one.
            Exactly same behavior for the package revision.
         :return: path to the folder, as a string
-        :raises: ConanExcepcion if the folder doesn't exist
+        :raises: ConanException if the folder doesn't exist
         """
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         pref = _resolve_latest_pref(cache, pref)
         ref_layout = cache.pkg_layout(pref)
-        if os.path.exists(ref_layout.finalize()):
-            return ref_layout.finalize()
+        finalize_folder = ref_layout.finalize()
+        if os.path.exists(finalize_folder):
+            if is_dirty(finalize_folder):
+                ConanOutput().warning(f"{pref}: finalize() failed or was interrupted, its folder "
+                                      f"can be incomplete: {finalize_folder}. The next install "
+                                      "will remove it and run finalize() again", warn_tag="risk")
+            return finalize_folder
         return _check_folder_existence(pref, "package", ref_layout.package())
 
     def check_integrity(self, package_list, return_pkg_list=False):
@@ -176,7 +183,7 @@ class CacheAPI:
         :param package_list: PackagesList to check
         :param return_pkg_list: If True, return a PackagesList with corrupted artifacts
         :return: PackagesList with corrupted artifacts if return_pkg_list is True
-        :raises: ConanExcepcion if there are corrupted artifacts and return_pkg_list is False
+        :raises: ConanException if there are corrupted artifacts and return_pkg_list is False
         """
         cache = PkgCache(self._conan_api.cache_folder, self._api_helpers.global_conf)
         checker = IntegrityChecker(cache)

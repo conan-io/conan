@@ -33,6 +33,21 @@ class TestOptions:
         client.run("create . --name=pkg --version=0.1 --user=user --channel=testing -o shared=1")
         assert "pkg/0.1@user/testing: BUILD SHARED: 1" in client.out
 
+    @pytest.mark.parametrize("method", ["configure", "validate"])
+    def test_set_non_existing_option_in_method(self, method):
+        client = TestClient()
+        conanfile = textwrap.dedent(f"""
+            from conan import ConanFile
+            class Pkg(ConanFile):
+                options = {{"shared": [True, False]}}
+                def {method}(self):
+                    self.options.shard = True
+            """)
+        client.save({"conanfile.py": conanfile})
+        client.run("create . --name=pkg --version=0.1", assert_error=True)
+        assert "option 'shard' doesn't exist" in client.out
+        assert "AttributeError" not in client.out
+
     def test_general_scope_options_test_package_notdefined(self):
         client = TestClient()
         conanfile = GenConanfile()

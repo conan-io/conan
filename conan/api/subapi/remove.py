@@ -30,8 +30,9 @@ class RemoveAPI:
         If ``remote`` is specified, the packages will be removed from the remote,
         otherwise they will be removed from the local cache.
 
-        Warning:
-            This method is not atomic wit respect to each of the given references
+        .. warning::
+
+            This method is not atomic with respect to each of the given references
 
         :param refs: List of recipe references to delete, must contain recipe revisions
         :param remote: Optional remote to remove references from
@@ -61,7 +62,8 @@ class RemoveAPI:
         If ``remote`` is specified, the packages will be removed from the remote,
         otherwise they will be removed from the local cache.
 
-        Warning:
+        .. warning::
+
             This method is not atomic when performed in the local cache
             with respect to each of the given references,
             nor are remotes guaranteed to implement this call atomically either.

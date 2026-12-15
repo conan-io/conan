@@ -187,11 +187,12 @@ class _PackageOptions:
         important = item[-1] == "!"
         item = item[:-1] if important else item
 
+        self._ensure_exists(item)
         current_value = self._data.get(item)
-        if self._freeze and current_value.value is not None and current_value != value:
+        if (self._freeze and current_value is not None and current_value.value is not None
+                and current_value != value):
             raise ConanException(f"Incorrect attempt to modify option '{item}' "
                                  f"from '{current_value}' to '{value}'")
-        self._ensure_exists(item)
         v = self._data.setdefault(item, _PackageOption(item, None))
         new_value_important = important or (isinstance(value, _PackageOption) and value.important)
         if new_value_important or not v.important:

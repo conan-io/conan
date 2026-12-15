@@ -1047,3 +1047,24 @@ def test_new_virtualbuildenv_ignores_changes_to_another_instance(source, expecte
     content = c.load(os.path.join("app", script))
     assert "-Oextra" not in content
     assert ("-Osource" in content) == (expected is not None)
+
+    
+def test_previous_env_value_with_braces():
+    c = TestClient()
+    conanfile = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+
+        class Pkg(ConanFile):
+            name = "pkg"
+            version = "0.1"
+            source_buildenv = True
+
+            def source(self):
+                self.output.info(f"MYFLAGS: {os.getenv('MYFLAGS')}")
+        """)
+    c.save({"conanfile.py": conanfile,
+            "profile": "[buildenv]\nMYFLAGS+=-O2\n"})
+    with environment_update({"MYFLAGS": "-DX={a} {} {name}"}):
+        c.run("create . -pr=profile")
+    assert "MYFLAGS: -DX={a} {} {name} -O2" in c.out

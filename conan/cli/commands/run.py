@@ -1,7 +1,9 @@
 import os
 import tempfile
+from contextlib import nullcontext
 
 from conan.api.output import ConanOutput, LEVEL_STATUS, Color, LEVEL_ERROR, LEVEL_QUIET
+from conan.cli import make_abs_path
 from conan.cli.args import common_graph_args, validate_common_graph_args
 from conan.cli.command import conan_command
 from conan.cli.commands.install import _run_install_command
@@ -20,6 +22,10 @@ def run(conan_api, parser, *args):
                         choices=["host", "build"], default=None)
     parser.add_argument("--build-require", action='store_true', default=False,
                         help='Whether the provided path is a build-require')
+    parser.add_argument("-of", "--output-folder",
+                        help='Generate the files in this folder instead of in a temporary one. '
+                             'Useful if the command needs to interact with the generated files, '
+                             'like CMakeUserPresets.json')
     args = parser.parse_args(*args)
     validate_common_graph_args(args)
     cwd = os.getcwd()
@@ -30,7 +36,9 @@ def run(conan_api, parser, *args):
     if previous_log_level == LEVEL_STATUS:
         ConanOutput.set_output_level(LEVEL_QUIET)
 
-    with tempfile.TemporaryDirectory("conanrun") as tmpdir:
+    out_f = make_abs_path(args.output_folder, cwd) if args.output_folder else None
+    folder_ctx = nullcontext(out_f) if out_f else tempfile.TemporaryDirectory("conanrun")
+    with folder_ctx as tmpdir:
         # Default values for install
         setattr(args, "output_folder", tmpdir)
         setattr(args, "generator", [])

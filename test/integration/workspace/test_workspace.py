@@ -2010,6 +2010,80 @@ class TestInstall:
         assert "Missing binary" not in c.out
 
 
+class TestDefaultLockfile:
+    """ The default conan.lock is the one in the workspace root folder, not the one in its parent
+    https://github.com/conan-io/conan/issues/20605
+    """
+
+    @pytest.mark.parametrize("cmd", ["install", "build", "super-install", "create"])
+    @pytest.mark.parametrize("cwd", ["ws", "ws/pkga"])
+    def test_root_lockfile(self, cmd, cwd):
+        c = TestClient()
+        c.save({"dep/conanfile.py": GenConanfile("dep")})
+        for v in ("0.1", "0.2", "0.3"):
+            c.run(f"create dep --version={v}")
+        c.save({"ws/conanws.yml": "",
+                "ws/pkga/conanfile.py": GenConanfile("pkga", "0.1").with_requires("dep/[*]")})
+        c.run("lock add --requires=pkga/0.1 --requires=dep/0.1 --lockfile-out=ws/conan.lock")
+        c.run("lock add --requires=pkga/0.1 --requires=dep/0.2 --lockfile-out=conan.lock")
+        with c.chdir("ws"):
+            c.run("workspace add pkga")
+
+        with c.chdir(cwd):
+            c.run(f"workspace {cmd}")
+        root_lock = os.path.join(c.current_folder, "ws", "conan.lock")
+        assert f"Using lockfile: '{root_lock}'" in c.out
+        assert "dep/0.1" in c.out
+        assert "dep/0.2" not in c.out
+        assert "dep/0.3" not in c.out
+
+    @pytest.mark.parametrize("cwd", ["ws", "ws/app"])
+    def test_complete(self, cwd):
+        c = TestClient()
+        for v in ("0.1", "0.2", "0.3"):
+            c.save({"mid/conanfile.py": GenConanfile("mid", v).with_requires("liba/0.1")})
+            c.run("export mid")
+        c.save({"ws/conanws.yml": "",
+                "ws/liba/conanfile.py": GenConanfile("liba", "0.1"),
+                "ws/app/conanfile.py": GenConanfile("app", "0.1").with_requires("mid/[*]")},
+               clean_first=True)
+        ws_refs = "--requires=app/0.1 --requires=liba/0.1"
+        c.run(f"lock add {ws_refs} --requires=mid/0.1 --lockfile-out=ws/conan.lock")
+        c.run(f"lock add {ws_refs} --requires=mid/0.2 --lockfile-out=conan.lock")
+        with c.chdir("ws"):
+            c.run("workspace add liba")
+            c.run("workspace add app")
+
+        with c.chdir(cwd):
+            c.run("workspace complete")
+        root_lock = os.path.join(c.current_folder, "ws", "conan.lock")
+        assert f"Using lockfile: '{root_lock}'" in c.out
+        assert "Adding to workspace mid/0.1" in c.out
+        assert "mid/0.2" not in c.out
+        assert "mid/0.3" not in c.out
+
+    def test_create_ignores_package_lockfile(self):
+        """ app/conan.lock locks an old revision of liba, which is a workspace package too
+        https://github.com/conan-io/conan/issues/19894
+        """
+        c = TestClient()
+        c.save({"ws/conanws.yml": "",
+                "ws/liba/conanfile.py": GenConanfile("liba", "0.1"),
+                "ws/app/conanfile.py": GenConanfile("app", "0.1").with_requires("liba/0.1")})
+        c.run("export ws/liba")
+        old_rev = c.exported_recipe_revision()
+        c.run("lock create ws/app --lockfile-out=ws/app/conan.lock")
+        assert old_rev in c.load("ws/app/conan.lock")
+        c.save({"ws/liba/conanfile.py": GenConanfile("liba", "0.1").with_class_attribute("x=1")})
+        with c.chdir("ws"):
+            c.run("workspace add liba")
+            c.run("workspace add app")
+            c.run("workspace create")
+        assert "Using lockfile" not in c.out
+        assert old_rev not in c.out
+        assert "Full package reference: app/0.1#" in c.out
+
+
 def test_keep_core_conf():
     c = TestClient()
     myprofile = textwrap.dedent("""\

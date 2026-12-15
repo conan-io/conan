@@ -280,40 +280,27 @@ def chmod(conanfile, path: str, read: Optional[bool] = None, write: Optional[boo
     directory or file for the owner and avoids issues with the umask.
     On Windows is limited to changing write permission only.
 
-    Parameters
-    ----------
-    conanfile : object
-        The current recipe object. Always use ``self``.
-    path : str
-        Path to the file or directory whose permissions will be changed.
-    read : bool, optional
-        If ``True``, the file or directory will be given read permissions for owner user.
+    :param conanfile: The current recipe object. Always use ``self``.
+    :param path: Path to the file or directory whose permissions will be changed.
+    :param read: If ``True``, the file or directory will be given read permissions for owner user.
         If ``False``, the read permission will be removed.
         If ``None``, the read permission will be left unchanged.
-        Defaults to None.
-    write : bool, optional
-        If ``True``, the file or directory will be given write permissions for owner user.
+        Defaults to ``None``.
+    :param write: If ``True``, the file or directory will be given write permissions for owner user.
         If ``False``, the write permission will be removed.
         If ``None``, the file or directory will not be changed.
-        Defaults to None.
-    execute : bool, optional
-        If ``True``, the file or directory will be given execute permissions for owner user.
-        If ``False``, the execution permission will be removed.
+        Defaults to ``None``.
+    :param execute: If ``True``, the file or directory will be given execute permissions for owner
+        user. If ``False``, the execution permission will be removed.
         If ``None``, the file or directory will not be changed.
-        Defaults to None.
-    recursive : bool
-        If ``True``, the permissions will be applied recursively to all files and directories
-        inside the specified directory. If ``False``, only the specified file or directory will
-        be changed. Defaults to False.
+        Defaults to ``None``.
+    :param recursive: If ``True``, the permissions will be applied recursively to all files and
+        directories inside the specified directory. If ``False``, only the specified file or
+        directory will be changed. Defaults to ``False``.
 
-    Returns
-    -------
-    None
+    Add execution permission to a packaged bash script:
 
-    Examples
-    --------
     .. code-block:: python
-        :caption: Add execution permission to a packaged bash script
 
         from conan.tools.files import chmod
         chmod(self, os.path.join(self.package_folder, "bin", "script.sh"), execute=True)
