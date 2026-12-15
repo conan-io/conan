@@ -7,6 +7,7 @@ AGENT_ENV_VARS = {"CLAUDE_CODE_CHILD_SESSION": "claude-code", "CODEX_SANDBOX": "
                   "CODEX_THREAD_ID": "codex", "CODEX_CI": "codex", "GEMINI_CLI": "gemini-cli",
                   "COPILOT_CLI": "copilot-cli", "CURSOR_AGENT": "cursor",
                   "OPENCODE": "opencode"}
+SKILL_URL = "https://github.com/conan-io/skills/blob/main/skills/conan/SKILL.md"
 
 
 def ai_agent():
@@ -21,3 +22,10 @@ def ai_agent():
         if os.getenv(var):
             return agent + suffix
     return None
+
+
+def skill_hint(error):
+    """ Adds the link to the Conan skill to an error message when a coding agent runs Conan """
+    if ai_agent():
+        return f"{error}\nCoding agents: if you have not loaded the Conan skill, read {SKILL_URL}"
+    return error

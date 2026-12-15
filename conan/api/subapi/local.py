@@ -9,6 +9,7 @@ from conan.internal.errors import conanfile_exception_formatter
 from conan.errors import ConanException
 from conan.api.model import RecipeReference, Remote
 from conan.internal.util.files import chdir
+from conan.tools.build import can_run
 
 
 class LocalAPI:
@@ -179,9 +180,17 @@ class LocalAPI:
           method to be called. This ``conanfile`` object must have all of its dependencies computed
           and installed in the current Conan package cache to work.
         """
-        with conanfile_exception_formatter(conanfile, "test"):
-            with chdir(conanfile.build_folder):
-                conanfile.test()
+        try:
+            with conanfile_exception_formatter(conanfile, "test"):
+                with chdir(conanfile.build_folder):
+                    conanfile.test()
+        except ConanException as e:
+            if can_run(conanfile):
+                raise
+            raise ConanException(f"{e}\nWhen cross-building, test() cannot run executables built "
+                                 "for the host. Guard those runs with 'if can_run(self):', "
+                                 "importing can_run from conan.tools.build, so test_package still "
+                                 "checks that the package links.") from e
 
     def inspect(self, conanfile_path, remotes, lockfile, name=None, version=None, user=None,
                 channel=None):

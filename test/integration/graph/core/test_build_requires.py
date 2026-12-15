@@ -203,6 +203,7 @@ class TestBuildRequiresTransitivityDiamond(GraphManagerTest):
         out = str(deps_graph.error)
         assert "Version conflict: Conflict between zlib/0.2 and zlib/0.1 in the graph." in out
         assert "Conflict originates from lib/0.1" in out
+        assert "To keep" not in out  # A force=True in the consumer wouldn't fix it
 
         assert 6 == len(deps_graph.nodes)
         app = deps_graph.root

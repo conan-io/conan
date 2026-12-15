@@ -13,12 +13,12 @@ from inspect import getmembers
 
 from conan.api.conan_api import ConanAPI
 from conan.api.output import ConanOutput, Color, cli_out_write, LEVEL_TRACE
-from conan.cli.command import ConanSubCommand, AGENT_HELP
+from conan.cli.command import ConanSubCommand
 from conan.cli.exit_codes import SUCCESS, ERROR_MIGRATION, ERROR_GENERAL, USER_CTRL_C, \
     ERROR_SIGTERM, USER_CTRL_BREAK, ERROR_INVALID_CONFIGURATION, ERROR_UNEXPECTED
 from conan import __version__
 from conan.errors import ConanException, ConanInvalidConfiguration, ConanMigrationError
-from conan.internal.util.agents import ai_agent
+from conan.internal.util.agents import skill_hint
 from conan.internal.util.files import load
 
 _CONAN_INTERNAL_CUSTOM_COMMANDS_PATH = "_CONAN_INTERNAL_CUSTOM_COMMANDS_PATH"
@@ -174,8 +174,6 @@ class Cli:
 
         cli_out_write("")
         cli_out_write('Type "conan <command> -h" for help', Color.BRIGHT_MAGENTA)
-        if ai_agent():
-            cli_out_write("\n" + AGENT_HELP)
 
     def _load_aliases(self):
         """ Reads the "command_alias.conf" file in the Conan home, a plain text file with one
@@ -275,10 +273,10 @@ class Cli:
         output = ConanOutput()
         assert exception is not None
         if isinstance(exception, ConanInvalidConfiguration):
-            output.error(exception, error_type="exception")
+            output.error(skill_hint(exception), error_type="exception")
             return ERROR_INVALID_CONFIGURATION
         if isinstance(exception, ConanException):
-            output.error(exception, error_type="exception")
+            output.error(skill_hint(exception), error_type="exception")
             return ERROR_GENERAL
         if isinstance(exception, SystemExit):
             if exception.code != 0:
