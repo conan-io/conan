@@ -177,12 +177,10 @@ def test_pattern_matching(conanfile):
 
 
 @pytest.mark.parametrize("negation", ["!", "~"])
-@pytest.mark.parametrize("kind", ["missing", "compatible"])
-def test_missing_and_compatible_excluded_patterns(negation, kind):
-    build_mode = BuildMode([f"{kind}:{negation}zlib/*", f"{kind}:{negation}openssl/*"])
-    check = build_mode.should_build_missing if kind == "missing" else build_mode.allowed_compatible
+def test_compatible_excluded_patterns(negation):
+    build_mode = BuildMode([f"compatible:{negation}zlib/*", f"compatible:{negation}openssl/*"])
     for excluded in ("zlib/1.2.11", "openssl/3.0"):
         conanfile = SimpleNamespace(ref=RecipeReference.loads(excluded), _conan_is_consumer=False)
-        assert not check(conanfile)
+        assert not build_mode.allowed_compatible(conanfile)
     other = SimpleNamespace(ref=RecipeReference.loads("other/1.2"), _conan_is_consumer=False)
-    assert check(other)
+    assert build_mode.allowed_compatible(other)

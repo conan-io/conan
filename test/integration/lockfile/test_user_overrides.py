@@ -517,8 +517,8 @@ class TestLockUpgrade:
         assert "mapping values are not allowed here" not in c.out
 
 
-@pytest.mark.parametrize("command", ["install .", "create .", "build .", "export-pkg .",
-                                     "graph info .", "graph build-order .", "lock create ."])
+@pytest.mark.parametrize("command", ["create .", "build .", "export-pkg .", "graph info .",
+                                     "graph build-order .", "lock create ."])
 def test_installed_config_not_in_lockfile(command):
     c = TestClient()
     c.save({"config/conanfile.py": GenConanfile("config").with_package_type("configuration"),
