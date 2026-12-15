@@ -28,9 +28,18 @@ build_order_html = r"""
     .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--cn-muted); font-size: 12px; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .legend-sep { color: var(--cn-border-strong); user-select: none; }
-    main { position: relative; flex: 1; min-height: 0; padding: 14px 20px 20px; width: 100%; overflow: hidden; }
-    .levels { display: flex; align-items: stretch; gap: 12px; height: 100%; width: 100%; }
-    .level { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+    .stage { position: relative; flex: 1; min-height: 0; }
+    main { position: absolute; inset: 0; padding: 14px 20px 20px; overflow-x: auto; overflow-y: hidden; scroll-padding-inline: 20px; }
+    main::-webkit-scrollbar { height: 12px; }
+    main::-webkit-scrollbar-track { background: var(--cn-surface-2); border-top: 1px solid var(--cn-border); }
+    main::-webkit-scrollbar-thumb { background: var(--cn-border-strong); background: color-mix(in srgb, var(--cn-muted) 45%, transparent);
+                                    border-radius: 6px; border: 2px solid var(--cn-surface-2); }
+    main::-webkit-scrollbar-thumb:hover { background: var(--cn-muted); }
+    @supports not selector(::-webkit-scrollbar) { main { scrollbar-width: thin; scrollbar-color: var(--cn-border-strong) var(--cn-surface-2); } }
+    .levels-track { --level-min: 280px; --level-gap: 12px; --n: 1; position: relative; height: 100%;
+                    min-width: calc(var(--n) * var(--level-min) + (var(--n) - 1) * var(--level-gap)); }
+    .levels { display: flex; align-items: stretch; gap: var(--level-gap); height: 100%; }
+    .level { flex: 1 0 var(--level-min); min-width: var(--level-min); height: 100%; display: flex; flex-direction: column; overflow: hidden;
              background: var(--cn-surface); border: 1px solid var(--cn-border); border-radius: var(--cn-radius); box-shadow: var(--cn-shadow); }
     .level-scroll { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
     .level-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; flex-shrink: 0;
@@ -89,7 +98,12 @@ build_order_html = r"""
     .tag-context.tag-context-build { background: var(--cn-warn-bg); color: var(--cn-warn); border-color: var(--cn-warn-line); }
     .legend .tag { pointer-events: none; }
     .legend-line { width: 22px; height: 2px; flex: none; border-radius: 1px; background: var(--cn-accent); }
-    .toolbar-switch { margin-left: auto; gap: 8px; font-size: 13px; color: var(--cn-text-2); }
+    .toolbar-end { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+    .toolbar-switch { gap: 8px; font-size: 13px; color: var(--cn-text-2); }
+    .level-nav { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--cn-text-2); white-space: nowrap; }
+    .level-nav[hidden] { display: none; }
+    .level-nav .cn-btn { min-width: 30px; padding-left: 0; padding-right: 0; justify-content: center; }
+    .level-nav .cn-btn:disabled { opacity: .4; cursor: default; pointer-events: none; }
     .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 10; }
     .link { fill: none; stroke-linecap: round; }
     .link-dim { stroke: var(--cn-muted); stroke-width: 1; stroke-opacity: .4; }
@@ -128,8 +142,6 @@ build_order_html = r"""
     .empty-msg { text-align: center; padding: 48px; color: var(--cn-muted); font-weight: 500; }
     @media (max-width: 640px) {
       .header-toolbar, main { padding-left: 10px; padding-right: 10px; }
-      main { overflow-x: auto; }
-      .levels { min-width: min(100%, 700px); }
     }
   </style>
 </head>
@@ -156,17 +168,28 @@ build_order_html = r"""
       <span class="legend-sep">|</span>
       <span><span class="legend-line"></span> Line to a dependency</span>
     </div>
-    <label class="cn-switch toolbar-switch" title="Draw a line from every package to each package it depends on. Without it, only the lines of the selected package are drawn.">
-      <input type="checkbox" id="all-links">
-      All lines
-    </label>
+    <div class="toolbar-end">
+      <div class="level-nav" id="level-nav" hidden>
+        <button type="button" class="cn-btn cn-btn--sm" id="levels-prev" title="Scroll towards the first level" aria-label="Scroll towards the first level">&larr;</button>
+        <span id="level-nav-label"></span>
+        <button type="button" class="cn-btn cn-btn--sm" id="levels-next" title="Scroll towards the last level" aria-label="Scroll towards the last level">&rarr;</button>
+      </div>
+      <label class="cn-switch toolbar-switch" title="Draw a line from every package to each package it depends on. Without it, only the lines of the selected package are drawn.">
+        <input type="checkbox" id="all-links">
+        All lines
+      </label>
+    </div>
   </div>
 
-  <main>
-    <div class="levels" id="levels"></div>
-    <svg class="links" id="links" aria-hidden="true"><g id="link-paths"></g></svg>
-    <div class="empty-msg" id="empty" style="display:none">No packages match the filter.</div>
-  </main>
+  <div class="stage">
+    <main id="scroller">
+      <div class="levels-track" id="track">
+        <div class="levels" id="levels"></div>
+        <svg class="links" id="links" aria-hidden="true"><g id="link-paths"></g></svg>
+      </div>
+      <div class="empty-msg" id="empty" style="display:none">No packages match the filter.</div>
+    </main>
+  </div>
 
   <script>
     const BUILD_ORDER = {{ build_order | tojson }};
@@ -551,6 +574,45 @@ build_order_html = r"""
       scheduleLinks();
     }
 
+    let navFrame = 0;
+
+    function scheduleLevelNav() {
+      if (!navFrame) navFrame = requestAnimationFrame(updateLevelNav);
+    }
+
+    function updateLevelNav() {
+      navFrame = 0;
+      const scroller = document.getElementById("scroller");
+      const nav = document.getElementById("level-nav");
+      const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+      nav.hidden = maxScroll <= 1;
+      if (nav.hidden) return;
+
+      const view = scroller.getBoundingClientRect();
+      const visible = [];
+      document.querySelectorAll(".level").forEach((level, i) => {
+        const r = level.getBoundingClientRect();
+        if (r.left >= view.left - r.width / 2 && r.right <= view.right + r.width / 2) visible.push(i);
+      });
+      const total = document.querySelectorAll(".level").length;
+      const first = visible[0];
+      const last = visible[visible.length - 1];
+      document.getElementById("level-nav-label").textContent =
+        first === last ? `Level ${first} of ${total}` : `Levels ${first}-${last} of ${total}`;
+      document.getElementById("levels-prev").disabled = scroller.scrollLeft <= 1;
+      document.getElementById("levels-next").disabled = scroller.scrollLeft >= maxScroll - 1;
+    }
+
+    function scrollLevels(direction) {
+      const scroller = document.getElementById("scroller");
+      const levels = document.querySelectorAll(".level");
+      const step = levels.length > 1
+        ? levels[1].getBoundingClientRect().left - levels[0].getBoundingClientRect().left
+        : levels[0].getBoundingClientRect().width;
+      const perPage = Math.max(1, Math.floor(scroller.clientWidth / step) - 1);
+      scroller.scrollBy({ left: direction * perPage * step, behavior: "smooth" });
+    }
+
     let linkFrame = 0;
 
     function scheduleLinks() {
@@ -683,6 +745,7 @@ build_order_html = r"""
 
     function renderLevels(data) {
       const container = document.getElementById("levels");
+      document.getElementById("track").style.setProperty("--n", data.order.length);
       container.innerHTML = data.order.map((level, i) => {
         const cache = level.filter(p => p.binary === "Cache").length;
         const download = level.filter(p => p.binary === "Download").length;
@@ -789,10 +852,21 @@ build_order_html = r"""
       });
 
       window.addEventListener("resize", updateScrollHints, { passive: true });
+      document.getElementById("scroller").addEventListener("scroll", scheduleLevelNav, { passive: true });
+      document.getElementById("levels-prev").addEventListener("click", () => scrollLevels(-1));
+      document.getElementById("levels-next").addEventListener("click", () => scrollLevels(1));
       if (window.ResizeObserver) {
-        new ResizeObserver(scheduleLinks).observe(document.getElementById("levels"));
+        const observer = new ResizeObserver(() => {
+          scheduleLinks();
+          scheduleLevelNav();
+        });
+        observer.observe(document.getElementById("levels"));
+        observer.observe(document.getElementById("scroller"));
       } else {
-        window.addEventListener("resize", scheduleLinks, { passive: true });
+        window.addEventListener("resize", () => {
+          scheduleLinks();
+          scheduleLevelNav();
+        }, { passive: true });
       }
     }
 
