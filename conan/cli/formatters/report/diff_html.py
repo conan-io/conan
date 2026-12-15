@@ -110,6 +110,10 @@ diff_html = r"""
                 --header-height: 56px;
             }
 
+            @media (max-width: 640px) {
+                :root { --header-height: 0px; }
+            }
+
             html[data-theme="dark"] {
                 --added-line-bgColor: #0d3a21;
                 --deleted-line-bgColor: #4a1519;

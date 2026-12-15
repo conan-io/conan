@@ -85,25 +85,25 @@ graph_info_html = r"""
                 </div>
                 <div>
                     <label class="cn-switch">
-                        <input type="checkbox" onchange="switchTransitive()" id="show_transitive_requires"None />
+                        <input type="checkbox" onchange="switchTransitive()" id="show_transitive_requires" />
                         Show transitive-requires
                     </label>
                 </div>
                 <div>
                     <label class="cn-switch">
-                        <input type="checkbox" onchange="collapsePackages()" id="collapse_packages"None />
+                        <input type="checkbox" onchange="collapsePackages()" id="collapse_packages" />
                         Group packages
                     </label>
                 </div>
                 <div>
                     <label class="cn-switch">
-                        <input type="checkbox" onchange="showPackageType()" id="show_package_type"None />
+                        <input type="checkbox" onchange="showPackageType()" id="show_package_type" />
                         Show package type
                     </label>
                 </div>
                 <div>
                     <label class="cn-switch">
-                        <input type="checkbox" onchange="showSubgraph()" id="show_subgraph"None />
+                        <input type="checkbox" onchange="showSubgraph()" id="show_subgraph" />
                         Show subgraph
                     </label>
                 </div>
@@ -594,11 +594,16 @@ graph_info_html = r"""
             }
             document.getElementById("graph-stats").innerHTML =
                 `<span class="cn-pill"><b>${Object.keys(graph_data["nodes"]).length}</b> nodes</span>`;
-            document.addEventListener("conan-theme", () => {
+            function recolor() {
                 readTheme();
                 network.setOptions({edges: {font: {color: theme.text, strokeColor: theme.bg}}});
-                draw();
-            });
+                const fresh = define_data();
+                data.nodes.update(fresh.nodes.get().filter(n => data.nodes.get(n.id))
+                                       .map(({id, color, font}) => ({id, color, font})));
+                data.edges.update(fresh.edges.get().filter(e => data.edges.get(e.id))
+                                       .map(({id, color}) => ({id, color})));
+            }
+            document.addEventListener("conan-theme", recolor);
             window.addEventListener("load", () => {
                draw();
             });

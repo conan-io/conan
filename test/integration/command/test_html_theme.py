@@ -1,4 +1,5 @@
 import os
+from html.parser import HTMLParser
 
 import pytest
 
@@ -25,6 +26,22 @@ def test_html_reports_share_the_theme(client, command):
     assert "cn-theme" in html
     assert "bootstrap" not in html.lower()
     html.encode("ascii")
+
+
+@pytest.mark.parametrize("command", ["graph info consumer",
+                                     "graph build-order consumer --build=missing",
+                                     "list dep/1.0#latest"])
+def test_html_reports_have_no_stray_attributes(client, command):
+    class Attributes(HTMLParser):
+        names = set()
+
+        def handle_starttag(self, tag, attrs):
+            self.names.update(name for name, _ in attrs)
+
+    client.run(f"{command} --format=html")
+    parser = Attributes()
+    parser.feed(client.stdout)
+    assert "none" not in parser.names
 
 
 def test_user_templates_can_use_the_shared_theme(client):

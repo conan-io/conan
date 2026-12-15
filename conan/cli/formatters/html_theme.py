@@ -106,7 +106,7 @@ code, pre, kbd { font-family: var(--cn-mono); }
 ::selection { background: var(--cn-ring); }
 
 .cn-header { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 14px;
-             height: 56px; padding: 0 20px; background: var(--cn-surface); border-bottom: 1px solid var(--cn-border); }
+             min-height: 56px; padding: 0 20px; background: var(--cn-surface); border-bottom: 1px solid var(--cn-border); }
 .cn-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--cn-heading); font-size: 18px;
             font-weight: 800; letter-spacing: -.03em; }
 .cn-brand:hover { text-decoration: none; }
@@ -198,6 +198,11 @@ html[data-theme="dark"] .cn-theme .cn-sun { display: none; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--cn-border-strong); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--cn-muted); background-clip: content-box; border: 2px solid transparent; }
+@media (max-width: 640px) {
+    .cn-header { position: static; flex-wrap: wrap; gap: 8px 12px; padding: 8px 14px; }
+    .cn-header-meta { order: 3; flex: 1 0 100%; justify-content: flex-start; }
+    .cn-theme { margin-left: auto; }
+}
 @media print { .cn-noprint { display: none !important; } .cn-header { position: static; } }
 """
 

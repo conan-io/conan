@@ -57,3 +57,16 @@ def test_templates_only_use_defined_tokens(template):
 def test_templates_use_the_shared_header(template):
     for variable in ("conan_head", "conan_brand", "conan_theme_toggle"):
         assert "{{ %s }}" % variable in template
+
+
+def test_header_wraps_on_narrow_screens():
+    narrow = THEME_CSS.split("@media (max-width: 640px)", 1)[1].split("@media print", 1)[0]
+    assert ".cn-header {" in narrow
+    assert "flex-wrap: wrap" in narrow
+    assert ".cn-header-meta {" in narrow
+    assert " height: 56px" not in THEME_CSS
+
+
+def test_graph_info_theme_change_keeps_the_graph_state():
+    assert 'addEventListener("conan-theme", recolor)' in graph_info_html
+    assert graph_info_html.count("network.setData(") == 1
