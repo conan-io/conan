@@ -7,6 +7,7 @@ from conan.api.output import cli_out_write
 from conan.cli.formatters.graph.graph_info_text import filter_graph
 from conan.cli.formatters.graph.info_graph_dot import graph_info_dot
 from conan.cli.formatters.graph.info_graph_html import graph_info_html
+from conan.cli.formatters.html_theme import theme_context
 
 
 def _render_graph(graph, template, template_folder):
@@ -14,7 +15,7 @@ def _render_graph(graph, template, template_folder):
     from conan import __version__
     template = Template(template, autoescape=select_autoescape(['html', 'xml']))
     return template.render(deps_graph=deps_graph,
-                           base_template_path=template_folder, version=__version__)
+                           base_template_path=template_folder, version=__version__, **theme_context())
 
 
 def format_graph_html(result):

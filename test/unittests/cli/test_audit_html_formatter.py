@@ -48,3 +48,12 @@ def test_html_formatter_rows_status_and_sort_key(capsys):
         ("critical/1.0", "vulnerable", 409.8),
         ("critical/1.0", "vulnerable", 205.0),
     ]
+
+
+def test_html_formatter_uses_shared_theme(capsys):
+    html_vuln_formatter(_RESULT)
+    html = capsys.readouterr().out
+    assert '<header class="cn-header">' in html
+    assert "cn-theme" in html
+    assert 'class="cn-sev cn-sev--critical"' in html
+    html.encode("ascii")
