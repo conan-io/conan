@@ -778,10 +778,10 @@ class ProfileEnvironment:
         return "\n".join(result)
 
     @staticmethod
-    def loads(text):
+    def loads(text: str):
         result = ProfileEnvironment()
         for line in text.splitlines():
-            line: str = line.strip()
+            line = line.strip()
             if not line or line.startswith("#"):
                 continue
             partitions = [
