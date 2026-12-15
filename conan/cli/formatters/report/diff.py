@@ -5,6 +5,7 @@ import base64
 from jinja2 import Template
 
 from conan.api.output import cli_out_write
+from conan.cli.formatters.html_theme import theme_context
 from conan.cli.formatters.report.diff_html import diff_html
 
 
@@ -143,6 +144,7 @@ def _render_diff(content, template, template_folder, **kwargs):
                            replace_paths=_replace_paths,
                            replace_cache_paths=_replace_cache_paths,
                            remove_prefixes=_remove_prefixes,
+                           **theme_context(),
                            **kwargs)
 
 

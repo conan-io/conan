@@ -48,3 +48,11 @@ def test_html_formatter_rows_status_and_sort_key(capsys):
         ("critical/1.0", "vulnerable", 409.8),
         ("critical/1.0", "vulnerable", 205.0),
     ]
+
+
+def test_html_formatter_theme_and_severity_badges(capsys):
+    html_vuln_formatter(_RESULT)
+    html = capsys.readouterr().out
+    assert "--cn-accent:" in html
+    for severity in ("critical", "medium", "low"):
+        assert f'class="cn-sev cn-sev--{severity}"' in html
