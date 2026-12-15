@@ -52,7 +52,8 @@ def copy(conanfile, pattern, src, dst, keep_path=True, excludes=None,
                                                               excluded_folder)
 
     copied_files = _copy_files(files_to_copy, src, dst, keep_path, overwrite_equal)
-    copied_files.extend(_copy_files_symlinked_to_folders(files_symlinked_to_folders, src, dst))
+    copied_files.extend(_copy_files_symlinked_to_folders(files_symlinked_to_folders, src, dst,
+                                                         keep_path))
     if conanfile:  # Some usages still pass None
         copied = '\n    '.join(files_to_copy)
         conanfile.output.debug(f"copy(pattern={pattern}) copied {len(copied_files)} files\n"
@@ -84,15 +85,6 @@ def _filter_files(src, patterns, excludes, ignore_case, excluded_folder):
             subfolders[:] = []
             continue
 
-        # Check if any of the subfolders is a symlink
-        for subfolder in subfolders:
-            if os.path.islink(os.path.join(root, subfolder)):
-                relative_path = os.path.relpath(os.path.join(root, subfolder), src)
-                compare_relative_path = relative_path.lower() if ignore_case else relative_path
-                if any(fnmatch.fnmatch(os.path.normpath(compare_relative_path), p)
-                       for p in patterns):
-                    files_symlinked_to_folders.append(relative_path)
-
         relative_path = os.path.relpath(root, src)
         compare_relative_path = relative_path.lower() if ignore_case else relative_path
         # Don't try to exclude the start folder, it conflicts with excluding names starting with dots
@@ -102,6 +94,17 @@ def _filter_files(src, patterns, excludes, ignore_case, excluded_folder):
                     subfolders[:] = []
                     files = []
                     break
+
+        # Check if any of the subfolders is a symlink
+        for subfolder in subfolders:
+            if os.path.islink(os.path.join(root, subfolder)):
+                link_relative_path = os.path.relpath(os.path.join(root, subfolder), src)
+                compare_link_path = link_relative_path.lower() if ignore_case \
+                    else link_relative_path
+                if any(fnmatch.fnmatch(os.path.normpath(compare_link_path), p)
+                       for p in patterns):
+                    files_symlinked_to_folders.append(link_relative_path)
+
         for f in files:
             relative_name = os.path.normpath(os.path.join(relative_path, f))
             filenames.append(relative_name)
@@ -163,13 +166,14 @@ def _copy_files(files, src, dst, keep_path, overwrite_equal):
     return copied_files
 
 
-def _copy_files_symlinked_to_folders(files_symlinked_to_folders, src, dst):
+def _copy_files_symlinked_to_folders(files_symlinked_to_folders, src, dst, keep_path):
     """Copy the files that are symlinks to folders from src to dst.
        The files are already filtered with the specified pattern"""
     copied_files = []
     for relative_path in files_symlinked_to_folders:
         abs_path = os.path.join(src, relative_path)
-        symlink_path = os.path.join(dst, relative_path)
+        symlink_path = os.path.join(dst, relative_path if keep_path
+                                    else os.path.basename(relative_path))
         # We create the same symlink in dst, no matter if it is absolute or relative
         link_dst = os.readlink(abs_path)  # This could be perfectly broken
 
