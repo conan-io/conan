@@ -252,6 +252,40 @@ class TestToolCopy:
         assert not os.path.exists(os.path.join(target_folder, "link_file"))
         assert copied == [os.path.join(target_folder, "src_file"),]
 
+    @pytest.mark.skipif(platform.system() == "Windows", reason="Requires Symlinks")
+    def test_excludes_folder_with_symlink_to_folder(self):
+        src_folder = temp_folder()
+        save(os.path.join(src_folder, "real", "file.h"), "")
+        save(os.path.join(src_folder, "excluded", "other.h"), "")
+        save(os.path.join(src_folder, "kept", "other.h"), "")
+        os.symlink(os.path.join("..", "real"), os.path.join(src_folder, "excluded", "link"))
+        os.symlink(os.path.join("..", "real"), os.path.join(src_folder, "kept", "link"))
+
+        dst_folder = temp_folder()
+        copied = copy(None, "*", src_folder, dst_folder, excludes="excluded")
+
+        assert sorted(copied) == sorted([os.path.join(dst_folder, "real", "file.h"),
+                                         os.path.join(dst_folder, "kept", "other.h"),
+                                         os.path.join(dst_folder, "kept", "link")])
+        assert not os.path.exists(os.path.join(dst_folder, "excluded"))
+        assert os.path.islink(os.path.join(dst_folder, "kept", "link"))
+
+    @pytest.mark.skipif(platform.system() == "Windows", reason="Requires Symlinks")
+    def test_keep_path_false_symlink_to_folder(self):
+        src_folder = temp_folder()
+        save(os.path.join(src_folder, "real", "file.h"), "")
+        save(os.path.join(src_folder, "sub", "other.h"), "")
+        os.symlink(os.path.join("..", "real"), os.path.join(src_folder, "sub", "link"))
+
+        dst_folder = temp_folder()
+        copied = copy(None, "*", src_folder, dst_folder, keep_path=False)
+
+        assert sorted(copied) == sorted([os.path.join(dst_folder, "file.h"),
+                                         os.path.join(dst_folder, "other.h"),
+                                         os.path.join(dst_folder, "link")])
+        assert os.path.islink(os.path.join(dst_folder, "link"))
+        assert not os.path.exists(os.path.join(dst_folder, "sub"))
+
     def test_multifolder(self):
         src_folder1 = temp_folder()
         src_folder2 = temp_folder()
