@@ -95,6 +95,7 @@ def test_info_build_order_html_dependency_links(order_by):
     assert '<input type="checkbox" id="all-links">' in html
     assert 'class="cn-switch toolbar-switch"' in html
     assert "marker" not in html
+    assert "orderLevels(ORDER_DATA);" in html
     html.encode("ascii")
 
 

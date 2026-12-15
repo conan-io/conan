@@ -280,7 +280,21 @@ build_order_html = r"""
       };
     }
 
+    function orderLevels(data) {
+      const known = new Set();
+      data.order.forEach(level => level.forEach(pkg => known.add(pkg.pref)));
+      const links = new Map();
+      const addLink = pref => links.set(pref, (links.get(pref) || 0) + 1);
+      data.order.forEach(level => level.forEach(pkg => pkg.depends.filter(dep => known.has(dep)).forEach(dep => {
+        addLink(pkg.pref);
+        addLink(dep);
+      })));
+      const count = pkg => links.get(pkg.pref) || 0;
+      data.order.forEach(level => level.sort((a, b) => count(b) - count(a) || a.ref.localeCompare(b.ref) || a.pref.localeCompare(b.pref)));
+    }
+
     const ORDER_DATA = normalizeOrderData(BUILD_ORDER);
+    orderLevels(ORDER_DATA);
 
     function parseRef(ref) {
       const m = ref.match(/^([^/]+)\/([^#]+)/);
