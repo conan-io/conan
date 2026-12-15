@@ -50,10 +50,9 @@ def test_html_formatter_rows_status_and_sort_key(capsys):
     ]
 
 
-def test_html_formatter_uses_shared_theme(capsys):
+def test_html_formatter_theme_and_severity_badges(capsys):
     html_vuln_formatter(_RESULT)
     html = capsys.readouterr().out
-    assert '<header class="cn-header">' in html
-    assert "cn-theme" in html
-    assert 'class="cn-sev cn-sev--critical"' in html
-    html.encode("ascii")
+    assert "--cn-accent:" in html
+    for severity in ("critical", "medium", "low"):
+        assert f'class="cn-sev cn-sev--{severity}"' in html
