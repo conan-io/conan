@@ -1,5 +1,6 @@
 import os
 import platform
+import re
 import textwrap
 
 from conan.test.assets.genconanfile import GenConanfile
@@ -783,6 +784,32 @@ def test_cmakedeps_set_legacy_variable_name():
         assert f"prefix_{variable}" in dep_config
     # Check that variables are not duplicated
     assert dep_config.count("PREFIX_VERSION") == 1
+
+
+def test_cmakedeps_additional_variables_prefixes_order():
+    # https://github.com/conan-io/conan/issues/20586
+    client = TestClient()
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+        class Pkg(ConanFile):
+            name = "dep"
+            version = "1.0"
+            def package_info(self):
+                self.cpp_info.set_property("cmake_find_mode", "both")
+                self.cpp_info.set_property(
+                    "cmake_additional_variables_prefixes",
+                    ["DEP", "ZZZ", "dep", "Dep2", "AAA", "dep_x", "DEP"],
+                )
+        """)
+    client.save({"conanfile.py": conanfile})
+    client.run("create .")
+    client.run("install --requires=dep/1.0 -g CMakeDeps")
+
+    # Declaration order is kept, with the file name first and without duplicates
+    expected = ["dep", "DEP", "ZZZ", "Dep2", "AAA", "dep_x"]
+    for filename in ("dep-config.cmake", "Finddep.cmake"):
+        content = client.load(filename)
+        assert re.findall(r"set\((\w+)_VERSION_STRING ", content) == expected
 
 
 def test_different_versions():
