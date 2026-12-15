@@ -1,6 +1,6 @@
 ---
 name: conan
-description: Conan 2, the C and C++ package manager. Use when a project has a conanfile.txt or conanfile.py, before running conan commands, and when adding C or C++ libraries to any C or C++ project, such as one built with CMake, Meson, MSBuild or Autotools, even if the user does not name a package manager, unless the project already uses another one. Covers conan install with CMakeDeps and CMakeToolchain, CMake presets, profiles, options such as shared libraries, lockfiles, finding versions and prebuilt binaries in ConanCenter, fixing errors such as a missing default profile or a missing prebuilt package, replacing Conan 1 syntax (from conans import, generators = cmake, conanbuildinfo.cmake), creating packages with conan create and test_package, and cross-building.
+description: Conan 2, the C and C++ package manager. Use when a project has a conanfile.txt or conanfile.py, before running conan commands, and when creating a C or C++ project that uses libraries, or adding libraries to one, such as one built with CMake, Meson, MSBuild or Autotools, even if the user does not name a package manager, unless the project already uses another one. Covers conan install with CMakeDeps and CMakeToolchain, CMake presets, profiles, options such as shared libraries, lockfiles, finding versions and prebuilt binaries in ConanCenter, fixing errors such as a missing default profile or a missing prebuilt package, replacing Conan 1 syntax (from conans import, generators = cmake, conanbuildinfo.cmake), creating packages with conan create and test_package, and cross-building.
 ---
 
 # Conan 2
@@ -18,7 +18,7 @@ For anything else, read the documentation index at https://docs.conan.io/2/llms.
 ## Before the first command
 
 1. Check the version with `conan --version`. This skill needs Conan 2.5 or later, and marks the features that need a newer one. If the installed Conan is older, ask the user before upgrading it, because upgrading from Conan 1 also means migrating the project. Otherwise, do not upgrade it.
-2. If Conan is missing, install the version that the project pins, in its virtual environment if it has one. If there is no pin, use `pipx install conan` or `uv tool install conan`.
+2. If Conan is missing, install the version that the project pins, in its virtual environment if it has one. If there is no pin, use `pipx install conan` or `uv tool install conan`. If neither is available, create a virtual environment with `python3 -m venv` and run `pip install conan` in it.
 3. Run `conan profile detect --exist-ok`. It creates the default profile from the compiler of the machine, and does nothing if the profile exists. `conan profile show` prints the profile in use.
 
 ## Add libraries to a project
