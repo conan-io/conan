@@ -1716,7 +1716,7 @@ def test_cmakeconfigdeps_messages_honor_find_quietly():
     quiet_guard = "if(NOT ${CMAKE_FIND_PACKAGE_NAME}_FIND_QUIETLY)"
 
     config = c.load("pkg-config.cmake")
-    assert "pkg_NOT_FOUND_MESSAGE" in config
+    assert "${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE" in config
     assert "Conan: Error: 'pkg' required COMPONENT '${comp}' not found" in config
     assert "message(STATUS" not in config
 
