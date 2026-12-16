@@ -646,3 +646,8 @@ def test_conflict_fix():
             "so replace it with a conanfile.py.\n"
             "Run 'conan graph info ... --format=html > graph.html' and open 'graph.html' to "
             "inspect the conflict graphically.\n") in c.out
+    # The fix in the message solves the conflict
+    c.save({"app/conanfile.py": GenConanfile().with_requirement("zlib/1.3.1", force=True)
+                                              .with_requires("legacy/1.0")}, clean_first=True)
+    c.run("graph info app")
+    assert "zlib/1.2.13: ['zlib/1.3.1']" in c.out
