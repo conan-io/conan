@@ -258,6 +258,7 @@ class TestExes:
         c.run(f"install . -s build_type=Release {generator}")
         c.run(f"install . -s build_type=Debug {generator}")
         c.run_command("cmake --preset conan-default")
+        # Without the fix, the Release file resets the configs of the Debug one, leaving only RELEASE
         assert "MYTOOL CONFIGS: DEBUG;RELEASE" in c.out
         c.run_command("cmake --build --preset conan-debug")
         assert "MYTOOL-Debug" in c.out
