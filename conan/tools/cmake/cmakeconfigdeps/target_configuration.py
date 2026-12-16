@@ -206,7 +206,7 @@ class TargetConfigurationTemplate2:
             add_executable({{exe}} IMPORTED)
         else()
             get_property(_context TARGET {{exe}} PROPERTY CONAN_CONTEXT)
-            if(NOT $${_context} STREQUAL "{{context}}")
+            if(NOT "${_context}" STREQUAL "{{context}}")
                 get_property(_configurations TARGET {{exe}} PROPERTY IMPORTED_CONFIGURATIONS)
                 if(NOT ${CMAKE_FIND_PACKAGE_NAME}_FIND_QUIETLY)
                     message(STATUS "Conan: Exe {{exe}} was already defined in ${_context}")
