@@ -26,7 +26,7 @@ class ConfigTemplate(CMakeDepsFileTemplate):
     def additional_variables_prefixes(self):
         prefix_list = (
             self.cmakedeps.get_property("cmake_additional_variables_prefixes", self.conanfile, check_type=list) or [])
-        return list(set([self.file_name] + prefix_list))
+        return list(dict.fromkeys([self.file_name] + prefix_list))
 
     @property
     def parsed_extra_variables(self):

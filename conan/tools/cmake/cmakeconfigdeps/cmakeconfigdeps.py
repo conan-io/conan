@@ -692,7 +692,7 @@ class _CMakeContextGenerator:
                       "sharedlinkflags": sharedlinkflags,
                       "exelinkflags": exelinkflags,
                       "system_libs": system_libs,
-                      "sources": " ".join(sources)
+                      "sources": ";".join(sources)
                       }
             if objects:
                 # Prebuilt object files need their own IMPORTED OBJECT library, the objects of a
@@ -983,7 +983,7 @@ class _PathGenerator:
                                    f"that differ from the default 'cmake_file_name'='{cmake_filename}'. "
                                    f"They should be the same with different upper/lower cases only.")
                             raise ConanException(msg)
-                pkg_names = set([cmake_filename] + extra_variants)
+                pkg_names = list(dict.fromkeys([cmake_filename] + extra_variants))
                 # https://cmake.org/cmake/help/v3.22/guide/using-dependencies/index.html
                 if cmake_find_mode == FIND_MODE_NONE:
                     cps = glob.glob(os.path.join(dep.package_folder, f"**/{cmake_filename}.cps"),

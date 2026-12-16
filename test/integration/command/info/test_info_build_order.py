@@ -1341,3 +1341,26 @@ def test_build_order_profile_tool_requires_first_level():
 
     c.run(f"install {wrapper['build_args']} {order['profiles']['self']['args']}")
     c.assert_listed_binary({"compiler-wrapper/1.0": (wrapper["package_id"], "Build")}, build=True)
+
+
+def test_info_build_order_merge_same_package_depends_not_duplicated():
+    c = TestClient()
+    c.save({"dep/conanfile.py": GenConanfile(),
+            "pkg/conanfile.py": GenConanfile().with_requires("dep/0.1"),
+            "consumer1/conanfile.txt": "[requires]\npkg/0.1",
+            "consumer2/conanfile.txt": "[requires]\npkg/0.1\ndep/0.1"})
+    c.run("export dep --name=dep --version=0.1")
+    c.run("export pkg --name=pkg --version=0.1")
+    c.run("graph build-order consumer1 --build=missing --format=json --order-by=configuration",
+          redirect_stdout="bo1.json")
+    c.run("graph build-order consumer2 --build=missing --format=json --order-by=configuration",
+          redirect_stdout="bo2.json")
+    c.run("graph build-order-merge --file=bo1.json --file=bo2.json --format=json",
+          redirect_stdout="bo3.json")
+
+    bo_json = json.loads(c.load("bo3.json"))
+    pkgs = [p for level in bo_json["order"] for p in level if p["ref"].startswith("pkg/0.1")]
+    assert len(pkgs) == 1
+    assert pkgs[0]["filenames"] == ["bo1", "bo2"]
+    assert len(pkgs[0]["depends"]) == 1
+    assert pkgs[0]["depends"][0].startswith("dep/0.1")

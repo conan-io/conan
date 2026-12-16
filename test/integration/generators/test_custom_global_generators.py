@@ -114,3 +114,25 @@ def test_custom_global_generator_multiple():
     assert "MyGenerator0!!" in c.out
     assert "MyGenerator1!!" in c.out
     assert "MyGenerator2!!" in c.out
+
+
+def test_custom_global_generator_ignored_files():
+    c = TestClient()
+    generator = textwrap.dedent("""
+        class {name}:
+            def __init__(self, conanfile):
+                self._conanfile = conanfile
+            def generate(self):
+                self._conanfile.output.info("{name}!!")
+        """)
+    save(os.path.join(c.paths.custom_generators_path, "mygen.py"), generator.format(name="MyGen"))
+    save(os.path.join(c.paths.custom_generators_path, "_hidden.py"),
+         generator.format(name="HiddenGen"))
+    save(os.path.join(c.paths.custom_generators_path, "notes.txt"), "this is ( not python")
+    c.save({"conanfile.txt": "[requires]\n"})
+
+    c.run("install . -g MyGen")
+    assert "MyGen!!" in c.out
+
+    c.run("install . -g HiddenGen", assert_error=True)
+    assert "Invalid generator 'HiddenGen'" in c.out
