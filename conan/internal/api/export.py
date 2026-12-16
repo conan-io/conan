@@ -8,8 +8,22 @@ from conan.internal.errors import conanfile_exception_formatter
 from conan.errors import ConanException
 from conan.internal.model.manifest import FileTreeManifest
 from conan.api.model import RecipeReference
-from conan.internal.paths import DATA_YML
+from conan.internal.paths import DATA_YML, CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_SUBFOLDER
 from conan.internal.util.files import is_dirty, rmdir, set_dirty, mkdir, clean_dirty, chdir
+
+
+def _export_annotations(conanfile_path, recipe_metadata, output):
+    """ The "annotations" folder next to the conanfile.py is moved by Conan itself to
+    metadata/.conan/annotations, the recipe doesn't need to export it. From there it
+    is uploaded and downloaded together with the recipe.
+    """
+    src = os.path.join(os.path.dirname(conanfile_path), CONAN_ANNOTATIONS_SUBFOLDER)
+    if not os.path.isdir(src):
+        return
+    dst = os.path.join(recipe_metadata, CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_SUBFOLDER)
+    rmdir(dst)  # Make sure it reflects the current state of the folder
+    shutil.copytree(src, dst)
+    output.info(f"Exported '{CONAN_ANNOTATIONS_SUBFOLDER}' folder to the recipe metadata")
 
 
 def cmd_export(loader, cache, hook_manager, global_conf, conanfile_path,
@@ -71,6 +85,7 @@ def cmd_export(loader, cache, hook_manager, global_conf, conanfile_path,
     recipe_metadata = recipe_layout.metadata()
     mkdir(recipe_metadata)
     conanfile.folders.set_base_recipe_metadata(recipe_metadata)
+    _export_annotations(conanfile_path, recipe_metadata, scoped_output)
     _export_recipe(conanfile, export_folder)
     _export_source(conanfile, export_src_folder)
     shutil.copy2(conanfile_path, recipe_layout.conanfile())

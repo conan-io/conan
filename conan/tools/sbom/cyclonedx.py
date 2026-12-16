@@ -1,4 +1,10 @@
+import json
+import os
+
 from conan import conan_version
+from conan.internal.paths import (CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_SUBFOLDER,
+                                  CYCLONEDX_EXTRA_INFO_FILE)
+from conan.internal.util.files import load
 
 
 def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_info=None,
@@ -79,6 +85,7 @@ def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_
                 "bom-ref": special_id if has_special_root_node else _calculate_bomref(graph.root),
                 "name": name if name else name_default,
                 "type": "application" if conanfile.package_type == "application" else "library",
+                **({} if has_special_root_node else _annotations_extra_info(graph.root)),
             },
             "timestamp": f"{datetime.fromtimestamp(time.time(), tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
             "tools": [{
@@ -175,7 +182,8 @@ def cyclonedx_1_6(conanfile, name=None, add_build=False, add_tests=False, extra_
                 **({"authors": [{"name": conanfile.author}]} if conanfile.author else {}),
                 "bom-ref": special_id if has_special_root_node else _calculate_bomref(graph.root),
                 "name": name if name else name_default,
-                "type": "application" if conanfile.package_type == "application" else "library"
+                "type": "application" if conanfile.package_type == "application" else "library",
+                **({} if has_special_root_node else _annotations_extra_info(graph.root)),
             },
             "timestamp": f"{datetime.fromtimestamp(time.time(), tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
             "tools": {
@@ -249,8 +257,24 @@ def _match_keys(node):
             purl, _calculate_bomref(node))
 
 
+def _annotations_extra_info(node):
+    """ Read the extra component fields that the recipe ships in
+    ``metadata/.conan/annotations/cyclonedx_extra_info``, a JSON object like
+    ``{"component": {<fields merged into the component of the recipe>}}``.
+    Other top-level keys are reserved for future use and ignored.
+    """
+    metadata_folder = node.conanfile.recipe_metadata_folder  # None for platform_requires
+    if not metadata_folder:
+        return {}
+    path = os.path.join(metadata_folder, CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_SUBFOLDER,
+                        CYCLONEDX_EXTRA_INFO_FILE)
+    if not os.path.isfile(path):
+        return {}
+    return json.loads(load(path)).get("component", {})
+
+
 def _component_extra_info(extra_info, node):
-    result = {}
+    result = _annotations_extra_info(node)
     for key in _match_keys(node):
         result.update(extra_info.get(key, {}))
     return result

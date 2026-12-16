@@ -92,3 +92,6 @@ EXPORT_SOURCES_FILE_NAME = "conan_sources.t"
 COMPRESSIONS = "gz", "xz", "zst"
 DATA_YML = "conandata.yml"
 CONAN_METADATA_SUBFOLDER = ".conan"
+# metadata/.conan/annotations/: free-form files that travel with the recipe
+CONAN_ANNOTATIONS_SUBFOLDER = "annotations"
+CYCLONEDX_EXTRA_INFO_FILE = "cyclonedx_extra_info"

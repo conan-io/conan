@@ -396,6 +396,115 @@ class TestCyclonedx:
         assert bar["supplier"] == {"name": "Acme"}
         assert bar["cpe"] == "cpe:2.3:a:acme:bar:1.0:*:*:*:*:*:*:*"
 
+    def test_sbom_annotations_extra_info(self, cyclone_version):
+        """ The "annotations" folder next to the recipe is moved by Conan to
+        metadata/.conan, travels with the recipe through the remote, and its
+        cyclonedx_extra_info enriches the component in the consumer SBOM"""
+        extra = {"supplier": {"name": "Acme"}, "description": "from-annotations",
+                 "properties": [{"name": "custom", "value": "1"}]}
+        tc = TestClient(default_server_user=True)
+        hook_path = os.path.join(tc.paths.hooks_path, "hook_sbom.py")
+        save(hook_path, sbom_hook_post_package.format(cyclone_version=cyclone_version,
+                                                      add_build=True, add_tests=True))
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/annotations/cyclonedx_extra_info": json.dumps({"component": extra}),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
+        tc.run("create dep")
+        assert os.path.isfile(os.path.join(tc.exported_layout().metadata(), ".conan", "annotations",
+                                           "cyclonedx_extra_info"))
+        tc.run("upload dep/1.0 -r=default -c")
+        tc.run("remove * -c")
+
+        tc.run("create app")  # dep recipe and binary are downloaded from the remote
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        dep = next(c for c in sbom["components"] if c["name"] == "dep")
+        assert dep["supplier"] == {"name": "Acme"}
+        assert dep["description"] == "from-annotations"
+        assert dep["properties"] == [{"name": "custom", "value": "1"}]
+        assert dep["version"] == "1.0"
+        assert dep["bom-ref"].startswith("pkg:conan/dep@1.0")
+
+    def test_sbom_annotations_post_package(self, cyclone_version):
+        """ post_package runs after the recipe was exported, so the SBOM written in the
+        package metadata contains the annotations of the packaged recipe and of its dependencies """
+        tc = TestClient()
+        hook_path = os.path.join(tc.paths.hooks_path, "hook_sbom.py")
+        save(hook_path, sbom_hook_post_package.format(cyclone_version=cyclone_version,
+                                                      add_build=True, add_tests=True))
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/annotations/cyclonedx_extra_info": json.dumps(
+                     {"component": {"supplier": {"name": "Acme"}}}),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0"),
+                 "app/annotations/cyclonedx_extra_info": json.dumps(
+                     {"component": {"publisher": "root-pub"}})})
+        tc.run("create dep")
+        tc.run("create app")
+        assert "CYCLONEDX CREATED" in tc.out
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        dep = next(c for c in sbom["components"] if c["name"] == "dep")
+        app = next(c for c in sbom["components"] if c["name"] == "app")
+        assert dep["supplier"] == {"name": "Acme"}
+        assert app["publisher"] == "root-pub"
+        assert sbom["metadata"]["component"]["publisher"] == "root-pub"
+        assert sbom["metadata"]["component"]["bom-ref"] == app["bom-ref"]
+
+    def test_sbom_annotations_extra_info_priority_and_root(self, cyclone_version):
+        # The explicit extra_info has priority, and the annotations of the root recipe
+        # enrich the metadata component
+        tc = TestClient()
+        hook = textwrap.dedent("""\
+            import json
+            import os
+            from conan.tools.sbom import {cyclone_version}
+
+            def post_package(conanfile):
+                sbom = {cyclone_version}(conanfile, extra_info={{"dep": {{"description": "explicit"}}}})
+                with open(os.path.join(conanfile.package_metadata_folder, "sbom.cdx.json"), "w") as f:
+                    json.dump(sbom, f, indent=4)
+            """)
+        save(os.path.join(tc.paths.hooks_path, "hook_sbom.py"),
+             hook.format(cyclone_version=cyclone_version))
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/annotations/cyclonedx_extra_info": json.dumps(
+                     {"component": {"description": "annotation", "group": "g"}}),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0"),
+                 "app/annotations/cyclonedx_extra_info": json.dumps(
+                     {"component": {"publisher": "root-pub"}})})
+        tc.run("create dep")
+        tc.run("create app")
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        dep = next(c for c in sbom["components"] if c["name"] == "dep")
+        assert dep["description"] == "explicit"
+        assert dep["group"] == "g"
+        assert sbom["metadata"]["component"]["publisher"] == "root-pub"
+        assert sbom["metadata"]["component"]["name"] == "app/1.0"
+
+    def test_sbom_annotations_platform_requires(self, hook_setup_post_package):
+        # platform_requires have no recipe in the cache, so no metadata folder
+        tc = hook_setup_post_package
+        tc.save({"conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0"),
+                 "profile": "[platform_requires]\ndep/1.0\n"})
+        tc.run("create . -pr=profile")
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        assert "dep" in {c["name"] for c in sbom["components"]}
+
+    def test_sbom_annotations_extra_info_reserved_keys(self, hook_setup_post_package):
+        # Top-level keys other than "component" are reserved and ignored without warnings
+        tc = hook_setup_post_package
+        content = {"component": {"supplier": {"name": "Acme"}},
+                   "components": [{"name": "vendored"}], "future": {"x": 1}}
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/annotations/cyclonedx_extra_info": json.dumps(content),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
+        tc.run("create dep")
+        tc.run("create app")
+        assert "Ignoring" not in tc.out
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        dep = next(c for c in sbom["components"] if c["name"] == "dep")
+        assert dep["supplier"] == {"name": "Acme"}
+        assert "components" not in dep and "future" not in dep
+        assert {c["name"] for c in sbom["components"]} == {"dep", "app"}  # no "vendored"
+
     def test_metadata_bomref_package_id(self, hook_setup_post_package):
         # The root has name, version and revision, so the metadata bom-ref is built
         # from the conanfile. package_id is read from its graph node.
