@@ -515,3 +515,19 @@ class TestLockUpgrade:
         assert "conanfile" in c.out and "conanconfig.yml" in c.out
         # And no YAML parser traceback should leak through
         assert "mapping values are not allowed here" not in c.out
+
+
+@pytest.mark.parametrize("command", ["create .", "build .", "export-pkg .", "graph info .",
+                                     "graph build-order .", "lock create ."])
+def test_installed_config_not_in_lockfile(command):
+    c = TestClient()
+    c.save({"config/conanfile.py": GenConanfile("config").with_package_type("configuration"),
+            "conanfile.py": GenConanfile("pkg", "1.0")})
+    c.run("create config --version=1.0")
+    c.run("create config --version=2.0")
+    c.run("config install-pkg config/1.0 --lockfile-out=conan.lock")
+    c.run("lock upgrade-config --requires=config/[*] --update-config-requires=config/*")
+
+    c.run(f"{command} --lockfile=conan.lock", assert_error=True)
+    assert "ERROR: Installed config packages [config/1.0#" in c.out
+    assert "not in the lockfile" in c.out

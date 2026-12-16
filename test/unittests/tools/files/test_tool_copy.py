@@ -252,6 +252,38 @@ class TestToolCopy:
         assert not os.path.exists(os.path.join(target_folder, "link_file"))
         assert copied == [os.path.join(target_folder, "src_file"),]
 
+    @pytest.mark.skipif(platform.system() == "Windows", reason="Requires Symlinks")
+    def test_excludes_symlink_folder_case_sensitive(self):
+        root_folder = temp_folder(path_with_spaces=False)
+        target_folder = os.path.join(root_folder, "target_folder")
+        src_dir = os.path.join(root_folder, "src_dir")
+        os.makedirs(src_dir)
+        save(os.path.join(src_dir, "file"), "nothing")
+        os.symlink(src_dir, os.path.join(root_folder, "link_dir"))
+
+        copy(None, "*_dir*", root_folder, target_folder, excludes=["link_dir"], ignore_case=False)
+        assert os.path.exists(os.path.join(target_folder, "src_dir", "file"))
+        assert not os.path.lexists(os.path.join(target_folder, "link_dir"))
+
+        copy(None, "*_dir*", root_folder, target_folder, excludes=["LINK_DIR"], ignore_case=False)
+        assert os.path.islink(os.path.join(target_folder, "link_dir"))
+
+    @pytest.mark.skipif(platform.system() == "Windows", reason="Requires Symlinks")
+    def test_symlink_replaces_existing_symlink(self):
+        src_folder = temp_folder(path_with_spaces=False)
+        dst_folder = temp_folder(path_with_spaces=False)
+        save(os.path.join(src_folder, "one"), "1")
+        save(os.path.join(src_folder, "two"), "2")
+        link = os.path.join(src_folder, "link")
+        os.symlink("one", link)
+        copy(None, "link", src_folder, dst_folder)
+        assert os.readlink(os.path.join(dst_folder, "link")) == "one"
+
+        os.remove(link)
+        os.symlink("two", link)
+        copy(None, "link", src_folder, dst_folder)
+        assert os.readlink(os.path.join(dst_folder, "link")) == "two"
+
     def test_multifolder(self):
         src_folder1 = temp_folder()
         src_folder2 = temp_folder()

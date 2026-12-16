@@ -417,3 +417,38 @@ def test_dry_run_retrieves_exports_sources_between_remotes(kind):
     c.run("upload -l prepared.json -r=server1 -c")
     assert "pkg/1.0: Uploading recipe" in c.out
     assert _server_has_sources(c.servers["server1"])
+
+
+def test_half_prepared_list_package_not_prepared_is_rejected():
+    c = _client()
+    c.save({"conanfile.py": GenConanfile()})
+    c.run("create . --name=liba --version=1.0")
+    c.run("upload liba/1.0 -r=default -c --dry-run --format=json", redirect_stdout="prep.json")
+
+    prepared = json.loads(c.load("prep.json"))
+    packages = next(iter(prepared["default"]["liba/1.0"]["revisions"].values()))["packages"]
+    prev = next(iter(next(iter(packages.values()))["revisions"].values()))
+    assert "upload" in prev
+    del prev["upload"]
+    c.save({"prep.json": json.dumps(prepared)})
+
+    c.run("upload -l prep.json -r=default -c", assert_error=True)
+    assert "is expected to be fully prepared, but these are not: liba/1.0" in c.out
+
+
+def test_half_prepared_list_error_lists_only_first_entries():
+    c = _client()
+    c.save({"conanfile.py": GenConanfile()})
+    c.run("create . --name=prepared --version=1.0")
+    for i in range(7):
+        c.run(f"create . --name=lib{i} --version=1.0")
+
+    c.run("upload prepared/1.0 -r=default -c --dry-run --format=json", redirect_stdout="prep.json")
+    c.run('list "lib*/1.0#*:*#*" --format=json', redirect_stdout="plain.json")
+    c.save({"plain.json": c.load("plain.json").replace('"Local Cache"', '"default"', 1)})
+    c.run("pkglist merge -l prep.json -l plain.json --format=json", redirect_stdout="mixed.json")
+
+    c.run("upload -l mixed.json -r=default -c", assert_error=True)
+    listed = c.out.split("but these are not: ")[1].split("\n")[0]
+    assert listed.endswith(" and 2 more")
+    assert len(listed.split(" and 2 more")[0].split(", ")) == 5
