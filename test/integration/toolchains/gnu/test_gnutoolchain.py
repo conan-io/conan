@@ -693,3 +693,17 @@ def test_msvc_arm64ec_ar():
                '-s compiler.runtime=dynamic '
                '-c tools.microsoft.msbuild:installation_path=C:/')
     assert 'set "AR=lib"' in client.load("conangnutoolchain.bat")
+
+
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
+def test_msvc_arm64ec_link():
+    """ link.exe reads the ARM64EC machine type from _LINK_, added to the value of the user """
+    client = TestClient(path_with_spaces=False)
+    client.save({"conanfile.txt": "[generators]\nGnuToolchain"})
+    settings = ('-s os=Windows -s compiler=msvc -s compiler.version=194 -s compiler.runtime=dynamic '
+                '-c tools.microsoft.msbuild:installation_path=C:/')
+    client.run(f"install . -s arch=arm64ec {settings}")
+    assert 'set "_LINK_=%_LINK_% -machine:ARM64EC"' in client.load("conangnutoolchain.bat")
+
+    client.run(f"install . -s arch=armv8 {settings}")
+    assert "_LINK_" not in client.load("conangnutoolchain.bat")

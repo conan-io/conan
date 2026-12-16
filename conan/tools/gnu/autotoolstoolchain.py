@@ -327,6 +327,9 @@ class AutotoolsToolchain:
             # also when it is called by the configure scripts
             if compiler_setting == "msvc" and self._conanfile.settings.get_safe("arch") == "arm64ec":
                 env.define("AR", "lib -machine:ARM64EC")
+                # libtool drops the architecture flags when it links a DLL, so link.exe doesn't get
+                # the machine type. link.exe also reads its options from the _LINK_ variable
+                env.append("_LINK_", "-machine:ARM64EC")
 
         env.append("CPPFLAGS", ["-D{}".format(d) for d in self.defines])
         env.append("CXXFLAGS", self.cxxflags)
