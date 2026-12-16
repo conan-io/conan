@@ -205,6 +205,67 @@ class TestExes:
         assert "Conan: Target declared imported executable 'MyTool::my2exe'" in c.out
         assert "Mytool2 generating out2.c!!!!!" in c.out
 
+    @pytest.mark.skipif(platform.system() == "Windows", reason="The exe is a shell script")
+    @pytest.mark.tool("ninja")
+    def test_exe_multi_config(self):
+        tool = textwrap.dedent(r"""
+            import os
+            from conan import ConanFile
+            from conan.tools.files import save
+
+            class Tool(ConanFile):
+                name = "mytool"
+                version = "0.1"
+                package_type = "application"
+                settings = "os", "arch", "compiler", "build_type"
+
+                def package(self):
+                    exe = os.path.join(self.package_folder, "bin", "mytool")
+                    save(self, exe, f"#!/bin/sh\necho MYTOOL-{self.settings.build_type}\n")
+                    os.chmod(exe, 0o755)
+
+                def package_info(self):
+                    self.cpp_info.exe = "mytool"
+                    self.cpp_info.location = os.path.join("bin", "mytool")
+            """)
+        consumer = textwrap.dedent("""
+            from conan import ConanFile
+            from conan.tools.cmake import cmake_layout
+
+            class Consumer(ConanFile):
+                settings = "os", "compiler", "arch", "build_type"
+                requires = "mytool/0.1"
+                generators = "CMakeConfigDeps", "CMakeToolchain"
+
+                def layout(self):
+                    cmake_layout(self)
+            """)
+        cmake = textwrap.dedent("""
+            cmake_minimum_required(VERSION 3.15)
+            project(consumer NONE)
+            find_package(mytool REQUIRED)
+            get_target_property(_configs mytool::mytool IMPORTED_CONFIGURATIONS)
+            message(STATUS "MYTOOL CONFIGS: ${_configs}")
+            add_custom_target(runtool ALL COMMAND mytool::mytool)
+            """)
+        c = TestClient()
+        c.save({"tool/conanfile.py": tool,
+                "conanfile.py": consumer,
+                "CMakeLists.txt": cmake})
+        c.run("create tool -s build_type=Release")
+        c.run("create tool -s build_type=Debug")
+        generator = '-c tools.cmake.cmaketoolchain:generator="Ninja Multi-Config"'
+        c.run(f"install . -s build_type=Release {generator}")
+        c.run(f"install . -s build_type=Debug {generator}")
+        c.run_command("cmake --preset conan-default")
+        assert "MYTOOL CONFIGS: DEBUG;RELEASE" in c.out
+        c.run_command("cmake --build --preset conan-debug")
+        assert "MYTOOL-Debug" in c.out
+        assert "MYTOOL-Release" not in c.out
+        c.run_command("cmake --build --preset conan-release")
+        assert "MYTOOL-Release" in c.out
+        assert "MYTOOL-Debug" not in c.out
+
 
 @pytest.mark.tool("cmake")
 class TestLibs:
