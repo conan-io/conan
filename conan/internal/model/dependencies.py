@@ -141,8 +141,8 @@ class ConanFileDependencies(UserRequirementsDict):
         for k, v in self._data.items():
             for otherk, otherv in other._data.items():
                 if v == otherv:
-                    k = k.copy_requirement()
-                    k.ref = otherk.ref  # Use otherk to respect original replace_requires
+                    k = k.copy_requirement()  # This keeps the traits of the consumer
+                    k.ref = otherk.ref  # But use otherk ref to respect replaced replace_requires
                     data[k] = v
                     break
         return ConanFileDependencies(data)
