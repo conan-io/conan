@@ -7,7 +7,7 @@ AGENT_ENV_VARS = {"CLAUDE_CODE_CHILD_SESSION": "claude-code", "CODEX_SANDBOX": "
                   "CODEX_THREAD_ID": "codex", "CODEX_CI": "codex", "GEMINI_CLI": "gemini-cli",
                   "COPILOT_CLI": "copilot-cli", "CURSOR_AGENT": "cursor",
                   "OPENCODE": "opencode"}
-SKILL_URL = "https://github.com/conan-io/skills/blob/main/skills/conan/SKILL.md"
+SKILL_URL = "https://raw.githubusercontent.com/conan-io/skills/main/skills/conan/SKILL.md"
 
 
 def ai_agent():

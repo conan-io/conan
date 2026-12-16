@@ -1,3 +1,5 @@
+import textwrap
+
 import pytest
 
 from conan.internal.util.agents import SKILL_URL
@@ -19,6 +21,21 @@ def test_skill_hint_in_errors(command, error, monkeypatch):
     monkeypatch.setenv("AI_AGENT", "0")
     c.run(command, assert_error=True)
     assert error in c.stderr and "Coding agents" not in c.out
+
+
+def test_skill_hint_unexpected_error(monkeypatch):
+    c = TestClient()
+    c.save_home({"extensions/commands/cmd_boom.py": textwrap.dedent("""
+        from conan.cli.command import conan_command
+
+        @conan_command()
+        def boom(conan_api, parser, *args):
+            '''Fails'''
+            raise RuntimeError("boom")
+        """)})
+    monkeypatch.setenv("AI_AGENT", "my-agent")
+    c.run("boom", assert_error=True)
+    assert f"ERROR: boom\n{HINT}" in c.stderr
 
 
 @pytest.mark.parametrize("command", ["profile list", "install -h"])
