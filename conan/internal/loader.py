@@ -228,7 +228,7 @@ class ConanFileLoader:
         try:
             parser = ConanFileTextLoader(contents)
         except Exception as e:
-            raise ConanException("%s:\n%s" % (path, str(e)))
+            raise ConanException(f"{os.path.join(path, display_name)}: {e}")
         for reference in parser.requirements:
             conanfile.requires(reference)
         for build_reference in parser.tool_requirements:
@@ -420,10 +420,15 @@ class ConanFileTextLoader:
 
     def __init__(self, input_text):
         # Prefer composition over inheritance, the __getattr__ was breaking things
-        self._config_parser = TextINIParse(input_text,  ["requires", "generators", "options",
-                                                         "imports", "tool_requires", "test_requires",
-                                                         "layout"],
-                                           strip_comments=True)
+        self._config_parser = TextINIParse(input_text, strip_comments=True)
+        valid = ["requires", "tool_requires", "test_requires", "generators", "options", "layout"]
+        hints = {"build_requires": " [build_requires] is Conan 1 syntax, use [tool_requires].",
+                 "replace_requires": " [replace_requires] is only valid in profiles."}
+        for section, _ in self._config_parser.line_items():
+            if section not in valid and section != "imports":  # [imports] is accepted and ignored
+                raise ConanException(f"Unrecognized section [{section}]. Valid sections are "
+                                     f"{', '.join(f'[{s}]' for s in valid)}."
+                                     f"{hints.get(section, '')}")
 
     @property
     def layout(self):

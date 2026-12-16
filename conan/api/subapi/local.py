@@ -37,10 +37,12 @@ class LocalAPI:
 
         if os.path.isdir(path):  # Can be a folder
             path_py = os.path.join(path, "conanfile.py")
+            path_txt = os.path.join(path, "conanfile.txt")
             if py:
                 path = path_py
+                if not os.path.isfile(path_py) and os.path.isfile(path_txt):
+                    path = path_txt  # to say below that a conanfile.txt is not acceptable
             else:
-                path_txt = os.path.join(path, "conanfile.txt")
                 if os.path.isfile(path_py) and os.path.isfile(path_txt):
                     raise ConanException("Ambiguous command, both conanfile.py and "
                                          "conanfile.txt exist")
@@ -50,7 +52,10 @@ class LocalAPI:
             raise ConanException("Conanfile not found at %s" % path)
 
         if py and not path.endswith(".py"):
-            raise ConanException("A conanfile.py is needed, " + path + " is not acceptable")
+            msg = f"A conanfile.py is needed, {path} is not acceptable"
+            if path.endswith(".txt"):
+                msg += ". A conanfile.txt only works with commands like 'conan install'."
+            raise ConanException(msg)
 
         return path
 
@@ -185,8 +190,9 @@ class LocalAPI:
                 with chdir(conanfile.build_folder):
                     conanfile.test()
         except ConanException as e:
-            # Only when a command failed (self.run), not for any other error in test()
-            if can_run(conanfile) or not isinstance(e.__context__, ConanException):
+            # Only when a command failed (self.run raises a plain ConanException). Other errors,
+            # like a ConanInvalidConfiguration, keep their type
+            if type(e.__context__) is not ConanException or can_run(conanfile):
                 raise
             raise ConanException(f"{e}\nWhen cross-building, test() cannot run executables built "
                                  "for the host. Guard those runs with 'if can_run(self):' "

@@ -4,6 +4,7 @@ import sys
 
 from collections import namedtuple
 from typing import List
+from urllib.parse import urlparse
 
 from requests.exceptions import ConnectionError
 
@@ -328,12 +329,14 @@ class RemoteManager:
                 return local_folder_remote.call_method(method, *args, **kwargs)
             return self._auth_manager.call_rest_api_method(remote, method, *args, **kwargs)
         except ConnectionError as exc:
-            raise ConanConnectionError(("%s\n\nUnable to connect to remote %s=%s\n"
-                                        "1. Make sure the remote is reachable or,\n"
-                                        "2. Disable it with 'conan remote disable <remote>' or,\n"
-                                        "3. Use the '-nr/--no-remote' argument\n"
-                                        "Then try again."
-                                        ) % (str(exc), remote.name, remote.url))
+            msg = f"{exc}\n\nUnable to connect to remote {remote.name}={remote.url}"
+            if "CERTIFICATE_VERIFY_FAILED" not in str(exc):  # otherwise the server did answer
+                msg += ("\nIf a firewall, proxy or sandbox restricts network access, it must "
+                        f"allow {urlparse(remote.url).hostname}.")
+            msg += ("\nIf other remotes have the packages, disable this one with "
+                    f"'conan remote disable {remote.name}'."
+                    "\nIf the packages are already in the cache, use '-nr/--no-remote'.")
+            raise ConanConnectionError(msg)
         except ConanException as exc:
             exc.remote = remote
             raise

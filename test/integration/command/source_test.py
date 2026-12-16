@@ -81,9 +81,13 @@ class Pkg(ConanFile):
         client.save({"conanfile.txt": "contents"}, clean_first=True)
 
         # Path with conanfile.txt
+        msg = (f"ERROR: A conanfile.py is needed, {client.current_folder}{os.sep}conanfile.txt is "
+               "not acceptable. A conanfile.txt only works with commands like 'conan install'.\n")
         client.run("source conanfile.txt", assert_error=True)
-        assert ("A conanfile.py is needed, %s is not acceptable"
-                % os.path.join(client.current_folder, "conanfile.txt") in client.out)
+        assert msg in client.out
+        # A folder with only a conanfile.txt
+        client.run("source .", assert_error=True)
+        assert msg in client.out
 
     def test_source_local_cwd(self):
         conanfile = '''
