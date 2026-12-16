@@ -2,6 +2,8 @@ import json
 import os
 import textwrap
 
+import pytest
+
 from conan.api.model import RecipeReference
 from conan.internal.paths import CONANFILE
 from conan.test.utils.tools import NO_SETTINGS_PACKAGE_ID, TestClient, GenConanfile
@@ -437,3 +439,17 @@ def test_test_binary_missing():
     c.run("export cmake")
     c.run("export dep")
     c.run("test dep/test_package dep/0.1 --build=missing")
+
+
+@pytest.mark.parametrize("host_os", ["Windows", "Linux"])
+def test_test_package_cross_building_fix(host_os):
+    c = TestClient()
+    c.save({"conanfile.py": GenConanfile("hello", "1.0").with_settings("os"),
+            "test_package/conanfile.py": GenConanfile().with_settings("os")
+                                                       .with_test("raise Exception('cannot run')")})
+    c.run(f"create . -s:b os=Linux -s:h os={host_os}", assert_error=True)
+    fix = ("When cross-building, test() cannot run executables built for the host. Guard those "
+           "runs with 'if can_run(self):', importing can_run from conan.tools.build, so "
+           "test_package still checks that the package links.")
+    assert "\tException: cannot run\n" in c.out
+    assert (fix in c.out) == (host_os == "Windows")
