@@ -443,18 +443,23 @@ def test_test_package_cross_building_fix():
     c = TestClient()
     c.save({"conanfile.py": GenConanfile("hello", "1.0").with_settings("os"),
             "test_package/conanfile.py": GenConanfile().with_settings("os")
-                                                       .with_test("raise Exception('cannot run')")})
+                                                       .with_test("self.run('./example')")})
     fix = ("When cross-building, test() cannot run executables built for the host. Guard those "
-           "runs with 'if can_run(self):', importing can_run from conan.tools.build, so "
+           "runs with 'if can_run(self):' (from conan.tools.build import can_run), so "
            "test_package still checks that the package links.")
     c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
-    assert "\tException: cannot run\n" in c.out
     assert fix in c.out
     c.run("create . -s:b os=Linux -s:h os=Windows -c tools.build.cross_building:can_run=True",
           assert_error=True)
     assert fix not in c.out
+    # Other errors in test() don't come from running a host executable
+    c.save({"test_package/conanfile.py": GenConanfile().with_settings("os")
+                                                       .with_test("raise Exception('other')")})
+    c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
+    assert "\tException: other\n" in c.out
+    assert fix not in c.out
     # The fix in the message makes test_package pass
     test = GenConanfile().with_settings("os").with_import("from conan.tools.build import can_run")
-    test.with_test("if can_run(self):", "    raise Exception('cannot run')")
+    test.with_test("if can_run(self):", "    self.run('./example')")
     c.save({"test_package/conanfile.py": test})
     c.run("create . -s:b os=Linux -s:h os=Windows")

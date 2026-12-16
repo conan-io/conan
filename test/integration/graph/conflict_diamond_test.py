@@ -634,10 +634,12 @@ def test_conflict_fix():
     c = TestClient()
     c.save({"zlib/conanfile.py": GenConanfile("zlib"),
             "legacy/conanfile.py": GenConanfile("legacy", "1.0").with_requires("zlib/1.2.13"),
+            "modern/conanfile.py": GenConanfile("modern", "1.0").with_requires("zlib/1.3.1"),
             "app/conanfile.txt": "[requires]\nzlib/1.3.1\nlegacy/1.0"})
     c.run("export zlib --version=1.2.13")
     c.run("export zlib --version=1.3.1")
     c.run("export legacy")
+    c.run("export modern")
     c.run("install app", assert_error=True)
     assert ("ERROR: Version conflict: Conflict between zlib/1.2.13 and zlib/1.3.1 in the graph.\n"
             "Conflict originates from legacy/1.0\n\n"
@@ -646,8 +648,19 @@ def test_conflict_fix():
             "so replace it with a conanfile.py.\n"
             "Run 'conan graph info ... --format=html > graph.html' and open 'graph.html' to "
             "inspect the conflict graphically.\n") in c.out
+    # Without a conanfile.txt there is nothing to replace
+    c.save({"app/conanfile.py": GenConanfile().with_requires("zlib/1.3.1", "legacy/1.0")},
+           clean_first=True)
+    c.run("install app", assert_error=True)
+    assert "self.requires(\"zlib/1.3.1\", force=True).\nRun 'conan graph info" in c.out
     # The fix in the message solves the conflict
     c.save({"app/conanfile.py": GenConanfile().with_requirement("zlib/1.3.1", force=True)
-                                              .with_requires("legacy/1.0")}, clean_first=True)
+                                              .with_requires("legacy/1.0")})
     c.run("graph info app")
     assert "zlib/1.2.13: ['zlib/1.3.1']" in c.out
+    # Between two dependencies, it proposes the newest version
+    c.save({"app/conanfile.py": GenConanfile().with_requires("legacy/1.0", "modern/1.0")})
+    c.run("install app", assert_error=True)
+    assert ("Conflict between zlib/1.3.1 and zlib/1.2.13 in the graph.\n"
+            "Conflict originates from modern/1.0\n\n"
+            "To keep zlib/1.3.1, force it in the consumer conanfile.py") in c.out

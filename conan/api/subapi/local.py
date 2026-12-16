@@ -185,11 +185,12 @@ class LocalAPI:
                 with chdir(conanfile.build_folder):
                     conanfile.test()
         except ConanException as e:
-            if can_run(conanfile):
+            # Only when a command failed (self.run), not for any other error in test()
+            if can_run(conanfile) or not isinstance(e.__context__, ConanException):
                 raise
             raise ConanException(f"{e}\nWhen cross-building, test() cannot run executables built "
-                                 "for the host. Guard those runs with 'if can_run(self):', "
-                                 "importing can_run from conan.tools.build, so test_package still "
+                                 "for the host. Guard those runs with 'if can_run(self):' "
+                                 "(from conan.tools.build import can_run), so test_package still "
                                  "checks that the package links.") from e
 
     def inspect(self, conanfile_path, remotes, lockfile, name=None, version=None, user=None,
