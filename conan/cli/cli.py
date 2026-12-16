@@ -285,7 +285,7 @@ class Cli:
 
         assert isinstance(exception, Exception)
         output.error(traceback.format_exc(), error_type="exception")
-        output.error(str(exception), error_type="exception")
+        output.error(skill_hint(str(exception)), error_type="exception")
         return ERROR_UNEXPECTED
 
 
