@@ -90,7 +90,7 @@ def test_cpp_info_component_sources():
            ';${hello_PACKAGE_FOLDER_RELEASE}/src/other.cpp>")' in cmake
 
 
-@pytest.mark.tool("cmake")
+@pytest.mark.tool("cmake", "3.27")
 def test_cpp_info_sources_with_spaces():
     c = TestClient()
     hello = textwrap.dedent("""
