@@ -37,42 +37,88 @@ def _check_arm64ec_dumpbin(out):
 @pytest.mark.tool("cmake", "3.23")
 @pytest.mark.tool("ninja")
 @pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
-def test_vcvars_arm64ec_cmake_ninja():
-    """ CMake has no ARM64EC switch for the Ninja generator: it deduces it from the compiler,
-    that reads the environment that VCVars defines, and then CMake adds the machine type to
-    the linker and the archiver.
+@pytest.mark.parametrize("generator", ["Visual Studio 17 2022", "Ninja", "NMake Makefiles"])
+def test_cmake_arm64ec_generators(generator):
+    """ A static C library, a C++ DLL and a C executable, built for arm64ec with every CMake
+    generator, and with all linker warnings (LNK4044 for unknown options) as errors.
+    The Visual Studio generator handles the ARM64EC platform itself, Ninja and NMake have to
+    deduce it from the compiler, that reads the environment that VCVars defines.
     It requires the ARM64/ARM64EC build tools of Visual Studio
     """
     client = TestClient(path_with_spaces=False)
     conanfile = textwrap.dedent("""
         from conan import ConanFile
         from conan.tools.cmake import CMake, CMakeToolchain
+        from conan.tools.microsoft import VCVars
         class Pkg(ConanFile):
             settings = "os", "compiler", "build_type", "arch"
 
             def generate(self):
-                tc = CMakeToolchain(self, generator="Ninja")
+                tc = CMakeToolchain(self)
                 tc.generate()
+                if "Visual" in self.conf.get("tools.cmake.cmaketoolchain:generator"):
+                    # Only to have dumpbin, the generator does not need it
+                    VCVars(self).generate(scope="run")
 
             def build(self):
                 cmake = CMake(self)
                 cmake.configure()
                 cmake.build()
-                self.run("dumpbin /nologo /headers hello.lib")
-                self.run("dumpbin /nologo /headers main.exe")
+                visual = "Visual" in self.conf.get("tools.cmake.cmaketoolchain:generator")
+                folder = "Release/" if visual else ""
+                env = "conanrun" if visual else "conanbuild"
+                for binary in ("hello.lib", "world.dll", "main.exe"):
+                    self.run(f"dumpbin /nologo /headers {folder}{binary}", env=env)
         """)
     cmakelists = textwrap.dedent("""\
         cmake_minimum_required(VERSION 3.15)
-        project(hello C)
+        project(hello C CXX)
+        set(CMAKE_STATIC_LINKER_FLAGS "${CMAKE_STATIC_LINKER_FLAGS} /WX")
         message(STATUS "MSVC_C_ARCHITECTURE_ID=${MSVC_C_ARCHITECTURE_ID}")
         add_library(hello STATIC hello.c)
+        add_library(world SHARED world.cpp)
         add_executable(main main.c)
-        target_link_libraries(main PRIVATE hello)
+        target_link_libraries(main PRIVATE hello world)
+        """)
+    hello_c = textwrap.dedent("""\
+        #ifndef _M_ARM64EC
+        #error "Not compiling for ARM64EC"
+        #endif
+        int hello(void) { return 0; }
+        """)
+    world_cpp = textwrap.dedent("""\
+        #ifndef _M_ARM64EC
+        #error "Not compiling for ARM64EC"
+        #endif
+        extern "C" __declspec(dllexport) int world(void) { return 0; }
+        """)
+    main_c = textwrap.dedent("""\
+        #ifndef _M_ARM64EC
+        #error "Not compiling for ARM64EC"
+        #endif
+        int hello(void);
+        int world(void);
+        int main(void) { return hello() + world(); }
         """)
     client.save({"conanfile.py": conanfile,
                  "CMakeLists.txt": cmakelists,
-                 "hello.c": _arm64ec_hello_c,
-                 "main.c": _arm64ec_main_c})
-    client.run("build . -s arch=arm64ec -s compiler.version=194")
+                 "hello.c": hello_c,
+                 "world.cpp": world_cpp,
+                 "main.c": main_c})
+    client.run(f'build . -s arch=arm64ec -s compiler.version=194 '
+               f'-c tools.cmake.cmaketoolchain:generator="{generator}" '
+               f'-c tools.build:sharedlinkflags="[\'/WX\']" '
+               f'-c tools.build:exelinkflags="[\'/WX\']"')
+    assert "LNK4044" not in client.out
     assert "MSVC_C_ARCHITECTURE_ID=ARM64EC" in client.out
-    _check_arm64ec_dumpbin(client.out)
+    lib, dll, exe = str(client.out).split("Dump of file ")[-3:]
+    assert "hello.lib" in lib.splitlines()[0]
+    assert "world.dll" in dll.splitlines()[0]
+    assert "main.exe" in exe.splitlines()[0]
+    # The objects inside the static library are ARM64EC, not ARM64
+    assert "machine (ARM64EC)" in lib
+    assert "machine (ARM64)" not in lib
+    # An ARM64EC image declares the x64 machine type, to be loaded by the x64 processes
+    for headers in (dll, exe):
+        assert "machine (x64)" in headers
+        assert "machine (ARM64)" not in headers
