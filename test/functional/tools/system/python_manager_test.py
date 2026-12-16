@@ -362,3 +362,34 @@ def test_cmake_toolchain_configure_find_python():
     assert cv["Python_FIND_STRATEGY"] == "LOCATION"
     assert cv["Python_FIND_VIRTUALENV"] == "STANDARD"
     assert cv["Python_FIND_REGISTRY"] == "NEVER"
+
+
+def test_pyenv_install_uses_buildenv():
+    # https://github.com/conan-io/conan/issues/20636
+    # PyEnv.install() calls conanfile.run(), so the buildenv must be applied in generate()
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.env import VirtualBuildEnv
+        from conan.tools.system import PyEnv
+
+        class PyenvPackage(ConanFile):
+
+            def generate(self):
+                VirtualBuildEnv(self).generate()
+                pyenv = PyEnv(self)
+                pyenv.install(["conan_nonexistent_pkg_20636"], env=["conanbuildenv"],
+                              pip_args=["--retries", "1", "--timeout", "1"])
+        """)
+    os_name = "Windows" if platform.system() == "Windows" else "Linux"
+    profile = textwrap.dedent(f"""
+        [settings]
+        os={os_name}
+        [buildenv]
+        PIP_INDEX_URL=http://localhost:1/conan_unreachable_index
+        """)
+
+    c = TestClient(path_with_spaces=False)
+    c.save({"conanfile.py": conanfile, "profile": profile})
+    c.run("install . -pr:h=profile -pr:b=profile", assert_error=True)
+    # pip reports the unreachable index only if the buildenv PIP_INDEX_URL was applied
+    assert "conan_unreachable_index" in c.out.split("Calling generate() method in recipe")[1]
