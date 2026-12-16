@@ -207,6 +207,7 @@ class TestExes:
 
     @pytest.mark.skipif(platform.system() == "Windows", reason="The exe is a shell script")
     @pytest.mark.tool("ninja")
+    @pytest.mark.tool("cmake", "3.27")
     def test_exe_multi_config(self):
         tool = textwrap.dedent(r"""
             import os
