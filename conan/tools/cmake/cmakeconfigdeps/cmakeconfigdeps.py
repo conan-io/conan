@@ -41,7 +41,6 @@ class CMakeConfigDeps:
         self._check_components_exist = False
 
         self._properties = {}
-        self._full_cpp_infos = {}
         self._cmake_filenames = {}
 
     @property
@@ -124,7 +123,7 @@ class CMakeConfigDeps:
             # (config, config-version, targets) have a context-independent filename.
             # When the same package is both requires and tool_requires, keep the
             # host-context version so legacy variables (<pkg>_LIBRARIES, ...) are preserved.
-            full_cpp_info = self._get_full_cpp_info(dep)
+            full_cpp_info = dep.cpp_info.deduce_full_cpp_info(dep)
             for cmake_filename, cmake_file_info in self.get_cmake_filename(dep).items():
                 context_gen = _CMakeContextGenerator(self, require, dep, full_cpp_info,
                                                      cmake_filename, cmake_file_info)
@@ -219,16 +218,6 @@ class CMakeConfigDeps:
             if comp is not None:
                 return comp.get_property(prop, check_type=check_type)
 
-    def _get_full_cpp_info(self, dep):
-        """
-        The deduced cpp_info of a dependency. Cached because it is computed from several places
-        and it reports deprecation warnings that shouldn't be repeated.
-        """
-        key = dep.ref.name
-        if key not in self._full_cpp_infos:
-            self._full_cpp_infos[key] = dep.cpp_info.deduce_full_cpp_info(dep)
-        return self._full_cpp_infos[key]
-
     def get_cmake_filename(self, dep):
         """
         Get the name of the files for the find_package(XXX) for the root and the rest of
@@ -253,9 +242,9 @@ class CMakeConfigDeps:
 
         :meta private:
         """
-        cmake_config_name = dep.ref.name
-        if cmake_config_name in self._cmake_filenames:
-            return self._cmake_filenames[cmake_config_name]
+        key = dep.ref.name, dep.context
+        if key in self._cmake_filenames:
+            return self._cmake_filenames[key]
 
         ret = {}
         cmake_file_names = self.get_property("cmake_file_names", dep)
@@ -287,10 +276,10 @@ class CMakeConfigDeps:
                                      f"property definition.")
         else:  # Read cmake_file_name as usual
             root_filename = self.get_property("cmake_file_name", dep) or dep.ref.name
-            full_cpp_info = self._get_full_cpp_info(dep)
+            full_cpp_info = dep.cpp_info.deduce_full_cpp_info(dep)
             ret[root_filename] = {"components": list(full_cpp_info.components.keys()),
                                   "is_root": True}
-        self._cmake_filenames[cmake_config_name] = ret
+        self._cmake_filenames[key] = ret
         return ret
 
 

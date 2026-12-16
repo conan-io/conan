@@ -1235,6 +1235,73 @@ def test_build_modules_custom_script(tool_requires):
     assert "Hello myfunction!!!!" in client.out
 
 
+
+@pytest.mark.tool("cmake")
+@pytest.mark.skipif(platform.system() == "Windows", reason="The tool is a shell script")
+def test_tool_requires_with_different_options_than_requires():
+    """ The same package is a requires and a tool_requires, and only the build context
+    enables the tool executable component
+    """
+    gen = textwrap.dedent(r"""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+
+        class Gen(ConanFile):
+            name = "gen"
+            version = "0.1"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "static-library"
+            options = {"tools": [True, False]}
+            default_options = {"tools": False}
+
+            def package(self):
+                save(self, os.path.join(self.package_folder, "lib", "libgen.a"), "")
+                if self.options.tools:
+                    tool = os.path.join(self.package_folder, "bin", "gentool")
+                    save(self, tool, "#!/bin/sh\necho GENTOOL RUNNING!!!\n")
+                    os.chmod(tool, 0o755)
+
+            def package_info(self):
+                self.cpp_info.components["core"].libs = ["gen"]
+                if self.options.tools:
+                    self.cpp_info.components["tool"].exe = "gentool"
+                    self.cpp_info.components["tool"].location = os.path.join("bin", "gentool")
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMake
+
+        class Consumer(ConanFile):
+            settings = "os", "arch", "compiler", "build_type"
+            requires = "gen/0.1"
+            tool_requires = "gen/0.1"
+            generators = "CMakeConfigDeps", "CMakeToolchain"
+
+            def build(self):
+                cmake = CMake(self)
+                cmake.configure()
+                cmake.build()
+        """)
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(app NONE)
+        find_package(gen CONFIG REQUIRED)
+        add_custom_target(codegen ALL COMMAND gen::tool)
+        """)
+    c = TestClient()
+    c.save({"gen/conanfile.py": gen,
+            "conanfile.py": consumer,
+            "CMakeLists.txt": cmakelists})
+    c.run("create gen")
+    c.run("create gen -o gen/*:tools=True")
+    # Before the fix, gen::tool was not declared, as the build context used the host cpp_info,
+    # and the build failed with "gen::tool: No such file or directory"
+    c.run("build . -o:b gen/*:tools=True")
+    assert "Conan: Target declared imported executable 'gen::tool'" in c.out
+    assert "GENTOOL RUNNING!!!" in c.out
+
+
 @pytest.mark.tool("cmake")
 def test_tool_requires_transitive_shared_dependency():
     """

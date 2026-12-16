@@ -966,6 +966,111 @@ class TestBuildContextFindDependency:
                                                "proto-TargetsBuild-release.cmake"))
 
 
+class TestSamePackageHostAndBuild:
+    """ The same package is both a requires and a tool_requires, but with different settings
+    or options in each context, so the TargetsBuild file must use the build context cpp_info
+    """
+    gen = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+
+        class Gen(ConanFile):
+            name = "gen"
+            version = "0.1"
+            settings = "os", "build_type"
+            options = {"tools": [True, False], "extra": [True, False]}
+            default_options = {"tools": False, "extra": False}
+
+            def package_info(self):
+                self.cpp_info.components["core"].libs = ["gen"]
+                self.cpp_info.components["core"].type = "static-library"
+                self.cpp_info.components["core"].location = "lib/libgen.a"
+                ext = ".exe" if self.settings.os == "Windows" else ""
+                self.cpp_info.components["exe"].exe = "genexe"
+                self.cpp_info.components["exe"].location = os.path.join("bin", f"genexe{ext}")
+                if self.options.extra:
+                    self.cpp_info.components["extra"].libs = ["extra"]
+                    self.cpp_info.components["extra"].type = "static-library"
+                    self.cpp_info.components["extra"].location = "lib/libextra.a"
+                    self.cpp_info.components["extra"].requires = ["core"]
+                if self.options.tools:
+                    self.cpp_info.components["tool"].exe = "gentool"
+                    self.cpp_info.components["tool"].location = os.path.join("bin", "gentool")
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Consumer(ConanFile):
+            settings = "os", "build_type"
+            requires = "gen/0.1"
+            tool_requires = "gen/0.1"
+            generators = "CMakeConfigDeps"
+        """)
+
+    def test_different_settings(self):
+        c = TestClient()
+        c.save({"gen/conanfile.py": self.gen, "conanfile.py": self.consumer})
+        c.run("create gen -s os=Windows")
+        c.run("create gen -s os=Linux")
+        c.run("install . -s:h os=Windows -s:b os=Linux")
+        host = c.load("gen-Targets-release.cmake")
+        assert 'IMPORTED_LOCATION_RELEASE "${gen_PACKAGE_FOLDER_RELEASE}/bin/genexe.exe"' in host
+        build = c.load("gen-TargetsBuild-release.cmake")
+        # Before the fix, the build exe pointed to the host (Windows) "bin/genexe.exe"
+        assert 'IMPORTED_LOCATION_RELEASE "${gen_PACKAGE_FOLDER_RELEASE_BUILD}/bin/genexe"' \
+               in build
+        assert "genexe.exe" not in build
+
+    def test_different_options(self):
+        c = TestClient()
+        c.save({"gen/conanfile.py": self.gen, "conanfile.py": self.consumer})
+        c.run("create gen -o gen/*:extra=True")
+        c.run("create gen -o gen/*:tools=True")
+        # Before the fix, gen::tool was missing from the build file. Fixing only the deduced
+        # cpp_info, and not the get_cmake_filename() cache, made this install crash with KeyError
+        c.run("install . -o:h gen/*:extra=True -o:b gen/*:tools=True")
+        host = c.load("gen-Targets-release.cmake")
+        assert "add_library(gen::extra STATIC IMPORTED)" in host
+        assert "gen::tool" not in host
+        build = c.load("gen-TargetsBuild-release.cmake")
+        assert "add_executable(gen::tool IMPORTED)" in build
+        assert "gen::extra" not in build
+
+    def test_build_context_cmake_file_name(self):
+        c = TestClient()
+        consumer = textwrap.dedent("""
+            from conan import ConanFile
+            from conan.tools.cmake import CMakeConfigDeps
+
+            class Consumer(ConanFile):
+                settings = "os", "build_type"
+                requires = "gen/0.1"
+                tool_requires = "gen/0.1"
+
+                def generate(self):
+                    deps = CMakeConfigDeps(self)
+                    deps.set_property("gen", "cmake_file_name", "GenBuild", build_context=True)
+                    deps.generate()
+            """)
+        c.save({"gen/conanfile.py": self.gen, "conanfile.py": consumer})
+        c.run("create gen")
+        c.run("install .")
+        assert "find_package(gen)" in c.out
+        # Before the fix, the build_context=True cmake_file_name was ignored, and no GenBuild
+        # file was generated, only gen-TargetsBuild-release.cmake
+        assert "find_package(GenBuild) # Optional. This is a tool-require" in c.out
+        assert os.path.exists(os.path.join(c.current_folder, "gen-config.cmake"))
+        assert os.path.exists(os.path.join(c.current_folder, "gen-Targets-release.cmake"))
+        assert not os.path.exists(os.path.join(c.current_folder,
+                                               "gen-TargetsBuild-release.cmake"))
+        assert os.path.exists(os.path.join(c.current_folder, "GenBuildConfig.cmake"))
+        build = c.load("GenBuild-TargetsBuild-release.cmake")
+        assert "add_executable(gen::exe IMPORTED)" in build
+        paths = c.load("conan_cmakedeps_paths.cmake")
+        assert "set(gen_DIR" in paths
+        assert "set(GenBuild_DIR" in paths
+
+
 def test_cmake_prefix_path_fallback():
     # The folder with the config files is also added to CMAKE_PREFIX_PATH, only once
     tc = TestClient()
