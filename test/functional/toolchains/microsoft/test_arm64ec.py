@@ -33,11 +33,11 @@ def _check_arm64ec_dumpbin(out):
     assert "machine (ARM64)" not in exe_headers
 
 
-@pytest.mark.tool("visual_studio", "17")
-@pytest.mark.tool("cmake", "3.23")
+@pytest.mark.tool("visual_studio", "18")
+@pytest.mark.tool("cmake", "4.4")
 @pytest.mark.tool("ninja")
 @pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
-@pytest.mark.parametrize("generator", ["Visual Studio 17 2022", "Ninja", "NMake Makefiles"])
+@pytest.mark.parametrize("generator", ["Visual Studio 18 2026", "Ninja", "NMake Makefiles"])
 def test_cmake_arm64ec_generators(generator):
     """ A static C library, a C++ DLL and a C executable, built for arm64ec with every CMake
     generator, and with all linker warnings (LNK4044 for unknown options) as errors.
@@ -105,7 +105,7 @@ def test_cmake_arm64ec_generators(generator):
                  "hello.c": hello_c,
                  "world.cpp": world_cpp,
                  "main.c": main_c})
-    client.run(f'build . -s arch=arm64ec -s compiler.version=194 '
+    client.run(f'build . -s arch=arm64ec -s compiler.version=195 '
                f'-c tools.cmake.cmaketoolchain:generator="{generator}" '
                f'-c tools.build:sharedlinkflags="[\'/WX\']" '
                f'-c tools.build:exelinkflags="[\'/WX\']"')
