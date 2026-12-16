@@ -9,6 +9,10 @@ import pytest
 from conan.internal.api.detect import detect_vs
 from conan.internal.api.detect.detect_vs import vs_installation_path
 
+# Coding agents that run the tests define AI_AGENT or similar variables, and with them Conan adds
+# the skill link to every error. Tests that need an agent define it with monkeypatch
+os.environ["AI_AGENT"] = "0"
+
 
 def _cache_vs_installation_path():
     """

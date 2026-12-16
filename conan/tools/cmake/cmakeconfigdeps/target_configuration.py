@@ -63,7 +63,7 @@ class TargetConfigurationTemplate2:
         {% endfor %}
         {% if lib_info.get("includedirs") %}
         set_property(TARGET {{lib}} APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES
-                     {{config_wrapper(config, lib_info["includedirs"])}})
+                     "{{config_wrapper(config, lib_info["includedirs"])}}")
         {% endif %}
         {% if lib_info.get("defines") %}
         set_property(TARGET {{lib}} APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS
@@ -192,7 +192,7 @@ class TargetConfigurationTemplate2:
 
         {% if lib_info.get("sources") %}
         set_property(TARGET {{lib}} APPEND PROPERTY INTERFACE_SOURCES
-                     {{config_wrapper(config, lib_info["sources"] )}})
+                     "{{config_wrapper(config, lib_info["sources"])}}")
         {% endif %}
         {% endfor %}
 
@@ -206,7 +206,7 @@ class TargetConfigurationTemplate2:
             add_executable({{exe}} IMPORTED)
         else()
             get_property(_context TARGET {{exe}} PROPERTY CONAN_CONTEXT)
-            if(NOT $${_context} STREQUAL "{{context}}")
+            if(NOT "${_context}" STREQUAL "{{context}}")
                 get_property(_configurations TARGET {{exe}} PROPERTY IMPORTED_CONFIGURATIONS)
                 if(NOT ${CMAKE_FIND_PACKAGE_NAME}_FIND_QUIETLY)
                     message(STATUS "Conan: Exe {{exe}} was already defined in ${_context}")

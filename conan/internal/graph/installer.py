@@ -66,12 +66,15 @@ class _PackageBuilder:
                 skip_build = True
 
         if is_dirty(build_folder):
-            conanfile.output.warning("Build folder is dirty, removing it: %s" % build_folder)
+            conanfile.output.info("Build folder is dirty, removing it: %s" % build_folder,
+                                  fg=Color.YELLOW)
             rmdir(build_folder)
             clean_dirty(build_folder)
             skip_build = False
 
-        if skip_build and os.path.exists(build_folder):
+        if skip_build and not os.path.exists(build_folder):
+            skip_build = False
+        if skip_build:
             conanfile.output.info("Won't be built, using previous build folder as defined "
                                   f"in build_id(): {build_folder}")
 
@@ -502,12 +505,23 @@ class BinaryInstaller:
     def _call_finalize_method(conanfile, finalize_folder):
         if hasattr(conanfile, "finalize"):
             conanfile.folders.set_finalize_folder(finalize_folder)
+            if is_dirty(finalize_folder):
+                rmdir(finalize_folder)
+                clean_dirty(finalize_folder)
+                conanfile.output.info(f"Removed dirty finalize folder of a failed or "
+                                      f"interrupted finalize(): {finalize_folder}",
+                                      fg=Color.YELLOW)
             if not os.path.exists(finalize_folder):
+                set_dirty(finalize_folder)
                 mkdir(finalize_folder)
                 conanfile.output.highlight("Calling finalize()")
-                with conanfile_exception_formatter(conanfile, "finalize"):
-                    with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
-                                               'finalize'):
-                        conanfile.finalize()
-
+                # Like the other cache methods, run inside its cache folder and never in the
+                # user cwd, otherwise self.run() could use an unrelated conanbuild.sh/bat
+                # from there when no generators_folder is defined (downloaded/cached binary)
+                with chdir(finalize_folder):
+                    with conanfile_exception_formatter(conanfile, "finalize"):
+                        with conanfile_remove_attr(conanfile, ('cpp_info', 'settings', 'options'),
+                                                   'finalize'):
+                            conanfile.finalize()
+                clean_dirty(finalize_folder)
                 conanfile.output.success(f"Finalized folder {finalize_folder}")

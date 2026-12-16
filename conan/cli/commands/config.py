@@ -61,7 +61,7 @@ def config_install(conan_api, parser, subparser, *args):
 @conan_subcommand()
 def config_install_pkg(conan_api, parser, subparser, *args):
     """
-    (Experimental) Install the configuration (remotes, profiles, conf), from a Conan package
+    (Preview) Install the configuration (remotes, profiles, conf), from a Conan package
     or from a conanconfig.yml file
     """
     subparser.add_argument("reference", nargs="?",
@@ -79,8 +79,11 @@ def config_install_pkg(conan_api, parser, subparser, *args):
     subparser.add_argument("--insecure", action="store_false", default=True, dest="verify_ssl",
                            help="Allow insecure server connections when using SSL")
     subparser.add_argument("--url", action=OnceArgument,
-                           help="(Experimental) Provide Conan repository URL "
+                           help="(Preview) Provide Conan repository URL "
                                 "(for first install without remotes)")
+    subparser.add_argument("--force-auth", action="store_true", default=False,
+                           help="(Preview) Force authentication for the remote provided "
+                                "with '--url', for repositories that don't allow anonymous access")
     subparser.add_argument("-pr", "--profile", help="Profile to install config")
     subparser.add_argument("-s", "--settings", action="append", help="Settings to install config")
     subparser.add_argument("-o", "--options", action="append", help="Options to install config")
@@ -95,6 +98,10 @@ def config_install_pkg(conan_api, parser, subparser, *args):
     if not args.verify_ssl and not args.url:
         raise ConanException("'--insecure' argument requires '--url' argument. For conanconfig.yml "
                              "files, the 'insecure' argument is provided in the file")
+    if args.force_auth and not args.url:
+        raise ConanException("'--force-auth' argument requires '--url' argument. For "
+                             "conanconfig.yml files, the 'force_auth' argument is provided "
+                             "in the file")
 
     lockfile = conan_api.lockfile.get_lockfile(lockfile=args.lockfile,
                                                partial=args.lockfile_partial)
@@ -106,7 +113,8 @@ def config_install_pkg(conan_api, parser, subparser, *args):
     profiles = [default_profile] if default_profile else []
     profile = conan_api.profiles.get_profile(profiles, args.settings, args.options)
     remotes = [Remote("config_install_url", url=args.url,
-                      verify_ssl=args.verify_ssl)] if args.url else None
+                      verify_ssl=args.verify_ssl,
+                      force_auth=args.force_auth)] if args.url else None
 
     if path:
         conanconfig = path

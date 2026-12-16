@@ -8,10 +8,10 @@ from conan.internal.model.version import Version
 def check_min_cppstd(conanfile, cppstd, gnu_extensions=False):
     """ Check if current cppstd fits the minimal version required.
 
-        In case the current cppstd doesn't fit the minimal version required
-        by cppstd, a ConanInvalidConfiguration exception will be raised.
+    In case the current cppstd doesn't fit the minimal version required
+    by cppstd, a ConanInvalidConfiguration exception will be raised.
 
-        settings.compiler.cppstd must be defined, otherwise ConanInvalidConfiguration is raised
+    settings.compiler.cppstd must be defined, otherwise ConanInvalidConfiguration is raised
 
     :param conanfile: The current recipe object. Always use ``self``.
     :param cppstd: Minimal cppstd version required
@@ -23,10 +23,10 @@ def check_min_cppstd(conanfile, cppstd, gnu_extensions=False):
 def check_max_cppstd(conanfile, cppstd, gnu_extensions=False):
     """ Check if current cppstd fits the maximum version required.
 
-        In case the current cppstd doesn't fit the maximum version required
-        by cppstd, a ConanInvalidConfiguration exception will be raised.
+    In case the current cppstd doesn't fit the maximum version required
+    by cppstd, a ConanInvalidConfiguration exception will be raised.
 
-        settings.compiler.cppstd must be defined, otherwise ConanInvalidConfiguration is raised
+    settings.compiler.cppstd must be defined, otherwise ConanInvalidConfiguration is raised
 
     :param conanfile: The current recipe object. Always use ``self``.
     :param cppstd: Maximum cppstd version required

@@ -211,6 +211,19 @@ class TestRemoteModification:
         assert data["remotes"][2]["url"] == "http://someurl3"
         assert data["remotes"][2]["verify_ssl"] is True
 
+    def test_update_verify_ssl(self):
+        client = TestClient()
+        client.run("remote add my-remote http://someurl")
+
+        def verify_ssl():
+            return json.loads(load(client.paths.remotes_path))["remotes"][0]["verify_ssl"]
+
+        assert verify_ssl() is True
+        client.run("remote update my-remote --insecure")
+        assert verify_ssl() is False
+        client.run("remote update my-remote --secure")
+        assert verify_ssl() is True
+
     def test_remote_disable(self):
         client = TestClient()
         client.run("remote add my-remote0 http://someurl0")

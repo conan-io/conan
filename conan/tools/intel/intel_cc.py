@@ -125,20 +125,23 @@ class IntelCC:
 
         - Linux -> ``>> . /<install-dir>/setvars.sh <arg1> <arg2> … <argn><arg1> <arg2> … <argn>``
           The compiler environment script file accepts an optional target architecture
-          argument <arg>:
-          - intel64: Generate code and use libraries for Intel 64 architecture-based targets.
-          - ia32: Generate code and use libraries for IA-32 architecture-based targets.
+          argument ``<arg>``:
+
+          - ``intel64``: Generate code and use libraries for Intel 64 architecture-based targets.
+          - ``ia32``: Generate code and use libraries for IA-32 architecture-based targets.
 
         - Windows -> ``>> call <install-dir>\\setvars.bat [<arg1>] [<arg2>]``
-          Where <arg1> is optional and can be one of the following:
-          - intel64: Generate code and use libraries for Intel 64 architecture (host and target).
-          - ia32: Generate code and use libraries for IA-32 architecture (host and target).
+          Where ``<arg1>`` is optional and can be one of the following:
 
-          With the dpcpp compiler, <arg1> is intel64 by default.
+          - ``intel64``: Generate code and use libraries for Intel 64 architecture (host and target).
+          - ``ia32``: Generate code and use libraries for IA-32 architecture (host and target).
 
-          The <arg2> is optional. If specified, it is one of the following:
-          - vs2019: Microsoft Visual Studio* 2019
-          - vs2017: Microsoft Visual Studio 2017
+          With the dpcpp compiler, ``<arg1>`` is ``intel64`` by default.
+
+          The ``<arg2>`` is optional. If specified, it is one of the following:
+
+          - ``vs2019``: Microsoft Visual Studio 2019
+          - ``vs2017``: Microsoft Visual Studio 2017
 
         :return: `str` setvars.sh|bat command to be run
         """

@@ -336,3 +336,26 @@ def test_conf_patterns_user_channel():
     assert "dep2/0.1@user/channel: CONF: myvalue2" in client.out
     assert "dep1/0.1: CONF2: other1" in client.out
     assert "dep2/0.1@user/channel: CONF2: other2" in client.out
+
+
+def test_important_conf_many_profiles():
+    c = TestClient()
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Pkg(ConanFile):
+            def generate(self):
+                self.output.info(f"CONF: {self.conf.get('user.myteam:myconf')}")
+        """)
+    c.save({"conanfile.py": conanfile,
+            "p1": "[conf]\nuser.myteam:myconf!=1\n",
+            "p2": "[conf]\nuser.myteam:myconf=2\n",
+            "p3": "[conf]\nuser.myteam:myconf=3\n"})
+    c.run("install . -pr=p1 -pr=p2")
+    assert "CONF: 1" in c.out
+    c.run("install . -pr=p1 -pr=p2 -pr=p3")
+    assert "CONF: 1" in c.out
+    c.run("install . -pr=p1 -pr=p2 -pr=p3 -c user.myteam:myconf=4")
+    assert "CONF: 1" in c.out
+    c.run("install . -pr=p1 -pr=p2 -pr=p3 -c user.myteam:myconf!=5")
+    assert "CONF: 5" in c.out

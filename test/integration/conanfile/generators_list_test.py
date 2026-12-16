@@ -1,5 +1,7 @@
 import textwrap
 
+import pytest
+
 from conan.test.utils.tools import TestClient
 
 
@@ -83,3 +85,54 @@ class TestConanfileRepeatedGenerators:
         # This used to not throw any errors
         t.run("install .", assert_error=True)
         assert "was instantiated in the generate() method too" in t.out
+
+
+@pytest.mark.parametrize("module, generator", [
+    ("conan.tools.apple", "XcodeDeps"),
+    ("conan.tools.apple", "XcodeToolchain"),
+    ("conan.tools.cmake", "CMakeDeps"),
+    ("conan.tools.cmake", "CMakeConfigDeps"),
+    ("conan.tools.env", "VirtualBuildEnv"),
+    ("conan.tools.env", "VirtualRunEnv"),
+    ("conan.tools.gnu", "AutotoolsDeps"),
+    ("conan.tools.gnu", "AutotoolsToolchain"),
+    ("conan.tools.gnu", "GnuToolchain"),
+    ("conan.tools.gnu", "MakeDeps"),
+    ("conan.tools.gnu", "PkgConfigDeps"),
+    ("conan.tools.google", "BazelDeps"),
+    ("conan.tools.google", "BazelToolchain"),
+    ("conan.tools.meson", "MesonToolchain"),
+    ("conan.tools.microsoft", "MSBuildDeps"),
+    ("conan.tools.microsoft", "MSBuildToolchain"),
+    ("conan.tools.microsoft", "NMakeDeps"),
+    ("conan.tools.microsoft", "NMakeToolchain"),
+    ("conan.tools.microsoft", "VCVars"),
+    ("conan.tools.premake", "PremakeDeps"),
+])
+def test_duplicated_generator_in_member_and_attribute_all_generators(module, generator):
+    conanfile = textwrap.dedent(f"""
+        from conan import ConanFile
+        from {module} import {generator}
+
+        class Recipe(ConanFile):
+            settings = "os", "arch", "compiler", "build_type"
+            generators = "{generator}"
+
+            def generate(self):
+                {generator}(self).generate()
+        """)
+    profile = textwrap.dedent("""
+        [settings]
+        os=Windows
+        arch=x86_64
+        build_type=Release
+        compiler=msvc
+        compiler.version=193
+        compiler.runtime=dynamic
+        compiler.cppstd=17
+        """)
+    t = TestClient()
+    t.save({"conanfile.py": conanfile, "profile": profile})
+    t.run("install . -pr:h=profile -pr:b=profile", assert_error=True)
+    assert f"{generator} is declared in the generators attribute, but was instantiated in " \
+           "the generate() method too" in t.out

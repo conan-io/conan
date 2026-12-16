@@ -259,7 +259,7 @@ class ListAPI:
         return select_bundle
 
     def explain_missing_binaries(self, ref, conaninfo, remotes):
-        """ (Experimental) Explain why a binary is missing in the cache
+        """ (Preview) Explain why a binary is missing in the cache
         """
         ConanOutput().info(f"Missing binary: {ref}")
         ConanOutput().info(f"With conaninfo.txt (package_id):\n{conaninfo.dumps()}")
@@ -301,7 +301,7 @@ class ListAPI:
 
     def find_remotes(self, package_list, remotes):
         """
-        (Experimental) Find the remotes where the current package lists can be found
+        (Preview) Find the remotes where the current package lists can be found
         """
         result = MultiPackagesList()
         remote_manager = self._api_helpers.remote_manager

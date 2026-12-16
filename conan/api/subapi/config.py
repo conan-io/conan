@@ -93,8 +93,7 @@ class ConfigAPI:
         :return: list of RecipeReferences of all the configuration packages installed in the
             Conan home after this operation, including the previously installed ones
         """
-        ConanOutput().warning("The 'conan config install-pkg' is experimental",
-                              warn_tag="experimental")
+        ConanOutput().info("The 'conan config install-pkg' feature is in preview")
         require = RecipeReference.loads(require)
         required_pkgs = self.fetch_packages([require], lockfile, remotes, profile)
         installed_refs = self._install_pkgs(required_pkgs, force)
@@ -109,8 +108,8 @@ class ConfigAPI:
         requested_requires, urls = loadconanconfig_yml(path)
         if urls:
             new_remotes = [Remote(f"config_install_url{'_' + str(i)}", url=url,
-                                  verify_ssl=url_verify_ssl)
-                           for i, (url, url_verify_ssl) in enumerate(urls)]
+                                  verify_ssl=url_verify_ssl, force_auth=url_force_auth)
+                           for i, (url, url_verify_ssl, url_force_auth) in enumerate(urls)]
             remotes = remotes or []
             remotes += new_remotes
         return requested_requires, remotes
@@ -135,8 +134,7 @@ class ConfigAPI:
         :return: list of RecipeReferences of all the configuration packages installed in the
             Conan home after this operation, including the previously installed ones
         """
-        ConanOutput().warning("The 'conan config install-pkg' is experimental",
-                              warn_tag="experimental")
+        ConanOutput().info("The 'conan config install-pkg' feature is in preview")
         requested_requires, remotes = self.load_conanconfig(path, remotes)
         required_pkgs = self.fetch_packages(requested_requires, lockfile, remotes, profile)
         installed_refs = self._install_pkgs(required_pkgs, force)

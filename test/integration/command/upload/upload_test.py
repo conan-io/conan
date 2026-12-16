@@ -157,7 +157,7 @@ class TestUpload:
             assert is_dirty(tgz)
 
         client.run("upload * --confirm -r default")
-        assert "WARN: Removing conan_package.tgz, marked as dirty" in client.out
+        assert "Removing conan_package.tgz, marked as dirty" in client.out
         assert os.path.exists(tgz)
         assert not is_dirty(tgz)
 

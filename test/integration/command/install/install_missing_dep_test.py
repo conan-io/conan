@@ -1,3 +1,5 @@
+import pytest
+
 from conan.test.assets.genconanfile import GenConanfile
 from conan.test.utils.tools import TestClient
 
@@ -51,3 +53,17 @@ class TestInstallMissingDependency:
         client.run("create . --name=pkg --version=1.0", assert_error=True)
         assert "ERROR: Missing prebuilt package for 'dep1/1.0', 'dep2/1.0'" in client.out
         assert "Try to build locally from sources using the '--build=dep1/1.0 --build=dep2/1.0'" in client.out
+
+    @pytest.mark.parametrize("num_deps, hint", [
+        (4, "'--build=dep1/1.0 --build=dep2/1.0 --build=dep3/1.0 --build=dep4/1.0'"),
+        (5, "'--build=missing'")])
+    def test_missing_many_deps_build_hint(self, num_deps, hint):
+        client = TestClient()
+        client.save({"conanfile.py": GenConanfile()})
+        conanfile = GenConanfile()
+        for i in range(1, num_deps + 1):
+            client.run(f"export . --name=dep{i} --version=1.0")
+            conanfile.with_require(f"dep{i}/1.0")
+        client.save({"conanfile.py": conanfile})
+        client.run("create . --name=pkg --version=1.0", assert_error=True)
+        assert f"Try to build locally from sources using the {hint} argument" in client.out

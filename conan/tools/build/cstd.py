@@ -8,15 +8,15 @@ from conan.internal.model.version import Version
 def check_min_cstd(conanfile, cstd, gnu_extensions=False):
     """ Check if current cstd fits the minimal version required.
 
-        In case the current cstd doesn't fit the minimal version required
-        by cstd, a ConanInvalidConfiguration exception will be raised.
+    In case the current cstd doesn't fit the minimal version required
+    by cstd, a ConanInvalidConfiguration exception will be raised.
 
-        1. If settings.compiler.cstd, the tool will use settings.compiler.cstd to compare
-        2. It not settings.compiler.cstd, the tool will use compiler to compare (reading the
-           default from cstd_default)
-        3. If not settings.compiler is present (not declared in settings) will raise because it
-           cannot compare.
-        4. If can not detect the default cstd for settings.compiler, a exception will be raised.
+    1. If settings.compiler.cstd, the tool will use settings.compiler.cstd to compare
+    2. It not settings.compiler.cstd, the tool will use compiler to compare (reading the
+       default from cstd_default)
+    3. If not settings.compiler is present (not declared in settings) will raise because it
+       cannot compare.
+    4. If can not detect the default cstd for settings.compiler, a exception will be raised.
 
     :param conanfile: The current recipe object. Always use ``self``.
     :param cstd: Minimal cstd version required
@@ -28,15 +28,15 @@ def check_min_cstd(conanfile, cstd, gnu_extensions=False):
 def check_max_cstd(conanfile, cstd, gnu_extensions=False):
     """ Check if current cstd fits the maximum version required.
 
-        In case the current cstd doesn't fit the maximum version required
-        by cstd, a ConanInvalidConfiguration exception will be raised.
+    In case the current cstd doesn't fit the maximum version required
+    by cstd, a ConanInvalidConfiguration exception will be raised.
 
-        1. If settings.compiler.cstd, the tool will use settings.compiler.cstd to compare
-        2. It not settings.compiler.cstd, the tool will use compiler to compare (reading the
-           default from cstd_default)
-        3. If not settings.compiler is present (not declared in settings) will raise because it
-           cannot compare.
-        4. If can not detect the default cstd for settings.compiler, a exception will be raised.
+    1. If settings.compiler.cstd, the tool will use settings.compiler.cstd to compare
+    2. It not settings.compiler.cstd, the tool will use compiler to compare (reading the
+       default from cstd_default)
+    3. If not settings.compiler is present (not declared in settings) will raise because it
+       cannot compare.
+    4. If can not detect the default cstd for settings.compiler, a exception will be raised.
 
     :param conanfile: The current recipe object. Always use ``self``.
     :param cstd: Maximum cstd version required

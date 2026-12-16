@@ -50,8 +50,8 @@ def remove_if_dirty(item):
     if is_dirty(item):
         if os.path.exists(item):
             # To avoid circular import in conan_server
-            from conan.api.output import ConanOutput
-            ConanOutput().warning(f"{item} is dirty, removing it")
+            from conan.api.output import ConanOutput, Color
+            ConanOutput().info(f"{item} is dirty, removing it", fg=Color.YELLOW)
             if os.path.isfile(item):
                 os.remove(item)
             else:

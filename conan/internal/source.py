@@ -1,6 +1,6 @@
 import os
 
-from conan.api.output import ConanOutput
+from conan.api.output import ConanOutput, Color
 from conan.internal.methods import run_source_method
 from conan.tools.env import VirtualBuildEnv
 from conan.internal.errors import NotFoundException
@@ -55,8 +55,8 @@ def config_source(export_source_folder, conanfile, hook_manager):
     """
 
     if is_dirty(conanfile.folders.base_source):
-        conanfile.output.warning("Trying to remove corrupted source folder")
-        conanfile.output.warning("This can take a while for big packages")
+        conanfile.output.info("Trying to remove corrupted source folder", fg=Color.YELLOW)
+        conanfile.output.info("This can take a while for big packages", fg=Color.YELLOW)
         rmdir(conanfile.folders.base_source)
         clean_dirty(conanfile.folders.base_source)
 

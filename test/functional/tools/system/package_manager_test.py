@@ -130,7 +130,8 @@ def test_collect_system_requirements():
         client.run("install . -c tools.system.package_manager:tool=apt-get --format=json",
                    redirect_stdout="graph.json")
     graph = json.loads(client.load("graph.json"))
-    assert {"apt-get": {"install": ["pkg1", "pkg2"], "missing": []}} == \
+    assert {"apt-get": {"install": ["pkg1", "pkg2"], "missing": [],
+                        "installed": ["pkg1", "pkg2"]}} == \
            graph["graph"]["nodes"]["0"]["system_requires"]
 
     # plain report, do not check
@@ -149,7 +150,8 @@ def test_collect_system_requirements():
                    redirect_stdout="graph2.json")
         graph2 = json.loads(client.load("graph2.json"))
         assert {"apt-get": {"install": ["pkg1", "pkg2"],
-                            'missing': ['pkg1', 'pkg2']}} == graph2["graph"]["nodes"]["0"]["system_requires"]
+                            'missing': ['pkg1', 'pkg2'],
+                            'installed': []}} == graph2["graph"]["nodes"]["0"]["system_requires"]
 
     # Default "check" will fail, as dpkg-query not installed
     client.run("graph info . -c tools.system.package_manager:tool=apt-get "

@@ -175,7 +175,7 @@ def test_cmakeconfigdeps_recipe():
             "app/conanfile.py": conanfile})
     c.run("create dep")
     c.run("install app")
-    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
+    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
 
     # attribute generator
     conanfile = textwrap.dedent("""
@@ -188,7 +188,7 @@ def test_cmakeconfigdeps_recipe():
         """)
     c.save({"app/conanfile.py": conanfile}, clean_first=True)
     c.run("install app")
-    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
+    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
 
     # conanfile.txt
     conanfile = textwrap.dedent("""
@@ -199,7 +199,7 @@ def test_cmakeconfigdeps_recipe():
         """)
     c.save({"app/conanfile.txt": conanfile}, clean_first=True)
     c.run("install app")
-    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
+    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
 
 
 def test_system_wrappers():
@@ -922,6 +922,30 @@ class TestExtraFindExtraVariants:
         assert "set(hello_DIR" in paths_content
         assert "set(HellO_DIR" in paths_content
         assert "set(HELLO_DIR" in paths_content
+
+    def test_generated_dir_entries_order(self):
+        # https://github.com/conan-io/conan/issues/20586
+        tc = TestClient()
+        conanfile = textwrap.dedent("""
+            from conan import ConanFile
+
+            class HelloConan(ConanFile):
+                name = "hello"
+                version = "1.0"
+
+                def package_info(self):
+                    self.cpp_info.set_property(
+                        "cmake_file_name_variants",
+                        ["HELLO", "hELLO", "hello", "HellO", "heLLo", "HELLO", "Hello"],
+                    )
+            """)
+        tc.save({"conanfile.py": conanfile})
+        tc.run("create")
+        tc.run("install --requires=hello/1.0 -g CMakeConfigDeps")
+        paths_content = tc.load("conan_cmakedeps_paths.cmake")
+        # Declaration order is kept, with the file name first and without duplicates
+        expected = ["hello", "HELLO", "hELLO", "HellO", "heLLo", "Hello"]
+        assert re.findall(r"set\((\w+)_DIR ", paths_content) == expected
 
     def test_differing_names_instead_of_case(self):
         tc = TestClient()

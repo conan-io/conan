@@ -1,5 +1,6 @@
 import textwrap
 
+from conan.internal.util.files import rmdir
 from conan.test.assets.genconanfile import GenConanfile
 from conan.test.utils.tools import TestClient
 
@@ -108,6 +109,17 @@ class TestBuildIdTest:
 
         client.run('install --requires=pkg/0.1 -s os=Windows -s build_type=Debug --build=pkg*')
         assert "Building my code!" not in client.out
+        assert "Packaging Debug!" in client.out
+
+    def test_removed_build_folder(self):
+        # The build folder to reuse was removed, by hand and not with "conan cache clean"
+        client = TestClient()
+        client.save({"conanfile.py": conanfile})
+        client.run("create . -s os=Windows -s build_type=Release")
+        rmdir(client.created_layout().build())
+        client.run("create . -s os=Windows -s build_type=Debug")
+        assert "Won't be built" not in client.out
+        assert "Building my code!" in client.out
         assert "Packaging Debug!" in client.out
 
     def test_failed_build(self):
