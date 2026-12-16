@@ -517,20 +517,22 @@ class _CMakeContextGenerator:
                 return mode.upper() if mode == FIND_MODE_CONFIG else ""
 
             dependencies = {}
-            if self._ctx.is_root:
-                # Preserve the historic behavior: the root config file gets a find_dependency()
-                # for every transitive requirement, regardless of whether some specific
-                # component links to it or not.
-                for d in self._ctx.transitive_reqs.values():
-                    for cmake_filename in self._resolve_dependency_filenames(d, None):
-                        dependencies[cmake_filename] = _get_dep_find_mode(d)
-            for comp_requires in requires.values():
-                for info in comp_requires.values():
-                    dep, comp = info["dependency"]
-                    if dep is self._ctx.dep and comp is not None and comp in components_per_file:
-                        continue  # Requirement resolved within this same CMake config file
-                    for cmake_filename in self._resolve_dependency_filenames(dep, comp):
-                        dependencies[cmake_filename] = _get_dep_find_mode(dep)
+            if not self._ctx.is_build_context:
+                if self._ctx.is_root:
+                    # Preserve the historic behavior: the root config file gets a
+                    # find_dependency() for every transitive requirement, regardless of whether
+                    # some specific component links to it or not.
+                    for d in self._ctx.transitive_reqs.values():
+                        for cmake_filename in self._resolve_dependency_filenames(d, None):
+                            dependencies[cmake_filename] = _get_dep_find_mode(d)
+                for comp_requires in requires.values():
+                    for info in comp_requires.values():
+                        dep, comp = info["dependency"]
+                        if (dep is self._ctx.dep and comp is not None
+                                and comp in components_per_file):
+                            continue  # Requirement resolved within this same CMake config file
+                        for cmake_filename in self._resolve_dependency_filenames(dep, comp):
+                            dependencies[cmake_filename] = _get_dep_find_mode(dep)
 
             extra_mods = self._ctx.get_property("cmake_extra_dependencies", check_type=list) or []
             dependencies.update({extra_mod: "" for extra_mod in extra_mods})
