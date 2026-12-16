@@ -935,6 +935,7 @@ class CppInfo:
                     common.libs = []
                     common.type = str(PackageType.HEADER)  # the type of components is a string!
                     new_components[k] = common
+                    lib_requires = list(common.requires)
 
                     for lib in v.libs:
                         c = _Component()
@@ -943,6 +944,8 @@ class CppInfo:
                         c.libdirs = v.libdirs
                         c.bindirs = v.bindirs
                         c.libs = [lib]
+                        c.requires = list(lib_requires)
+                        c.system_libs = list(common.system_libs)
                         new_components[f"_{k}_{lib}"] = c
                         common.requires.append(f"_{k}_{lib}")
                 else:
