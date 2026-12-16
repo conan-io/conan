@@ -691,7 +691,7 @@ class _CMakeContextGenerator:
                       "sharedlinkflags": sharedlinkflags,
                       "exelinkflags": exelinkflags,
                       "system_libs": system_libs,
-                      "sources": " ".join(sources)
+                      "sources": ";".join(sources)
                       }
             if objects:
                 # Prebuilt object files need their own IMPORTED OBJECT library, the objects of a

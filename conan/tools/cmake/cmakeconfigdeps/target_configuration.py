@@ -63,7 +63,7 @@ class TargetConfigurationTemplate2:
         {% endfor %}
         {% if lib_info.get("includedirs") %}
         set_property(TARGET {{lib}} APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES
-                     {{config_wrapper(config, lib_info["includedirs"])}})
+                     "{{config_wrapper(config, lib_info["includedirs"])}}")
         {% endif %}
         {% if lib_info.get("defines") %}
         set_property(TARGET {{lib}} APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS
@@ -192,7 +192,7 @@ class TargetConfigurationTemplate2:
 
         {% if lib_info.get("sources") %}
         set_property(TARGET {{lib}} APPEND PROPERTY INTERFACE_SOURCES
-                     {{config_wrapper(config, lib_info["sources"] )}})
+                     "{{config_wrapper(config, lib_info["sources"])}}")
         {% endif %}
         {% endfor %}
 
