@@ -417,3 +417,29 @@ def test_sources(conanfile):
     result = cppinfo.deduce_full_cpp_info(conanfile)
     assert result.location is None
     assert result.type == "header-library"
+
+
+def test_component_several_libs_requires(conanfile):
+    """
+    Each lib of a component that declares several libs gets the requires and the system_libs
+    of that component, so they are linked after every lib
+    """
+    folder = temp_folder()
+    save(os.path.join(folder, "lib", "liba.a"), "")
+    save(os.path.join(folder, "lib", "libb.a"), "")
+
+    cppinfo = CppInfo()
+    cppinfo.components["core"].libdirs = ["lib"]
+    cppinfo.components["core"].libs = ["a", "b"]
+    cppinfo.components["core"].requires = ["dep::dep"]
+    cppinfo.components["core"].system_libs = ["m"]
+    cppinfo.set_relative_base_folder(folder)
+
+    result = cppinfo.deduce_full_cpp_info(conanfile)
+    assert result.components["core"].requires == ["dep::dep", "_core_a", "_core_b"]
+    assert result.components["core"].system_libs == ["m"]
+    for lib in ("a", "b"):
+        assert result.components[f"_core_{lib}"].libs == [lib]
+        assert result.components[f"_core_{lib}"].requires == ["dep::dep"]
+        assert result.components[f"_core_{lib}"].system_libs == ["m"]
+    assert cppinfo.components["core"].requires == ["dep::dep"]
