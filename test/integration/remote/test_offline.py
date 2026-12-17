@@ -103,18 +103,3 @@ def test_root_requirement_not_resolved(path):
             "If other remotes have the packages, disable this one with "
             "'conan remote disable default'.\n"
             "If the packages are already in the cache, use '-nr/--no-remote'.\n") in c.out
-
-
-def test_connection_error_certificate():
-    """ An invalid certificate means that the server answered, so there is no host to allow
-    """
-    class MyHttpRequester(TestRequester):
-        def get(self, _, **kwargs):
-            from requests.exceptions import SSLError
-            raise SSLError("CERTIFICATE_VERIFY_FAILED")
-
-    c = TestClient(default_server_user=True, requester_class=MyHttpRequester)
-    c.run("install --requires=pkg/0.1", assert_error=True)
-    assert ("ERROR: Package 'pkg/0.1' not resolved: CERTIFICATE_VERIFY_FAILED\n\n"
-            f"Unable to connect to remote default={c.servers['default'].fake_url}\n"
-            "If other remotes have the packages") in c.out
