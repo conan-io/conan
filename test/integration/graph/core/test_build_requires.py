@@ -472,7 +472,7 @@ class TestTestRequiresProblemsShared(GraphManagerTest):
         conanfile = GenConanfile("lib_c", "0.1").with_test_requires(*deps)
         deps_graph = self.build_graph(conanfile, install=False)
         assert type(deps_graph.error) is GraphConflictError
-        assert "To keep" not in str(deps_graph.error)  # the hint is only for regular requires
+        assert "To keep" not in str(deps_graph.error)
 
     @pytest.mark.parametrize("reverse", [True, False])
     def test_fixed_versions_hybrid(self, reverse):

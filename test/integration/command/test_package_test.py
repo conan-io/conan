@@ -454,7 +454,7 @@ def test_test_package_cross_building_fix():
     c.run("create . -s:b os=Linux -s:h os=Windows -c tools.build.cross_building:can_run=True",
           assert_error=True)
     assert fix not in c.out
-    # Other errors in test() don't come from running a host executable, and keep their type
+    # Other errors in test() don't come from running a host executable
     other = GenConanfile().with_settings("os")
     other.with_import("from conan.errors import ConanInvalidConfiguration")
     other.with_test("raise ConanInvalidConfiguration('other')")
@@ -462,7 +462,6 @@ def test_test_package_cross_building_fix():
     error = c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
     assert error == ERROR_INVALID_CONFIGURATION
     assert fix not in c.out
-    # The fix in the message makes test_package pass
     test = GenConanfile().with_settings("os").with_import("from conan.tools.build import can_run")
     test.with_test("if can_run(self):", "    self.run('./example')")
     c.save({"test_package/conanfile.py": test})

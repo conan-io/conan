@@ -112,7 +112,6 @@ def test_conanfile_txt_strict(requires):
     assert "pkg/1.2@user/testing" in client.out
     assert "pkg/1.2" not in client.load("consumer/conan.lock")
 
-    # The command in the message updates the lockfile that the next install loads
     client.run(f"install consumer/conanfile.txt --lockfile-partial --lockfile-out=\"{lock}\"")
     client.run("install consumer/conanfile.txt")
     assert "pkg/1.2@user/testing" in client.out

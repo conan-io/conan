@@ -126,7 +126,7 @@ class Lockfile:
         self._conf_requires = _LockRequires()
         self._overrides = Overrides()
         self.partial = False
-        self.path = None  # The file it was loaded from, if any
+        self.path = None
 
         if deps_graph is None:
             return

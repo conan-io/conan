@@ -41,7 +41,7 @@ class LocalAPI:
             if py:
                 path = path_py
                 if not os.path.isfile(path_py) and os.path.isfile(path_txt):
-                    path = path_txt  # to say below that a conanfile.txt is not acceptable
+                    path = path_txt
             else:
                 if os.path.isfile(path_py) and os.path.isfile(path_txt):
                     raise ConanException("Ambiguous command, both conanfile.py and "

@@ -85,7 +85,6 @@ class Pkg(ConanFile):
                "not acceptable. A conanfile.txt only works with commands like 'conan install'.\n")
         client.run("source conanfile.txt", assert_error=True)
         assert msg in client.out
-        # A folder with only a conanfile.txt
         client.run("source .", assert_error=True)
         assert msg in client.out
 

@@ -34,9 +34,9 @@ class GraphConflictError(GraphError):
         # self.requires(..., force=True) fixes. Tool, test and private requires get no hint
         root = self.base_previous
         if not root.dependants and not self.require.build and not self.prev_require.test:
-            if self.prev_require.direct:  # the consumer declares it
+            if self.prev_require.direct:
                 ref = self.prev_require.ref
-            else:  # between two dependencies, the newest exact version
+            else:
                 refs = [r.ref for r in (self.prev_require, self.require) if not r.version_range]
                 ref = max(refs, key=lambda r: r.version, default=self.prev_require.ref)
             fix_msg = f"\nTo keep {ref}, force it in the consumer conanfile.py with " \
