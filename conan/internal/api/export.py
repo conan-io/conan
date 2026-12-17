@@ -13,10 +13,6 @@ from conan.internal.util.files import is_dirty, rmdir, set_dirty, mkdir, clean_d
 
 
 def _export_annotations(conanfile_path, recipe_metadata, output):
-    """ The "annotations" folder next to the conanfile.py is moved by Conan itself to
-    metadata/.conan/annotations, the recipe doesn't need to export it. From there it
-    is uploaded and downloaded together with the recipe.
-    """
     src = os.path.join(os.path.dirname(conanfile_path), CONAN_ANNOTATIONS_SUBFOLDER)
     if not os.path.isdir(src):
         return
@@ -85,7 +81,6 @@ def cmd_export(loader, cache, hook_manager, global_conf, conanfile_path,
     recipe_metadata = recipe_layout.metadata()
     mkdir(recipe_metadata)
     conanfile.folders.set_base_recipe_metadata(recipe_metadata)
-    _export_annotations(conanfile_path, recipe_metadata, scoped_output)
     _export_recipe(conanfile, export_folder)
     _export_source(conanfile, export_src_folder)
     shutil.copy2(conanfile_path, recipe_layout.conanfile())
@@ -110,6 +105,8 @@ def cmd_export(loader, cache, hook_manager, global_conf, conanfile_path,
     ref.revision = revision
     recipe_layout.reference = ref
     cache.assign_rrev(recipe_layout)
+    # After assign_rrev(): the temporary folder is discarded if the revision already exists
+    _export_annotations(conanfile_path, recipe_layout.metadata(), scoped_output)
     scoped_output.info('Exported to cache folder: %s' % recipe_layout.export())
 
     # TODO: cache2.0: check this part
