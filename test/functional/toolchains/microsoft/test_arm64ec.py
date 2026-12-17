@@ -68,18 +68,25 @@ def test_cmake_arm64ec_generators(generator):
                     # TODO: Temporary CI diagnostics, remove
                     import glob
                     import os
-                    sdk_include = r"C:\\Program Files (x86)\\Windows Kits\\10\\Include"
-                    sdk_lib = r"C:\\Program Files (x86)\\Windows Kits\\10\\Lib"
-                    for folder in (sdk_include, sdk_lib, r"C:\\Program Files (x86)\\Windows Kits"):
-                        listing = os.listdir(folder) if os.path.isdir(folder) else "NOT FOUND"
-                        self.output.error(f"DIAG {folder}: {listing}")
-                    for key in (r"HKLM\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots",
-                                r"HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows Kits\\Installed Roots"):
-                        self.run(f'reg query "{key}"', ignore_errors=True)
-                    logs = glob.glob("CMakeFiles/CMake*.log") + glob.glob("CMakeFiles/CMake*.yaml")
-                    for log in logs:
+                    kits = r"C:\\Program Files (x86)\\Windows Kits\\10"
+                    sdk = os.path.join(kits, "Include", "10.0.26100.0")
+                    for path in (os.path.join(sdk, "um", "windows.h"),
+                                 os.path.join(sdk, "ucrt", "stdlib.h"),
+                                 os.path.join(kits, "Lib", "10.0.26100.0", "um", "arm64")):
+                        self.output.error(f"DIAG exists {path}: {os.path.exists(path)}")
+                    um = os.path.join(sdk, "um")
+                    self.output.error(f"DIAG {um}: {os.listdir(um)[:15] if os.path.isdir(um) else None}")
+                    for var in ("CMAKE_WINDOWS_KITS_10_DIR", "WindowsSDKVersion", "WindowsSdkDir",
+                                "CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION", "VSINSTALLDIR"):
+                        self.output.error(f"DIAG env {var}={os.environ.get(var)}")
+                    self.run("ver", ignore_errors=True)
+                    for log in glob.glob("CMakeFiles/CMake*.yaml") + glob.glob("CMakeFiles/CMake*.log"):
                         with open(log, errors="replace") as f:
-                            self.output.error(f"DIAG {log}:\\n{f.read()[-8000:]}")
+                            lines = f.read().splitlines()
+                        keep = [l for l in lines if any(
+                            k in l for k in ("rror", "MSB", "CompilerId", "SDK", "SYSTEM_VERSION",
+                                             "msbuild", "MSBuild", "PLATFORM"))]
+                        self.output.error(f"DIAG {log}:\\n" + "\\n".join(keep[:80]))
                     raise
                 cmake.build()
                 visual = "Visual" in self.conf.get("tools.cmake.cmaketoolchain:generator")
@@ -123,7 +130,9 @@ def test_cmake_arm64ec_generators(generator):
                  "hello.c": hello_c,
                  "world.cpp": world_cpp,
                  "main.c": main_c})
-    client.run(f'build . -s arch=arm64ec -s compiler.version=195 '
+    # TODO: Temporary CI probe, remove: explicit SDK for the VS generator, CMake picks 8.1 in CI
+    winsdk = "-c tools.microsoft:winsdk_version=10.0.26100.0 " if "Visual" in generator else ""
+    client.run(f'build . -s arch=arm64ec -s compiler.version=195 {winsdk}'
                f'-c tools.cmake.cmaketoolchain:generator="{generator}" '
                f'-c tools.build:sharedlinkflags="[\'/WX\']" '
                f'-c tools.build:exelinkflags="[\'/WX\']"')
