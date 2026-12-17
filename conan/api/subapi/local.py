@@ -39,9 +39,11 @@ class LocalAPI:
             path_py = os.path.join(path, "conanfile.py")
             path_txt = os.path.join(path, "conanfile.txt")
             if py:
-                path = path_py
                 if not os.path.isfile(path_py) and os.path.isfile(path_txt):
-                    path = path_txt
+                    raise ConanException(f"A conanfile.py is needed, {path_txt} is not "
+                                         "acceptable. A conanfile.txt only works with commands "
+                                         "like 'conan install'.")
+                path = path_py
             else:
                 if os.path.isfile(path_py) and os.path.isfile(path_txt):
                     raise ConanException("Ambiguous command, both conanfile.py and "
@@ -52,10 +54,7 @@ class LocalAPI:
             raise ConanException("Conanfile not found at %s" % path)
 
         if py and not path.endswith(".py"):
-            msg = f"A conanfile.py is needed, {path} is not acceptable"
-            if path.endswith(".txt"):
-                msg += ". A conanfile.txt only works with commands like 'conan install'."
-            raise ConanException(msg)
+            raise ConanException("A conanfile.py is needed, " + path + " is not acceptable")
 
         return path
 
