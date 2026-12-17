@@ -664,3 +664,11 @@ def test_conflict_fix():
     assert ("Conflict between zlib/1.3.1 and zlib/1.2.13 in the graph.\n"
             "Conflict originates from modern/1.0\n\n"
             "To keep zlib/1.3.1, force it in the consumer conanfile.py") in c.out
+    # Inside a tool_requires, a force=True in the consumer doesn't fix it
+    c.save({"tool/conanfile.py": GenConanfile("tool", "1.0").with_requires("legacy/1.0",
+                                                                          "modern/1.0"),
+            "app/conanfile.py": GenConanfile().with_tool_requires("tool/1.0")})
+    c.run("export tool")
+    c.run("install app", assert_error=True)
+    assert ("Conflict originates from modern/1.0\n\n"
+            "Run 'conan graph info ... --format=html > graph.html'") in c.out

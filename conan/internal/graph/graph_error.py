@@ -30,8 +30,10 @@ class GraphConflictError(GraphError):
         if conflicting_node is not None:
             conflicting_node_msg = f"\nConflict originates from {conflicting_node}\n"
         fix_msg = ""
-        # A force=True in the consumer doesn't reach the dependencies of tool requires
-        if not self.require.build:
+        # Only for regular requires that conflict in the consumer (the root of the graph), which
+        # self.requires(..., force=True) fixes. Tool, test and private requires get no hint
+        root = self.base_previous
+        if not root.dependants and not self.require.build and not self.prev_require.test:
             if self.prev_require.direct:  # the consumer declares it
                 ref = self.prev_require.ref
             else:  # between two dependencies, the newest exact version
@@ -39,9 +41,6 @@ class GraphConflictError(GraphError):
                 ref = max(refs, key=lambda r: r.version, default=self.prev_require.ref)
             fix_msg = f"\nTo keep {ref}, force it in the consumer conanfile.py with " \
                       f"self.requires(\"{ref}\", force=True)."
-            root = self.node
-            while root.dependants:
-                root = root.dependants[0].src
             if root.path and root.path.endswith(".txt"):
                 fix_msg += " A conanfile.txt cannot force versions, so replace it with a " \
                            "conanfile.py."
