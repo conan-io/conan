@@ -339,9 +339,16 @@ class _CMakeContextGenerator:
                    else f"{dep.ref.name}::{dep.ref.name}")
         return target_name or default
 
+    @property
+    def lowercase_config_files(self):
+        f = self.base_filename
+        variants = self.get_property("cmake_file_name_variants", check_type=list) or []
+        return f == f.lower() or any(v != f and v.lower() == f.lower() for v in variants)
+
     def get_config_version_info(self):
         f = self.base_filename
-        filename = f"{f}-config-version.cmake" if f == f.lower() else f"{f}ConfigVersion.cmake"
+        filename = (f"{f.lower()}-config-version.cmake" if self.lowercase_config_files
+                    else f"{f}ConfigVersion.cmake")
         policy = self.get_property("cmake_config_version_compat")
         policy = "SameMajorVersion" if policy is None else policy
         if policy not in ("AnyNewerVersion", "SameMajorVersion", "SameMinorVersion", "ExactVersion"):
@@ -367,7 +374,8 @@ class _CMakeContextGenerator:
 
         def info(self):
             f = self._ctx.base_filename
-            filename = f"{f}-config.cmake" if f == f.lower() else f"{f}Config.cmake"
+            filename = (f"{f.lower()}-config.cmake" if self._ctx.lowercase_config_files
+                        else f"{f}Config.cmake")
             dep = self._ctx.dep
 
             conf_extra_vars = dep.conf.get("tools.cmake.cmaketoolchain:extra_variables",

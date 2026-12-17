@@ -1844,6 +1844,93 @@ def test_find_package_extra_variants():
 
 
 @pytest.mark.tool("cmake")
+def test_find_package_extra_variants_mixed_case_file_name():
+    """ The variants of a mixed-case cmake_file_name are found in case-sensitive file systems
+    too, as find_package(<name>) looks for <name>Config.cmake or <lowercase-name>-config.cmake"""
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(test NONE)
+
+        foreach(name Hello hello HELLO)
+            find_package(${name} 1.0 REQUIRED)
+            message(STATUS "Found ${name} ${${name}_VERSION}")
+        endforeach()
+        """)
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class HelloConan(ConanFile):
+            name = "hello"
+            version = "1.0"
+
+            def package_info(self):
+                self.cpp_info.set_property("cmake_file_name", "Hello")
+                self.cpp_info.set_property("cmake_file_name_variants", ["hello", "HELLO"])
+        """)
+    client = TestClient()
+    client.save({"conanfile.py": conanfile})
+    client.run("create")
+
+    client.save({"CMakeLists.txt": cmakelists}, clean_first=True)
+    client.run("install --requires=hello/1.0 -g CMakeToolchain -g CMakeConfigDeps")
+    client.run_command("cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake "
+                       "-DCMAKE_BUILD_TYPE=Release")
+    assert "Conan: Configuring Targets for Hello" in client.out
+    for name in ("Hello", "hello", "HELLO"):
+        assert f"Found {name} 1.0" in client.out
+
+
+@pytest.mark.tool("cmake")
+def test_find_package_variants_components():
+    """ The COMPONENTS check uses the name given to find_package(), for the declared variant
+    HellO and for HELLO, found through the CMAKE_PREFIX_PATH"""
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(test NONE)
+
+        foreach(name hello HellO HELLO)
+            find_package(${name} COMPONENTS core)
+            message(STATUS "Found ${name} core: ${${name}_FOUND}")
+            find_package(${name} COMPONENTS core doesnotexist)
+            message(STATUS "Found ${name} doesnotexist: ${${name}_FOUND}")
+        endforeach()
+        """)
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class HelloConan(ConanFile):
+            name = "hello"
+            version = "1.0"
+
+            def package_info(self):
+                self.cpp_info.set_property("cmake_file_name_variants", ["HellO"])
+                self.cpp_info.components["core"].defines = ["CORE"]
+        """)
+    client = TestClient()
+    client.save({"conanfile.py": conanfile})
+    client.run("create")
+
+    client.save({"CMakeLists.txt": cmakelists}, clean_first=True)
+    client.run("install --requires=hello/1.0 -g CMakeToolchain -g CMakeConfigDeps")
+    client.run_command("cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake "
+                       "-DCMAKE_BUILD_TYPE=Release")
+    for name in ("hello", "HellO", "HELLO"):
+        assert f"Found {name} core: 1" in client.out
+        assert f"Found {name} doesnotexist: 0" in client.out
+    assert client.out.count("Conan: Error: 'hello' required COMPONENT 'doesnotexist' "
+                            "not found") == 3
+
+    client.save({"CMakeLists.txt": textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(test NONE)
+        find_package(HellO REQUIRED COMPONENTS doesnotexist)
+        """)})
+    client.run_command("cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake "
+                       "-DCMAKE_BUILD_TYPE=Release", assert_error=True)
+    assert "Conan: Error: 'hello' required COMPONENT 'doesnotexist' not found" in client.out
+
+
+@pytest.mark.tool("cmake")
 def test_find_package_quietly():
     conanfile = textwrap.dedent("""
         import os
