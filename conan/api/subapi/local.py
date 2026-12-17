@@ -41,7 +41,7 @@ class LocalAPI:
             if py:
                 if not os.path.isfile(path_py) and os.path.isfile(path_txt):
                     raise ConanException(f"A conanfile.py is needed, {path_txt} is not "
-                                         "acceptable. A conanfile.txt only works with commands "
+                                         "acceptable. A conanfile.txt only works with consumer commands "
                                          "like 'conan install'.")
                 path = path_py
             else:
