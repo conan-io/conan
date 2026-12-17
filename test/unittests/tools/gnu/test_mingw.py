@@ -40,9 +40,9 @@ def _make_conanfile(os_, compiler, version, *, libcxx=None, runtime=None,
 @pytest.mark.parametrize("os_,compiler,version,kwargs,expected", [
     # MinGW with gcc — the canonical case
     ("Windows", "gcc", "13", {"libcxx": "libstdc++11"}, True),
-    # MinGW with Clang — `compiler.runtime` is unset
-    ("Windows", "clang", "17", {"libcxx": "libstdc++11"}, True),
-    # clang-cl on Windows — `compiler.runtime` is set, not MinGW
+    # MSYS2 / Windows Clang is its own environment, not MinGW
+    ("Windows", "clang", "17", {"libcxx": "libstdc++11"}, False),
+    # clang-cl on Windows — not MinGW
     ("Windows", "clang", "17", {"runtime": "dynamic", "runtime_type": "Release"}, False),
     # MSVC — never MinGW
     ("Windows", "msvc", "193", {"runtime": "dynamic", "runtime_type": "Release"}, False),
