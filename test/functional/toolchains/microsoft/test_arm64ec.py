@@ -130,9 +130,9 @@ def test_cmake_arm64ec_generators(generator):
                  "hello.c": hello_c,
                  "world.cpp": world_cpp,
                  "main.c": main_c})
-    # TODO: Temporary CI probe, remove: explicit SDK for the VS generator, CMake picks 8.1 in CI
-    winsdk = "-c tools.microsoft:winsdk_version=10.0.26100.0 " if "Visual" in generator else ""
-    client.run(f'build . -s arch=arm64ec -s compiler.version=195 {winsdk}'
+    # TODO: Temporary, the SDK pin "-c tools.microsoft:winsdk_version=10.0.26100.0" for the VS
+    #  generator was removed to get the CI diagnostics, it was needed to pass in the CI runner
+    client.run(f'build . -s arch=arm64ec -s compiler.version=195 '
                f'-c tools.cmake.cmaketoolchain:generator="{generator}" '
                f'-c tools.build:sharedlinkflags="[\'/WX\']" '
                f'-c tools.build:exelinkflags="[\'/WX\']"')

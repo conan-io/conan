@@ -83,6 +83,7 @@ jobs:
           fi
 
   linux_unit_integration:
+    if: false  # TODO: Temporary, only Windows while investigating the arm64ec CI failure, remove
     needs: [ensure_latest_tag_merged, set_python_versions, covtest_predict]
     uses: ./.github/workflows/linux-tests.yml
     name: Linux unit & integration
@@ -92,6 +93,7 @@ jobs:
       run-covtest: ${{ needs.set_python_versions.outputs.run_covtest }}
 
   osx_unit_integration:
+    if: false  # TODO: Temporary, only Windows while investigating the arm64ec CI failure, remove
     needs: [ensure_latest_tag_merged, set_python_versions, covtest_predict]
     uses: ./.github/workflows/osx-tests.yml
     name: OSX unit & integration
@@ -101,6 +103,7 @@ jobs:
       run-covtest: ${{ needs.set_python_versions.outputs.run_covtest }}
 
   windows_unit_integration:
+    if: false  # TODO: Temporary, only the arm64ec test while investigating the CI failure, remove
     needs: [ensure_latest_tag_merged, set_python_versions, covtest_predict]
     uses: ./.github/workflows/win-tests.yml
     name: Windows unit & integration
@@ -110,6 +113,7 @@ jobs:
       run-covtest: ${{ needs.set_python_versions.outputs.run_covtest }}
 
   linux_functional:
+    if: false  # TODO: Temporary, only Windows while investigating the arm64ec CI failure, remove
     needs: [set_python_versions, linux_unit_integration, osx_unit_integration, windows_unit_integration]
     uses: ./.github/workflows/linux-tests.yml
     name: Linux functional
@@ -120,6 +124,7 @@ jobs:
       run-covtest: ${{ needs.set_python_versions.outputs.run_covtest }}
 
   osx_functional:
+    if: false  # TODO: Temporary, only Windows while investigating the arm64ec CI failure, remove
     needs: [set_python_versions, linux_unit_integration, osx_unit_integration, windows_unit_integration]
     uses: ./.github/workflows/osx-tests.yml
     name: OSX functional
@@ -130,7 +135,8 @@ jobs:
       run-covtest: ${{ needs.set_python_versions.outputs.run_covtest }}
 
   windows_functional:
-    needs: [set_python_versions, linux_unit_integration, osx_unit_integration, windows_unit_integration]
+    # TODO: Temporary, it does not wait for the skipped jobs (a skipped need skips the job)
+    needs: [set_python_versions]
     uses: ./.github/workflows/win-tests.yml
     name: Windows functional
     with:
@@ -202,7 +208,7 @@ jobs:
   covtest_validation:
     runs-on: ubuntu-26.04
     name: CovTest Validation
-    if: always() && github.event_name == 'pull_request'
+    if: false  # TODO: Temporary, restore "always() && github.event_name == 'pull_request'"
     needs: [linux_unit_integration, osx_unit_integration, windows_unit_integration,
             linux_functional, osx_functional, windows_functional, covtest_predict]
     steps:
