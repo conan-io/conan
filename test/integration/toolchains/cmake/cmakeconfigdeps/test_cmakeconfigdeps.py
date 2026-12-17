@@ -949,6 +949,22 @@ class TestBuildContextFindDependency:
         assert "find_dependency(zl" not in build_targets
         assert "find_dependency(MyExtra REQUIRED )" in build_targets
 
+    def test_tool_built_in_build_context(self, client):
+        """ It is the build requirement trait what removes the find_dependency(), not the build
+        context: a tool being built in the build context still needs them for its requires
+        """
+        c = client
+        c.save({"tool/conanfile.py": GenConanfile("tool", "0.1").with_settings("build_type")
+                                                                .with_requires("proto/0.1")})
+        c.run("install tool --build-require -g CMakeConfigDeps")
+        host_targets = c.load("tool/proto-Targets-release.cmake")
+        assert "find_dependency(zl REQUIRED CONFIG)" in host_targets
+        assert "find_dependency(MyExtra REQUIRED )" in host_targets
+        zl_targets = c.load("tool/zl-Targets-release.cmake")
+        assert "add_library(zl::zl SHARED IMPORTED)" in zl_targets
+        assert not os.path.exists(os.path.join(c.current_folder, "tool",
+                                               "proto-TargetsBuild-release.cmake"))
+
 
 def test_cmake_prefix_path_fallback():
     # The folder with the config files is also added to CMAKE_PREFIX_PATH, only once
