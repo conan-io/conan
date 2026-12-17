@@ -164,9 +164,13 @@ class ConanFileLoader:
         conanfile = self.load_named(conanfile_path, name, version, user, channel, graph_lock,
                                     remotes=remotes)
         if not conanfile.name:
-            raise ConanException("conanfile didn't specify name")
+            raise ConanException("conanfile didn't specify name. Define 'name' in the recipe or "
+                                 "pass it with '--name=<name>' to 'conan create', 'conan export' "
+                                 "or 'conan export-pkg'.")
         if not conanfile.version:
-            raise ConanException("conanfile didn't specify version")
+            raise ConanException("conanfile didn't specify version. Define 'version' in the "
+                                 "recipe or pass it with '--version=<version>' to 'conan create', "
+                                 "'conan export' or 'conan export-pkg'.")
 
         ref = RecipeReference(conanfile.name, conanfile.version, conanfile.user, conanfile.channel)
         conanfile.display_name = str(ref)

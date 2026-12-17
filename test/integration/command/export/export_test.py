@@ -19,13 +19,15 @@ class TestExportSettings:
         client = TestClient()
         client.save({"conanfile.py": GenConanfile()})
         client.run("export . --user=lasote --channel=stable", assert_error=True)
-        assert ("ERROR: conanfile didn't specify name. Pass it with '--name=<name>' or define "
-                "'name' in the recipe.\n") in client.out
+        assert ("ERROR: conanfile didn't specify name. Define 'name' in the recipe or pass it with "
+                "'--name=<name>' to 'conan create', 'conan export' or 'conan export-pkg'.\n"
+                ) in client.out
 
         client.save({"conanfile.py": GenConanfile("lib")})
         client.run("export . --user=lasote --channel=stable", assert_error=True)
-        assert ("ERROR: conanfile didn't specify version. Pass it with '--version=<version>' or "
-                "define 'version' in the recipe.\n") in client.out
+        assert ("ERROR: conanfile didn't specify version. Define 'version' in the recipe or pass "
+                "it with '--version=<version>' to 'conan create', 'conan export' or "
+                "'conan export-pkg'.\n") in client.out
 
         client.save({"conanfile.py": GenConanfile()})
         client.run("export . --name=lib --version=1.0 --user=lasote --channel=channel")

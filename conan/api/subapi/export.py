@@ -3,7 +3,6 @@ from typing import List, Tuple
 
 from conan import ConanFile
 from conan.api.output import ConanOutput
-from conan.errors import ConanException
 from conan.cli.printers.graph import print_graph_basic
 from conan.internal.cache.cache import PkgCache
 from conan.internal.api.export import cmd_export
@@ -46,19 +45,8 @@ class ExportAPI:
         ConanOutput().title("Exporting recipe to the cache")
         loader = self._helpers.loader
         hook_manager = self._helpers.hook_manager
-        try:
-            return cmd_export(loader, self._helpers.cache, hook_manager,
-                              self._helpers.global_conf, path, name, version, user, channel,
-                              graph_lock=lockfile, remotes=remotes)
-        except ConanException as e:
-            # The commands that export with this method accept --name and --version, while
-            # other exports, like the one of git remotes, take them from the reference
-            field = {"conanfile didn't specify name": "name",
-                     "conanfile didn't specify version": "version"}.get(str(e))
-            if field is None:
-                raise
-            raise ConanException(f"{e}. Pass it with '--{field}=<{field}>' or define '{field}' "
-                                 "in the recipe.") from e
+        return cmd_export(loader, self._helpers.cache, hook_manager, self._helpers.global_conf, path,
+                          name, version, user, channel, graph_lock=lockfile, remotes=remotes)
 
     def export_pkg_graph(self, path, ref: RecipeReference, profile_host, profile_build,
                          remotes: List[Remote], lockfile=None, is_build_require=False,
