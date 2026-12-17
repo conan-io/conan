@@ -29,7 +29,13 @@ class TestConflictDiamondTest:
         c.run("create engine")
         c.run("create ai")
         c.run("install game", assert_error=True)
-        assert "Version conflict: Conflict between math/1.0.1 and math/1.0 in the graph" in c.out
+        assert ("ERROR: Version conflict: Conflict between math/1.0.1 and math/1.0 in the graph.\n"
+                "Conflict originates from ai/1.0\n\n"
+                "To fix it, update the requirements so they point to the same version. For "
+                "temporary workarounds, like override=True or force=True in the consumer, see "
+                "https://docs.conan.io/2/tutorial/versioning/conflicts.html\n"
+                "Run 'conan graph info ... --format=html > graph.html' and open 'graph.html' to "
+                "inspect the conflict graphically.\n") in c.out
         # This shouldnt error, so we are able to diagnose our dependency graph
         # The UX still need to be improved, but this is start
         c.run("graph info game --filter=requires", assert_error=True)
@@ -628,44 +634,3 @@ class TestConsistentTrait:
         assert len(graph["graph"]["nodes"]) == 7
         # c.run("graph info plugin --format=html", redirect_stdout="graph.html")
         # c.open("graph.html")
-
-
-def test_conflict_fix():
-    c = TestClient()
-    c.save({"zlib/conanfile.py": GenConanfile("zlib"),
-            "legacy/conanfile.py": GenConanfile("legacy", "1.0").with_requires("zlib/1.2.13"),
-            "modern/conanfile.py": GenConanfile("modern", "1.0").with_requires("zlib/1.3.1"),
-            "app/conanfile.txt": "[requires]\nzlib/1.3.1\nlegacy/1.0"})
-    c.run("export zlib --version=1.2.13")
-    c.run("export zlib --version=1.3.1")
-    c.run("export legacy")
-    c.run("export modern")
-    c.run("install app", assert_error=True)
-    assert ("ERROR: Version conflict: Conflict between zlib/1.2.13 and zlib/1.3.1 in the graph.\n"
-            "Conflict originates from legacy/1.0\n\n"
-            "To keep zlib/1.3.1, force it in the consumer conanfile.py with "
-            "self.requires(\"zlib/1.3.1\", force=True). A conanfile.txt cannot force versions, "
-            "so replace it with a conanfile.py.\n"
-            "Run 'conan graph info ... --format=html > graph.html' and open 'graph.html' to "
-            "inspect the conflict graphically.\n") in c.out
-    c.save({"app/conanfile.py": GenConanfile().with_requires("zlib/1.3.1", "legacy/1.0")},
-           clean_first=True)
-    c.run("install app", assert_error=True)
-    assert "self.requires(\"zlib/1.3.1\", force=True).\nRun 'conan graph info" in c.out
-    c.save({"app/conanfile.py": GenConanfile().with_requirement("zlib/1.3.1", force=True)
-                                              .with_requires("legacy/1.0")})
-    c.run("graph info app")
-    assert "zlib/1.2.13: ['zlib/1.3.1']" in c.out
-    c.save({"app/conanfile.py": GenConanfile().with_requires("legacy/1.0", "modern/1.0")})
-    c.run("install app", assert_error=True)
-    assert ("Conflict between zlib/1.3.1 and zlib/1.2.13 in the graph.\n"
-            "Conflict originates from modern/1.0\n\n"
-            "To keep zlib/1.3.1, force it in the consumer conanfile.py") in c.out
-    # Inside a tool_requires, a force=True in the consumer doesn't fix it
-    c.save({"tool/conanfile.py": GenConanfile("tool", "1.0").with_requires("legacy/1.0",
-                                                                          "modern/1.0"),
-            "app/conanfile.py": GenConanfile().with_tool_requires("tool/1.0")})
-    c.run("export tool")
-    c.run("install app", assert_error=True)
-    assert ("Conflict originates from modern/1.0\n\n"
-            "Run 'conan graph info ... --format=html > graph.html'") in c.out

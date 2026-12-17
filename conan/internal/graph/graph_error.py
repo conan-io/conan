@@ -29,23 +29,12 @@ class GraphConflictError(GraphError):
         conflicting_node_msg = ""
         if conflicting_node is not None:
             conflicting_node_msg = f"\nConflict originates from {conflicting_node}\n"
-        fix_msg = ""
-        # Only for regular requires that conflict in the consumer (the root of the graph), which
-        # self.requires(..., force=True) fixes. Tool, test and private requires get no hint
-        root = self.base_previous
-        if not root.dependants and not self.require.build and not self.prev_require.test:
-            ref = self.prev_require.ref
-            if not self.prev_require.direct and not self.require.version_range:
-                ref = max(ref, self.require.ref, key=lambda r: r.version)
-            fix_msg = f"\nTo keep {ref}, force it in the consumer conanfile.py with " \
-                      f"self.requires(\"{ref}\", force=True)."
-            if root.path and root.path.endswith(".txt"):
-                fix_msg += " A conanfile.txt cannot force versions, so replace it with a " \
-                           "conanfile.py."
         return f"Version conflict: " \
                f"Conflict between {self.require.ref} and {self.prev_require.ref} in the graph." \
                f"{conflicting_node_msg}" \
-               f"{fix_msg}" \
+               "\nTo fix it, update the requirements so they point to the same version. For " \
+               "temporary workarounds, like override=True or force=True in the consumer, see " \
+               "https://docs.conan.io/2/tutorial/versioning/conflicts.html" \
                f"\nRun 'conan graph info ... --format=html > graph.html' " \
                f"and open 'graph.html' to inspect the conflict graphically."
 
