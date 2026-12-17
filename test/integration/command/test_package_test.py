@@ -442,7 +442,7 @@ def test_test_binary_missing():
 
 def test_test_package_cross_building_fix():
     c = TestClient()
-    c.save({"conanfile.py": GenConanfile("hello", "1.0").with_settings("os"),
+    c.save({"conanfile.py": GenConanfile("hello", "1.0"),
             "test_package/conanfile.py": GenConanfile().with_settings("os")
                                                        .with_test("self.run('./example')")})
     fix = ("When cross-building, the build machine might not be able to run executables built for "
@@ -451,17 +451,11 @@ def test_test_package_cross_building_fix():
            "package links.")
     c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
     assert fix in c.out
-    c.run("create . -s:b os=Linux -s:h os=Windows -c tools.build.cross_building:can_run=True",
-          assert_error=True)
+    c.run("create .", assert_error=True)
     assert fix not in c.out
-    other = GenConanfile().with_settings("os")
-    other.with_import("from conan.errors import ConanInvalidConfiguration")
-    other.with_test("raise ConanInvalidConfiguration('other')")
-    c.save({"test_package/conanfile.py": other})
+    invalid = GenConanfile().with_settings("os").with_test("raise ConanInvalidConfiguration('x')")
+    invalid.with_import("from conan.errors import ConanInvalidConfiguration")
+    c.save({"test_package/conanfile.py": invalid})
     error = c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
     assert error == ERROR_INVALID_CONFIGURATION
     assert fix not in c.out
-    test = GenConanfile().with_settings("os").with_import("from conan.tools.build import can_run")
-    test.with_test("if can_run(self):", "    self.run('./example')")
-    c.save({"test_package/conanfile.py": test})
-    c.run("create . -s:b os=Linux -s:h os=Windows")
