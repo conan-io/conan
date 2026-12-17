@@ -101,7 +101,6 @@ jobs:
       # same time, so they go one after the other. This starts after setup-python because the
       # Python installer also uses Windows Installer, which allows a single installation at a time
       - name: Start Visual Studio installations in the background
-        if: false  # TODO: Temporary, check if the VS 2017 build tools break the SDK selection, remove
         run: |
           $script = "$env:RUNNER_TEMP\install_vs.ps1"
           Set-Content -Path $script -Value @'
@@ -118,11 +117,11 @@ jobs:
             }
           }
           Invoke-WebRequest -Uri "https://aka.ms/vs/15/release/vs_buildtools.exe" -OutFile "$PSScriptRoot\vs_buildtools15.exe"
+          # TODO: Temporary bisect round 1, Windows81SDK component removed from the list below, restore if it is not the cause
           Start-Process -FilePath "$PSScriptRoot\vs_buildtools15.exe" -ArgumentList `
               "--quiet",  "--wait", "--norestart", "--nocache", `
               "--add", "Microsoft.VisualStudio.Component.VCTools", `
               "--add", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", `
-              "--add", "Microsoft.VisualStudio.Component.Windows81SDK", `
               "--add", "Microsoft.VisualStudio.Component.Windows10SDK", `
               "--add", "Microsoft.VisualStudio.ComponentGroup.NativeDesktop.Core", `
               "--add", "Microsoft.Component.MSBuild", `
@@ -270,7 +269,6 @@ jobs:
           }
 
       - name: Wait for Visual Studio installations
-        if: false  # TODO: Temporary, see "Start Visual Studio installations", remove
         run: |
           Get-Process -Id $env:VS_INSTALL_PID -ErrorAction SilentlyContinue | Wait-Process -Timeout 1800
           Get-Content "$env:RUNNER_TEMP\install_vs.log"
