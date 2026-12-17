@@ -37,7 +37,7 @@ def _check_arm64ec_dumpbin(out):
 @pytest.mark.tool("cmake", "4.4")
 @pytest.mark.tool("ninja")
 @pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
-@pytest.mark.parametrize("generator", ["Visual Studio 18 2026", "Ninja", "NMake Makefiles"])
+@pytest.mark.parametrize("generator", ["Ninja", "NMake Makefiles", "Visual Studio 18 2026"])
 def test_cmake_arm64ec_generators(generator):
     """ A static C library, a C++ DLL and a C executable, built for arm64ec with every CMake
     generator, and with all linker warnings (LNK4044 for unknown options) as errors.
@@ -62,7 +62,25 @@ def test_cmake_arm64ec_generators(generator):
 
             def build(self):
                 cmake = CMake(self)
-                cmake.configure()
+                try:
+                    cmake.configure()
+                except Exception:
+                    # TODO: Temporary CI diagnostics, remove
+                    import glob
+                    import os
+                    sdk_include = r"C:\\Program Files (x86)\\Windows Kits\\10\\Include"
+                    sdk_lib = r"C:\\Program Files (x86)\\Windows Kits\\10\\Lib"
+                    for folder in (sdk_include, sdk_lib, r"C:\\Program Files (x86)\\Windows Kits"):
+                        listing = os.listdir(folder) if os.path.isdir(folder) else "NOT FOUND"
+                        self.output.error(f"DIAG {folder}: {listing}")
+                    for key in (r"HKLM\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots",
+                                r"HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows Kits\\Installed Roots"):
+                        self.run(f'reg query "{key}"', ignore_errors=True)
+                    logs = glob.glob("CMakeFiles/CMake*.log") + glob.glob("CMakeFiles/CMake*.yaml")
+                    for log in logs:
+                        with open(log, errors="replace") as f:
+                            self.output.error(f"DIAG {log}:\\n{f.read()[-8000:]}")
+                    raise
                 cmake.build()
                 visual = "Visual" in self.conf.get("tools.cmake.cmaketoolchain:generator")
                 folder = "Release/" if visual else ""
