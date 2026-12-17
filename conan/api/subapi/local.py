@@ -6,7 +6,7 @@ from conan.internal.methods import run_build_method, run_source_method
 from conan.internal.graph.graph import CONTEXT_HOST
 from conan.internal.graph.profile_node_definer import initialize_conanfile_profile
 from conan.internal.errors import conanfile_exception_formatter
-from conan.errors import ConanException, ConanInvalidConfiguration
+from conan.errors import ConanException
 from conan.api.model import RecipeReference, Remote
 from conan.internal.util.files import chdir
 from conan.tools.build import can_run
@@ -189,7 +189,8 @@ class LocalAPI:
                 with chdir(conanfile.build_folder):
                     conanfile.test()
         except ConanException as e:
-            if isinstance(e, ConanInvalidConfiguration) or can_run(conanfile):
+            # Other types, like ConanInvalidConfiguration, keep their type and exit code
+            if type(e) is not ConanException or can_run(conanfile):
                 raise
             raise ConanException(f"{e}\nWhen cross-building, the build machine might not be able "
                                  "to run executables built for the host. If that is why test() "
