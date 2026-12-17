@@ -194,10 +194,11 @@ class LocalAPI:
             # like a ConanInvalidConfiguration, keep their type
             if type(e.__context__) is not ConanException or can_run(conanfile):
                 raise
-            raise ConanException(f"{e}\nWhen cross-building, test() cannot run executables built "
-                                 "for the host. Guard those runs with 'if can_run(self):' "
-                                 "(from conan.tools.build import can_run), so test_package still "
-                                 "checks that the package links.") from e
+            raise ConanException(f"{e}\nWhen cross-building, the build machine might not be able "
+                                 "to run executables built for the host. If that is why test() "
+                                 "failed, guard those runs with 'if can_run(self):' (from "
+                                 "conan.tools.build import can_run), so test_package still checks "
+                                 "that the package links.") from e
 
     def inspect(self, conanfile_path, remotes, lockfile, name=None, version=None, user=None,
                 channel=None):

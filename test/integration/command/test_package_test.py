@@ -445,9 +445,10 @@ def test_test_package_cross_building_fix():
     c.save({"conanfile.py": GenConanfile("hello", "1.0").with_settings("os"),
             "test_package/conanfile.py": GenConanfile().with_settings("os")
                                                        .with_test("self.run('./example')")})
-    fix = ("When cross-building, test() cannot run executables built for the host. Guard those "
-           "runs with 'if can_run(self):' (from conan.tools.build import can_run), so "
-           "test_package still checks that the package links.")
+    fix = ("When cross-building, the build machine might not be able to run executables built for "
+           "the host. If that is why test() failed, guard those runs with 'if can_run(self):' "
+           "(from conan.tools.build import can_run), so test_package still checks that the "
+           "package links.")
     c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
     assert fix in c.out
     c.run("create . -s:b os=Linux -s:h os=Windows -c tools.build.cross_building:can_run=True",
