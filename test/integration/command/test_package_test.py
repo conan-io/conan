@@ -3,6 +3,7 @@ import os
 import textwrap
 
 from conan.api.model import RecipeReference
+from conan.cli.exit_codes import ERROR_INVALID_CONFIGURATION
 from conan.internal.paths import CONANFILE
 from conan.test.utils.tools import NO_SETTINGS_PACKAGE_ID, TestClient, GenConanfile
 from conan.internal.util.files import load
@@ -437,3 +438,24 @@ def test_test_binary_missing():
     c.run("export cmake")
     c.run("export dep")
     c.run("test dep/test_package dep/0.1 --build=missing")
+
+
+def test_test_package_cross_building_fix():
+    c = TestClient()
+    c.save({"conanfile.py": GenConanfile("hello", "1.0"),
+            "test_package/conanfile.py": GenConanfile().with_settings("os")
+                                                       .with_test("self.run('./example')")})
+    fix = ("When cross-building, the build machine might not be able to run executables built for "
+           "the host. If that is why test() failed, guard those runs with 'if can_run(self):' "
+           "(from conan.tools.build import can_run), so test_package still checks that the "
+           "package links.")
+    c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
+    assert fix in c.out
+    c.run("create .", assert_error=True)
+    assert fix not in c.out
+    invalid = GenConanfile().with_settings("os").with_test("raise ConanInvalidConfiguration('x')")
+    invalid.with_import("from conan.errors import ConanInvalidConfiguration")
+    c.save({"test_package/conanfile.py": invalid})
+    error = c.run("create . -s:b os=Linux -s:h os=Windows", assert_error=True)
+    assert error == ERROR_INVALID_CONFIGURATION
+    assert fix not in c.out

@@ -29,7 +29,13 @@ class TestConflictDiamondTest:
         c.run("create engine")
         c.run("create ai")
         c.run("install game", assert_error=True)
-        assert "Version conflict: Conflict between math/1.0.1 and math/1.0 in the graph" in c.out
+        assert ("ERROR: Version conflict: Conflict between math/1.0.1 and math/1.0 in the graph.\n"
+                "Conflict originates from ai/1.0\n\n"
+                "To fix it, update the requirements so they point to the same version. For "
+                "temporary workarounds, like override=True or force=True in the consumer, see "
+                "https://docs.conan.io/2/tutorial/versioning/conflicts.html\n"
+                "Run 'conan graph info ... --format=html > graph.html' and open 'graph.html' to "
+                "inspect the conflict graphically.\n") in c.out
         # This shouldnt error, so we are able to diagnose our dependency graph
         # The UX still need to be improved, but this is start
         c.run("graph info game --filter=requires", assert_error=True)

@@ -9,6 +9,7 @@ from conan.internal.errors import conanfile_exception_formatter
 from conan.errors import ConanException
 from conan.api.model import RecipeReference, Remote
 from conan.internal.util.files import chdir
+from conan.tools.build import can_run
 
 
 class LocalAPI:
@@ -36,10 +37,14 @@ class LocalAPI:
 
         if os.path.isdir(path):  # Can be a folder
             path_py = os.path.join(path, "conanfile.py")
+            path_txt = os.path.join(path, "conanfile.txt")
             if py:
+                if not os.path.isfile(path_py) and os.path.isfile(path_txt):
+                    raise ConanException(f"A conanfile.py is needed, {path_txt} is not "
+                                         "acceptable. A conanfile.txt only works with consumer commands "
+                                         "like 'conan install'.")
                 path = path_py
             else:
-                path_txt = os.path.join(path, "conanfile.txt")
                 if os.path.isfile(path_py) and os.path.isfile(path_txt):
                     raise ConanException("Ambiguous command, both conanfile.py and "
                                          "conanfile.txt exist")
@@ -179,9 +184,19 @@ class LocalAPI:
           method to be called. This ``conanfile`` object must have all of its dependencies computed
           and installed in the current Conan package cache to work.
         """
-        with conanfile_exception_formatter(conanfile, "test"):
-            with chdir(conanfile.build_folder):
-                conanfile.test()
+        try:
+            with conanfile_exception_formatter(conanfile, "test"):
+                with chdir(conanfile.build_folder):
+                    conanfile.test()
+        except ConanException as e:
+            # Other types, like ConanInvalidConfiguration, keep their type and exit code
+            if type(e) is not ConanException or can_run(conanfile):
+                raise
+            raise ConanException(f"{e}\nWhen cross-building, the build machine might not be able "
+                                 "to run executables built for the host. If that is why test() "
+                                 "failed, guard those runs with 'if can_run(self):' (from "
+                                 "conan.tools.build import can_run), so test_package still checks "
+                                 "that the package links.") from e
 
     def inspect(self, conanfile_path, remotes, lockfile, name=None, version=None, user=None,
                 channel=None):
