@@ -105,8 +105,9 @@ def test_conanfile_txt_strict(requires):
     kind = "build_requires" if requires == "tool_requires" else "requires"
     lock = os.path.join(client.current_folder, "consumer", "conan.lock")
     assert (f"Requirement 'pkg/[>1.0]@user/testing' not in lockfile '{kind}'\n"
-            "To add it and keep the other locked versions, run the command again with "
-            f"--lockfile-partial --lockfile-out=\"{lock}\"\n") in client.out
+            "To add it and keep the other locked versions, pass --lockfile-partial "
+            f"--lockfile-out=\"{lock}\" to a command that updates lockfiles, such as "
+            "'conan install' or 'conan lock create'.\n") in client.out
 
     client.run("install consumer/conanfile.txt --lockfile-partial")
     assert "pkg/1.2@user/testing" in client.out

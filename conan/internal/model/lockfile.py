@@ -395,8 +395,9 @@ class Lockfile:
     def _not_locked(self, ref, kind):
         msg = f"Requirement '{ref}' not in lockfile '{kind}'"
         if self.path:
-            msg += ("\nTo add it and keep the other locked versions, run the command again with "
-                    f"--lockfile-partial --lockfile-out=\"{self.path}\"")
+            msg += ("\nTo add it and keep the other locked versions, pass --lockfile-partial "
+                    f"--lockfile-out=\"{self.path}\" to a command that updates lockfiles, such as "
+                    "'conan install' or 'conan lock create'.")
         return ConanException(msg)
 
     def resolve_locked_pyrequires(self, require, resolve_prereleases=None):

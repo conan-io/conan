@@ -454,7 +454,6 @@ def test_test_package_cross_building_fix():
     c.run("create . -s:b os=Linux -s:h os=Windows -c tools.build.cross_building:can_run=True",
           assert_error=True)
     assert fix not in c.out
-    # Other errors in test() don't come from running a host executable
     other = GenConanfile().with_settings("os")
     other.with_import("from conan.errors import ConanInvalidConfiguration")
     other.with_test("raise ConanInvalidConfiguration('other')")
