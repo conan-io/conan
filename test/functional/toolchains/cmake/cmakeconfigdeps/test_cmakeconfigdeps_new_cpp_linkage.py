@@ -115,6 +115,113 @@ def test_cxx_only_project_links_c_library():
     assert "hello: Release!" in c.out
 
 
+
+@pytest.mark.tool("cmake")
+def test_c_only_project_links_shared_cxx_library():
+    c = TestClient()
+    cpplib_h = textwrap.dedent("""
+        #pragma once
+        #ifdef _WIN32
+          #define CPPLIB_EXPORT __declspec(dllexport)
+        #else
+          #define CPPLIB_EXPORT
+        #endif
+        #ifdef __cplusplus
+        extern "C" {
+        #endif
+        CPPLIB_EXPORT int cpplib(void);
+        #ifdef __cplusplus
+        }
+        #endif
+        """)
+    cpplib_cpp = textwrap.dedent("""
+        #include "cpplib.h"
+        #include <string>
+        int cpplib(void) { return (int)std::string("hello").size(); }
+        """)
+    cpplib_cmake = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(cpplib CXX)
+        add_library(cpplib SHARED src/cpplib.cpp)
+        set_target_properties(cpplib PROPERTIES PUBLIC_HEADER src/cpplib.h)
+        install(TARGETS cpplib)
+        """)
+    cpplib_conanfile = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMake, cmake_layout
+
+        class CppLib(ConanFile):
+            name = "cpplib"
+            version = "0.1"
+            settings = "os", "compiler", "build_type", "arch"
+            package_type = "shared-library"
+            generators = "CMakeToolchain"
+            exports_sources = "CMakeLists.txt", "src/*"
+            languages = "C++"
+
+            def layout(self):
+                cmake_layout(self)
+
+            def build(self):
+                cmake = CMake(self)
+                cmake.configure()
+                cmake.build()
+
+            def package(self):
+                cmake = CMake(self)
+                cmake.install()
+
+            def package_info(self):
+                self.cpp_info.libs = ["cpplib"]
+        """)
+    consumer_cmake = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(myapp C)
+        find_package(cpplib CONFIG REQUIRED)
+        add_executable(app main.c)
+        target_link_libraries(app PRIVATE cpplib::cpplib)
+        """)
+    main_c = textwrap.dedent("""
+        #include <stdio.h>
+        #include "cpplib.h"
+        int main(void) {
+            printf("cpplib result: %d\\n", cpplib());
+            return 0;
+        }
+        """)
+    consumer_conanfile = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.cmake import CMake, cmake_layout
+
+        class Recipe(ConanFile):
+            settings = "os", "compiler", "build_type", "arch"
+            package_type = "application"
+            generators = "CMakeToolchain", "CMakeConfigDeps"
+            requires = "cpplib/0.1"
+
+            def layout(self):
+                cmake_layout(self)
+
+            def build(self):
+                cmake = CMake(self)
+                cmake.configure()
+                cmake.build()
+                self.run(os.path.join(self.cpp.build.bindir, "app"), env="conanrun")
+        """)
+    c.save({"cpplib/conanfile.py": cpplib_conanfile,
+            "cpplib/CMakeLists.txt": cpplib_cmake,
+            "cpplib/src/cpplib.h": cpplib_h,
+            "cpplib/src/cpplib.cpp": cpplib_cpp,
+            "consumer/conanfile.py": consumer_conanfile,
+            "consumer/CMakeLists.txt": consumer_cmake,
+            "consumer/main.c": main_c})
+    c.run("create cpplib")
+    c.run("build consumer")
+    assert "has CXX linkage" not in c.out
+    assert "cpplib result: 5" in c.out
+
+
 @pytest.mark.skipif(platform.system() == "Windows", reason="Windows doesn't fail to link")
 def test_auto_cppstd(matrix_c_interface_client):
     c = matrix_c_interface_client
