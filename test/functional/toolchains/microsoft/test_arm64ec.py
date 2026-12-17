@@ -62,32 +62,7 @@ def test_cmake_arm64ec_generators(generator):
 
             def build(self):
                 cmake = CMake(self)
-                try:
-                    cmake.configure()
-                except Exception:
-                    # TODO: Temporary CI diagnostics, remove
-                    import glob
-                    import os
-                    kits = r"C:\\Program Files (x86)\\Windows Kits\\10"
-                    sdk = os.path.join(kits, "Include", "10.0.26100.0")
-                    for path in (os.path.join(sdk, "um", "windows.h"),
-                                 os.path.join(sdk, "ucrt", "stdlib.h"),
-                                 os.path.join(kits, "Lib", "10.0.26100.0", "um", "arm64")):
-                        self.output.error(f"DIAG exists {path}: {os.path.exists(path)}")
-                    um = os.path.join(sdk, "um")
-                    self.output.error(f"DIAG {um}: {os.listdir(um)[:15] if os.path.isdir(um) else None}")
-                    for var in ("CMAKE_WINDOWS_KITS_10_DIR", "WindowsSDKVersion", "WindowsSdkDir",
-                                "CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION", "VSINSTALLDIR"):
-                        self.output.error(f"DIAG env {var}={os.environ.get(var)}")
-                    self.run("ver", ignore_errors=True)
-                    for log in glob.glob("CMakeFiles/CMake*.yaml") + glob.glob("CMakeFiles/CMake*.log"):
-                        with open(log, errors="replace") as f:
-                            lines = f.read().splitlines()
-                        keep = [l for l in lines if any(
-                            k in l for k in ("rror", "MSB", "CompilerId", "SDK", "SYSTEM_VERSION",
-                                             "msbuild", "MSBuild", "PLATFORM"))]
-                        self.output.error(f"DIAG {log}:\\n" + "\\n".join(keep[:80]))
-                    raise
+                cmake.configure()
                 cmake.build()
                 visual = "Visual" in self.conf.get("tools.cmake.cmaketoolchain:generator")
                 folder = "Release/" if visual else ""
@@ -130,8 +105,6 @@ def test_cmake_arm64ec_generators(generator):
                  "hello.c": hello_c,
                  "world.cpp": world_cpp,
                  "main.c": main_c})
-    # TODO: Temporary, the SDK pin "-c tools.microsoft:winsdk_version=10.0.26100.0" for the VS
-    #  generator was removed to get the CI diagnostics, it was needed to pass in the CI runner
     client.run(f'build . -s arch=arm64ec -s compiler.version=195 '
                f'-c tools.cmake.cmaketoolchain:generator="{generator}" '
                f'-c tools.build:sharedlinkflags="[\'/WX\']" '

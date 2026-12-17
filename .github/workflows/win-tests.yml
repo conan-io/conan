@@ -116,7 +116,8 @@ jobs:
             }
           }
           Invoke-WebRequest -Uri "https://aka.ms/vs/15/release/vs_buildtools.exe" -OutFile "$PSScriptRoot\vs_buildtools15.exe"
-          # TODO: Temporary bisect round 1, Windows81SDK component removed from the list below, restore if it is not the cause
+          # The Windows 8.1 SDK is not installed on purpose, with it CMake selects it for the
+          # Visual Studio 2026 generator and the ARM64EC platform cannot link (softintrin.lib)
           Start-Process -FilePath "$PSScriptRoot\vs_buildtools15.exe" -ArgumentList `
               "--quiet",  "--wait", "--norestart", "--nocache", `
               "--add", "Microsoft.VisualStudio.Component.VCTools", `
