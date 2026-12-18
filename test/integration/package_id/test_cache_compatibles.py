@@ -445,8 +445,9 @@ class TestDefaultCompat:
         assert re.search(r"mylib/1.0: Main binary package '\w+' missing", c.out)
         assert f"Found compatible package '{package_id1}'" in c.out
 
-    def test_msvc_195_fallback(self):
+    def test_conancenter_msvc_195_fallback(self):
         c = TestClient()
+        c.save_home({"global.conf": "core.graph:compatibility_plugin=conancenter"})
         c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
                 "windows": "[settings]\nos=Windows\ncompiler=msvc\ncompiler.runtime=dynamic"})
         c.run("create . -pr:a=windows -s compiler.version=194")
@@ -454,8 +455,9 @@ class TestDefaultCompat:
         c.run("install --requires=mylib/1.0 -pr:a=windows -s compiler.version=195")
         assert f"Found compatible package '{package_id}'" in c.out
 
-    def test_apple_clang_older_versions_fallback(self):
+    def test_conancenter_apple_clang_fallback(self):
         c = TestClient()
+        c.save_home({"global.conf": "core.graph:compatibility_plugin=conancenter"})
         c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
                 "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"})
         c.run("create . -pr:a=macos -s compiler.version=13")

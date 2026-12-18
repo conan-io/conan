@@ -30,7 +30,8 @@ class GraphBinariesAnalyzer:
         # These are the nodes with pref (not including PREV) that have been evaluated
         self._evaluated = {}  # {pref: [nodes]}
         compat_folder = HomePaths(home_folder).compatibility_plugin_path
-        self._compatibility = BinaryCompatibility(compat_folder, hook_manager)
+        compat_plugin = global_conf.get("core.graph:compatibility_plugin")
+        self._compatibility = BinaryCompatibility(compat_folder, hook_manager, compat_plugin)
         unknown_mode = global_conf.get("core.package_id:default_unknown_mode", default="semver_mode")
         non_embed = global_conf.get("core.package_id:default_non_embed_mode", default="minor_mode")
         # recipe_revision_mode already takes into account the package_id
