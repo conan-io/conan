@@ -1195,6 +1195,48 @@ def test_libs_no_components_multilib_component(requires):
     assert "# Requirement matrix::_common -> base::base (Full link: True)" in matrix_targets
 
 
+@pytest.mark.parametrize("mid_type, components, link", [
+    ("static-library", False, True),
+    ("static-library", True, True),
+    ("header-library", False, True),
+    ("shared-library", False, False),
+])
+def test_header_lib_dependency_link(mid_type, components, link):
+    """
+    https://github.com/conan-io/conan/issues/20648
+    """
+    tc = TestClient()
+    base = GenConanfile("base", "1.0").with_package_type("static-library")
+    hdr = (GenConanfile("hdr", "1.0").with_package_type("header-library")
+           .with_requires("base/1.0"))
+    mid = textwrap.dedent(f"""
+        from conan import ConanFile
+        class Mid(ConanFile):
+            name = "mid"
+            version = "1.0"
+            package_type = "{mid_type}"
+            requires = "hdr/1.0"
+            def package_info(self):
+                if {components}:
+                    self.cpp_info.components["core"].type = "{mid_type}"
+                    self.cpp_info.components["core"].requires = ["hdr::hdr"]
+                else:
+                    self.cpp_info.type = "{mid_type}"
+        """)
+    tc.save({"base/conanfile.py": base,
+             "hdr/conanfile.py": hdr,
+             "mid/conanfile.py": mid})
+    tc.run("create base")
+    tc.run("create hdr")
+    tc.run("create mid")
+    tc.run("install --requires=mid/1.0 --requires=hdr/1.0 -g CMakeConfigDeps")
+    mid_targets = tc.load("mid-Targets-release.cmake")
+    target = "mid::core" if components else "mid::mid"
+    assert f"# Requirement {target} -> hdr::hdr (Full link: {link})" in mid_targets
+    hdr_targets = tc.load("hdr-Targets-release.cmake")
+    assert "# Requirement hdr::hdr -> base::base (Full link: True)" in hdr_targets
+
+
 def test_implib_location_explicit_extension():
     """
     https://github.com/conan-io/conan/issues/20054
