@@ -891,6 +891,81 @@ class TestPropertiesBuildContext:
         assert 'set(MyZlibName_VERSION_STRING "1.3.1")' in config
 
 
+class TestBuildContextFindDependency:
+    """ The build context only generates files for the direct tool_requires, and no library
+    targets, so its targets files must not find_dependency() the transitive dependencies
+    """
+    @pytest.fixture()
+    def client(self):
+        c = TestClient()
+        zl = textwrap.dedent("""
+            from conan import ConanFile
+            class Zl(ConanFile):
+                name = "zl"
+                version = "0.1"
+                package_type = "shared-library"
+                def package_info(self):
+                    self.cpp_info.libs = ["zl"]
+                    self.cpp_info.type = "shared-library"
+                    self.cpp_info.location = "lib/libzl.so"
+            """)
+        proto = textwrap.dedent("""
+            from conan import ConanFile
+            class Proto(ConanFile):
+                name = "proto"
+                version = "0.1"
+                package_type = "static-library"
+                requires = "zl/0.1"
+                def package_info(self):
+                    self.cpp_info.set_property("cmake_extra_dependencies", ["MyExtra"])
+                    self.cpp_info.components["libproto"].libs = ["proto"]
+                    self.cpp_info.components["libproto"].type = "static-library"
+                    self.cpp_info.components["libproto"].location = "lib/libproto.a"
+                    self.cpp_info.components["libproto"].requires = ["zl::zl"]
+                    self.cpp_info.components["protoc"].exe = "protoc"
+                    self.cpp_info.components["protoc"].location = "bin/protoc"
+            """)
+        c.save({"zl/conanfile.py": zl, "proto/conanfile.py": proto})
+        c.run("create zl")
+        c.run("create proto")
+        return c
+
+    def test_tool_requires_shared_transitive(self, client):
+        c = client
+        c.run("install --tool-requires=proto/0.1 -g CMakeConfigDeps")
+        assert not os.path.exists(os.path.join(c.current_folder, "zl-config.cmake"))
+        build_targets = c.load("proto-TargetsBuild-release.cmake")
+        assert "find_dependency(zl" not in build_targets
+        assert "find_dependency(MyExtra REQUIRED )" in build_targets
+        assert "add_executable(proto::protoc IMPORTED)" in build_targets
+
+    def test_requires_and_tool_requires(self, client):
+        c = client
+        c.run("install --requires=proto/0.1 --tool-requires=proto/0.1 -g CMakeConfigDeps")
+        host_targets = c.load("proto-Targets-release.cmake")
+        assert "find_dependency(zl REQUIRED CONFIG)" in host_targets
+        assert "find_dependency(MyExtra REQUIRED )" in host_targets
+        build_targets = c.load("proto-TargetsBuild-release.cmake")
+        assert "find_dependency(zl" not in build_targets
+        assert "find_dependency(MyExtra REQUIRED )" in build_targets
+
+    def test_tool_built_in_build_context(self, client):
+        """ It is the build requirement trait what removes the find_dependency(), not the build
+        context: a tool being built in the build context still needs them for its requires
+        """
+        c = client
+        c.save({"tool/conanfile.py": GenConanfile("tool", "0.1").with_settings("build_type")
+                                                                .with_requires("proto/0.1")})
+        c.run("install tool --build-require -g CMakeConfigDeps")
+        host_targets = c.load("tool/proto-Targets-release.cmake")
+        assert "find_dependency(zl REQUIRED CONFIG)" in host_targets
+        assert "find_dependency(MyExtra REQUIRED )" in host_targets
+        zl_targets = c.load("tool/zl-Targets-release.cmake")
+        assert "add_library(zl::zl SHARED IMPORTED)" in zl_targets
+        assert not os.path.exists(os.path.join(c.current_folder, "tool",
+                                               "proto-TargetsBuild-release.cmake"))
+
+
 def test_cmake_prefix_path_fallback():
     # The folder with the config files is also added to CMAKE_PREFIX_PATH, only once
     tc = TestClient()

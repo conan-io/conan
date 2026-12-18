@@ -1236,6 +1236,68 @@ def test_build_modules_custom_script(tool_requires):
 
 
 @pytest.mark.tool("cmake")
+def test_tool_requires_transitive_shared_dependency():
+    """
+    The shared dependency of a tool_requires is propagated to the build context, but no config
+    file is generated for it, so find_package() of the tool must not try to find it
+    """
+    c = TestClient()
+    zl = textwrap.dedent("""
+        from conan import ConanFile
+        class Zl(ConanFile):
+            name = "zl"
+            version = "0.1"
+            package_type = "shared-library"
+            def package_info(self):
+                self.cpp_info.libs = ["zl"]
+                self.cpp_info.type = "shared-library"
+                self.cpp_info.location = "lib/libzl.so"
+        """)
+    proto = textwrap.dedent("""
+        from conan import ConanFile
+        class Proto(ConanFile):
+            name = "proto"
+            version = "0.1"
+            package_type = "static-library"
+            requires = "zl/0.1"
+            def package_info(self):
+                self.cpp_info.components["libproto"].libs = ["proto"]
+                self.cpp_info.components["libproto"].type = "static-library"
+                self.cpp_info.components["libproto"].location = "lib/libproto.a"
+                self.cpp_info.components["libproto"].requires = ["zl::zl"]
+                self.cpp_info.components["protoc"].exe = "protoc"
+                self.cpp_info.components["protoc"].location = "bin/protoc"
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMake
+
+        class Conan(ConanFile):
+            settings = "os", "compiler", "build_type", "arch"
+            generators = "CMakeToolchain", "CMakeConfigDeps"
+            tool_requires = "proto/0.1"
+
+            def build(self):
+                cmake = CMake(self)
+                cmake.configure()
+        """)
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(app NONE)
+        find_package(proto CONFIG REQUIRED)
+        if(TARGET proto::protoc)
+            message(STATUS "Tool target proto::protoc found")
+        endif()
+        """)
+    c.save({"zl/conanfile.py": zl, "proto/conanfile.py": proto,
+            "app/conanfile.py": consumer, "app/CMakeLists.txt": cmakelists})
+    c.run("create zl")
+    c.run("create proto")
+    c.run("build app")
+    assert "Tool target proto::protoc found" in c.out
+
+
+@pytest.mark.tool("cmake")
 class TestProtobuf:
 
     @pytest.fixture()
