@@ -1,10 +1,4 @@
-import json
-import os
-
 from conan import conan_version
-from conan.internal.paths import (CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_SUBFOLDER,
-                                  CYCLONEDX_EXTRA_INFO_FILE)
-from conan.internal.util.files import load
 
 
 def cyclonedx_1_4(conanfile, name=None, add_build=False, add_tests=False, extra_info=None,
@@ -259,25 +253,15 @@ def _match_keys(node):
             purl, _calculate_bomref(node))
 
 
-def _annotations(node):
-    metadata_folder = node.conanfile.recipe_metadata_folder  # None for platform_requires
-    if not metadata_folder:
-        return {}
-    path = os.path.join(metadata_folder, CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_SUBFOLDER,
-                        CYCLONEDX_EXTRA_INFO_FILE)
-    if not os.path.isfile(path):
-        return {}
-    return json.loads(load(path))
-
-
 def _annotation_extra_info(node):
-    return _annotations(node).get("extra_info", {})
+    return node.conanfile.annotations.get("cyclonedx", {}).get("extra_info", {})
 
 
 def _annotation_deps(node):
     return [{"type": "library",
              "bom-ref": dep.get("purl") or f"pkg:generic/{dep['name']}@{dep['version']}",
-             **dep} for dep in _annotations(node).get("dependencies", [])]
+             **dep} for dep in node.conanfile.annotations.get("cyclonedx", {})
+            .get("dependencies", [])]
 
 
 def _annotation_deps_by_ref(nodes):

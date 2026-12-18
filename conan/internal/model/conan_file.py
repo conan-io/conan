@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -12,6 +13,8 @@ from conan.internal.model.layout import Folders, Infos, Layouts
 from conan.internal.model.options import Options
 from conan.internal.model.requires import Requirements
 from conan.internal.model.settings import Settings
+from conan.internal.paths import CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_FILE
+from conan.internal.util.files import load
 
 
 class ConanFile:
@@ -124,6 +127,7 @@ class ConanFile:
             self.provides = [self.provides]
 
         self._conan_dependencies = None
+        self._conan_annotations = None
 
         if not hasattr(self, "virtualbuildenv"):  # Allow the user to override it with True or False
             self.virtualbuildenv = True
@@ -324,6 +328,20 @@ class ConanFile:
     @property
     def package_metadata_folder(self):
         return self.folders.package_metadata_folder
+
+    @property
+    def annotations(self):
+        """
+        (Experimental) The annotations of this recipe, a dict with a key per tool, like
+        "cyclonedx" for the SBOM, with all its info. Conan loads it from the file
+        ``metadata/.conan/annotations`` (``{}`` if there is none), the recipe can modify it,
+        for example in ``configure()`` depending on the options.
+        """
+        if self._conan_annotations is None:
+            folder = self.recipe_metadata_folder  # None for platform_requires
+            path = folder and os.path.join(folder, CONAN_METADATA_SUBFOLDER, CONAN_ANNOTATIONS_FILE)
+            self._conan_annotations = json.loads(load(path)) if path and os.path.isfile(path) else {}
+        return self._conan_annotations
 
     @property
     def build_path(self) -> Path:
