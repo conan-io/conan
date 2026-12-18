@@ -313,7 +313,7 @@ class GraphBinariesAnalyzer:
             if compatibles:
                 self._compatible_find_existing_binaries(node, compatibles, remotes, update)
 
-        if (node.binary == BINARY_MISSING
+        if (node.binary == BINARY_MISSING and any(r.name == "conancenter" for r in remotes)
                 and not node.conanfile.conf.get("tools.graph:compatibility_plugin")):
             self._suggest_conancenter = True
 
@@ -519,7 +519,7 @@ class GraphBinariesAnalyzer:
              .info(" conf\n    and get improved performance when querying multiple "
                    "compatible binaries in remotes.\n"))
 
-        if self._suggest_conancenter and any(r.name == "conancenter" for r in remotes):
+        if self._suggest_conancenter:
             ConanOutput().info("\nSome missing binaries may exist in ConanCenter for older apple-clang "
                                "or msvc versions.\n    To use them, pass -c:a "
                                "tools.graph:compatibility_plugin=conancenter or add that conf to "
