@@ -161,6 +161,10 @@ class RecipeReference:
             raise ConanException(f"Invalid package user '{self.user}'")
         if self.channel and validation_pattern.match(self.channel) is None:
             raise ConanException(f"Invalid package channel '{self.channel}'")
+        # Revisions can be user-defined too (platform_requires, replace_requires), so only the
+        # empty revision and the reference separators are rejected
+        if self.revision is not None and re.match(r"^[^\s/#:@%]+\Z", self.revision) is None:
+            raise ConanException(f"Invalid recipe revision '{self.revision}' in '{repr(self)}'")
 
         # Warn if they use .+ in the name/user/channel, as it can be problematic for generators
         pattern = re.compile(r'[.+]')

@@ -1,4 +1,5 @@
 import json
+import os
 import textwrap
 
 import pytest
@@ -224,6 +225,26 @@ def test_lock_add_error():
     c = TestClient()
     c.run(f"lock add --requires=math/1.0:pid1", assert_error=True)
     assert "ERROR: Invalid recipe reference 'math/1.0:pid1' is a package reference" in c.out
+
+
+@pytest.mark.parametrize("rev", ["", "invalid/rev"])
+def test_lock_add_invalid_revision(rev):
+    # https://github.com/conan-io/conan/issues/20658
+    c = TestClient()
+    c.run(f'lock add --requires="pkg/1.0#{rev}"', assert_error=True)
+    assert f"ERROR: Invalid recipe revision '{rev}' in 'pkg/1.0#{rev}'" in c.out
+    assert not os.path.exists(os.path.join(c.current_folder, "conan.lock"))
+
+
+def test_lock_add_empty_revision_not_written():
+    # The CI scenario of the issue: conan lock add --requires="pkg/1.0#${REV}" with REV unset
+    # must fail early, instead of writing "pkg/1.0#" and breaking later "conan install"
+    c = TestClient()
+    c.run('lock add --requires="pkg/1.0#" --lockfile-out=conan.lock', assert_error=True)
+    assert "Invalid recipe revision '' in 'pkg/1.0#'" in c.out
+    assert not os.path.exists(os.path.join(c.current_folder, "conan.lock"))
+    c.run('install --requires=pkg/1.0', assert_error=True)
+    assert "AssertionError" not in c.out
 
 
 class TestLockRemove:
