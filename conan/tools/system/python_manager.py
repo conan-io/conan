@@ -109,16 +109,10 @@ class PyEnv:
         env.prepend_path("PATH", self.bin_path)
         env.vars(self._conanfile).save_script(self._env_name)
 
-    def run(self, args, env=""):
-        """
-        Run the Python executable of the virtualenv with the given arguments.
+    def run(self, args):
+        return self._conanfile.run(cmd_args_to_string([self.env_exe] + list(args)))
 
-        :param args: list of arguments passed to the Python executable.
-        :param env: environment files to activate, same as in ``conanfile.run()``.
-        """
-        return self._conanfile.run(cmd_args_to_string([self.env_exe] + list(args)), env=env)
-
-    def install(self, packages, pip_args=None, env=""):
+    def install(self, packages, pip_args=None):
         """
         Will try to install the list of pip packages passed as a parameter.
 
@@ -126,10 +120,6 @@ class PyEnv:
         :param pip_args: additional argument list to be passed to the 'pip install' command,
                          e.g.: ['--no-cache-dir', '--index-url', 'https://my.pypi.org/simple'].
                          Defaults to ``None``.
-        :param env: environment files to activate when running pip, same as in
-                    ``conanfile.run()``. By default ``conanbuild``, which does not exist yet while
-                    running ``generate()``. Use e.g. ``env=["conanbuildenv"]`` there to apply the
-                    ``VirtualBuildEnv`` generated in the same ``generate()`` method.
         :return: the return code of the executed pip command.
         """
         args = [self.env_exe, "-m", "pip", "install", "--disable-pip-version-check"]
@@ -140,7 +130,7 @@ class PyEnv:
             args.extend(pip_args)
         args += [f'"{p}"' for p in packages]
         command = " ".join(args)
-        return self._conanfile.run(command, env=env)
+        return self._conanfile.run(command)
 
     def _create_venv(self):
         try:

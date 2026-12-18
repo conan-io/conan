@@ -364,20 +364,21 @@ def test_cmake_toolchain_configure_find_python():
     assert cv["Python_FIND_REGISTRY"] == "NEVER"
 
 
-def test_pyenv_install_uses_buildenv():
+def test_pyenv_install_in_tool_requires_finalize_buildenv():
     # https://github.com/conan-io/conan/issues/20636
-    # PyEnv.install() calls conanfile.run(), so the buildenv must be applied in generate()
-    conanfile = textwrap.dedent("""
+    # PyEnv.install() in the finalize() of a tool_requires, with PIP_INDEX_URL in [buildenv]
+    tool = textwrap.dedent("""
         from conan import ConanFile
-        from conan.tools.env import VirtualBuildEnv
         from conan.tools.system import PyEnv
 
-        class PyenvPackage(ConanFile):
+        class Tool(ConanFile):
+            name = "tool"
+            version = "0.1"
 
-            def generate(self):
-                VirtualBuildEnv(self).generate()
-                pyenv = PyEnv(self)
-                pyenv.install(["conan_nonexistent_pkg_20636"], env=["conanbuildenv"],
+            def finalize(self):
+                # In practice this MUST always use a frozen Python version
+                pyenv = PyEnv(self, folder=self.package_folder)
+                pyenv.install(["conan_nonexistent_pkg_20636"],
                               pip_args=["--retries", "1", "--timeout", "1"])
         """)
     os_name = "Windows" if platform.system() == "Windows" else "Linux"
@@ -389,7 +390,9 @@ def test_pyenv_install_uses_buildenv():
         """)
 
     c = TestClient(path_with_spaces=False)
-    c.save({"conanfile.py": conanfile, "profile": profile})
-    c.run("install . -pr:h=profile -pr:b=profile", assert_error=True)
+    c.save({"tool/conanfile.py": tool, "profile": profile})
+    c.run("export tool")
+    c.run("install --tool-requires=tool/0.1 --build=missing -pr:h=profile -pr:b=profile",
+          assert_error=True)
     # pip reports the unreachable index only if the buildenv PIP_INDEX_URL was applied
-    assert "conan_unreachable_index" in c.out.split("Calling generate() method in recipe")[1]
+    assert "conan_unreachable_index" in c.out.split("Calling finalize()")[1]
