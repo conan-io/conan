@@ -30,7 +30,7 @@ class GraphBinariesAnalyzer:
         # These are the nodes with pref (not including PREV) that have been evaluated
         self._evaluated = {}  # {pref: [nodes]}
         compat_folder = HomePaths(home_folder).compatibility_plugin_path
-        compat_plugin = global_conf.get("core.graph:compatibility_plugin")
+        compat_plugin = global_conf.get("core.graph:compatibility_plugin", choices=("conancenter",))
         self._compatibility = BinaryCompatibility(compat_folder, hook_manager, compat_plugin)
         unknown_mode = global_conf.get("core.package_id:default_unknown_mode", default="semver_mode")
         non_embed = global_conf.get("core.package_id:default_non_embed_mode", default="minor_mode")
@@ -522,8 +522,8 @@ class GraphBinariesAnalyzer:
                    "compatible binaries in remotes.\n"))
 
         if self._suggest_conancenter:
-            ConanOutput().info("\nSome missing binaries may exist in ConanCenter for older apple-clang "
-                               "or msvc versions.\n    To use them, pass -cc "
+            ConanOutput().info("\nSome missing binaries may exist in ConanCenter for older "
+                               "apple-clang or msvc versions.\n    To use them, pass -cc "
                                "core.graph:compatibility_plugin=conancenter or add that conf to "
                                "your global.conf.\n")
 
