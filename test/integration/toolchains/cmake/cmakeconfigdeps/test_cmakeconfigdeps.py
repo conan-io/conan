@@ -175,7 +175,7 @@ def test_cmakeconfigdeps_recipe():
             "app/conanfile.py": conanfile})
     c.run("create dep")
     c.run("install app")
-    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
+    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
 
     # attribute generator
     conanfile = textwrap.dedent("""
@@ -188,7 +188,7 @@ def test_cmakeconfigdeps_recipe():
         """)
     c.save({"app/conanfile.py": conanfile}, clean_first=True)
     c.run("install app")
-    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
+    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
 
     # conanfile.txt
     conanfile = textwrap.dedent("""
@@ -199,7 +199,7 @@ def test_cmakeconfigdeps_recipe():
         """)
     c.save({"app/conanfile.txt": conanfile}, clean_first=True)
     c.run("install app")
-    assert "The 'CMakeConfigDeps' feature is in preview" in c.out
+    assert "WARN: experimental: CMakeConfigDeps is experimental" in c.out
 
 
 def test_system_wrappers():
@@ -891,6 +891,260 @@ class TestPropertiesBuildContext:
         assert 'set(MyZlibName_VERSION_STRING "1.3.1")' in config
 
 
+class TestBuildContextFindDependency:
+    """ The build context only generates files for the direct tool_requires, and no library
+    targets, so its targets files must not find_dependency() the transitive dependencies
+    """
+    @pytest.fixture()
+    def client(self):
+        c = TestClient()
+        zl = textwrap.dedent("""
+            from conan import ConanFile
+            class Zl(ConanFile):
+                name = "zl"
+                version = "0.1"
+                package_type = "shared-library"
+                def package_info(self):
+                    self.cpp_info.libs = ["zl"]
+                    self.cpp_info.type = "shared-library"
+                    self.cpp_info.location = "lib/libzl.so"
+            """)
+        proto = textwrap.dedent("""
+            from conan import ConanFile
+            class Proto(ConanFile):
+                name = "proto"
+                version = "0.1"
+                package_type = "static-library"
+                requires = "zl/0.1"
+                def package_info(self):
+                    self.cpp_info.set_property("cmake_extra_dependencies", ["MyExtra"])
+                    self.cpp_info.components["libproto"].libs = ["proto"]
+                    self.cpp_info.components["libproto"].type = "static-library"
+                    self.cpp_info.components["libproto"].location = "lib/libproto.a"
+                    self.cpp_info.components["libproto"].requires = ["zl::zl"]
+                    self.cpp_info.components["protoc"].exe = "protoc"
+                    self.cpp_info.components["protoc"].location = "bin/protoc"
+            """)
+        c.save({"zl/conanfile.py": zl, "proto/conanfile.py": proto})
+        c.run("create zl")
+        c.run("create proto")
+        return c
+
+    def test_tool_requires_shared_transitive(self, client):
+        c = client
+        c.run("install --tool-requires=proto/0.1 -g CMakeConfigDeps")
+        assert not os.path.exists(os.path.join(c.current_folder, "zl-config.cmake"))
+        build_targets = c.load("proto-TargetsBuild-release.cmake")
+        assert "find_dependency(zl" not in build_targets
+        assert "find_dependency(MyExtra REQUIRED )" in build_targets
+        assert "add_executable(proto::protoc IMPORTED)" in build_targets
+
+    def test_requires_and_tool_requires(self, client):
+        c = client
+        c.run("install --requires=proto/0.1 --tool-requires=proto/0.1 -g CMakeConfigDeps")
+        host_targets = c.load("proto-Targets-release.cmake")
+        assert "find_dependency(zl REQUIRED CONFIG)" in host_targets
+        assert "find_dependency(MyExtra REQUIRED )" in host_targets
+        build_targets = c.load("proto-TargetsBuild-release.cmake")
+        assert "find_dependency(zl" not in build_targets
+        assert "find_dependency(MyExtra REQUIRED )" in build_targets
+
+    def test_tool_built_in_build_context(self, client):
+        """ It is the build requirement trait what removes the find_dependency(), not the build
+        context: a tool being built in the build context still needs them for its requires
+        """
+        c = client
+        c.save({"tool/conanfile.py": GenConanfile("tool", "0.1").with_settings("build_type")
+                                                                .with_requires("proto/0.1")})
+        c.run("install tool --build-require -g CMakeConfigDeps")
+        host_targets = c.load("tool/proto-Targets-release.cmake")
+        assert "find_dependency(zl REQUIRED CONFIG)" in host_targets
+        assert "find_dependency(MyExtra REQUIRED )" in host_targets
+        zl_targets = c.load("tool/zl-Targets-release.cmake")
+        assert "add_library(zl::zl SHARED IMPORTED)" in zl_targets
+        assert not os.path.exists(os.path.join(c.current_folder, "tool",
+                                               "proto-TargetsBuild-release.cmake"))
+
+
+class TestSamePackageHostAndBuild:
+    """ The same package is both a requires and a tool_requires, but with different settings
+    or options in each context, so the TargetsBuild file must use the build context cpp_info
+    """
+    gen = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+
+        class Gen(ConanFile):
+            name = "gen"
+            version = "0.1"
+            settings = "os", "build_type"
+            options = {"tools": [True, False], "extra": [True, False]}
+            default_options = {"tools": False, "extra": False}
+
+            def package_info(self):
+                self.cpp_info.components["core"].libs = ["gen"]
+                self.cpp_info.components["core"].type = "static-library"
+                self.cpp_info.components["core"].location = "lib/libgen.a"
+                ext = ".exe" if self.settings.os == "Windows" else ""
+                self.cpp_info.components["exe"].exe = "genexe"
+                self.cpp_info.components["exe"].location = os.path.join("bin", f"genexe{ext}")
+                if self.options.extra:
+                    self.cpp_info.components["extra"].libs = ["extra"]
+                    self.cpp_info.components["extra"].type = "static-library"
+                    self.cpp_info.components["extra"].location = "lib/libextra.a"
+                    self.cpp_info.components["extra"].requires = ["core"]
+                if self.options.tools:
+                    self.cpp_info.components["tool"].exe = "gentool"
+                    self.cpp_info.components["tool"].location = os.path.join("bin", "gentool")
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Consumer(ConanFile):
+            settings = "os", "build_type"
+            requires = "gen/0.1"
+            tool_requires = "gen/0.1"
+            generators = "CMakeConfigDeps"
+        """)
+
+    def test_different_settings(self):
+        c = TestClient()
+        c.save({"gen/conanfile.py": self.gen, "conanfile.py": self.consumer})
+        c.run("create gen -s os=Windows")
+        c.run("create gen -s os=Linux")
+        c.run("install . -s:h os=Windows -s:b os=Linux")
+        host = c.load("gen-Targets-release.cmake")
+        assert 'IMPORTED_LOCATION_RELEASE "${gen_PACKAGE_FOLDER_RELEASE}/bin/genexe.exe"' in host
+        build = c.load("gen-TargetsBuild-release.cmake")
+        # Before the fix, the build exe pointed to the host (Windows) "bin/genexe.exe"
+        assert 'IMPORTED_LOCATION_RELEASE "${gen_PACKAGE_FOLDER_RELEASE_BUILD}/bin/genexe"' \
+               in build
+        assert "genexe.exe" not in build
+
+    def test_different_options(self):
+        c = TestClient()
+        c.save({"gen/conanfile.py": self.gen, "conanfile.py": self.consumer})
+        c.run("create gen -o gen/*:extra=True")
+        c.run("create gen -o gen/*:tools=True")
+        # Before the fix, gen::tool was missing from the build file. Fixing only the deduced
+        # cpp_info, and not the get_cmake_filename() cache, made this install crash with KeyError
+        c.run("install . -o:h gen/*:extra=True -o:b gen/*:tools=True")
+        host = c.load("gen-Targets-release.cmake")
+        assert "add_library(gen::extra STATIC IMPORTED)" in host
+        assert "gen::tool" not in host
+        build = c.load("gen-TargetsBuild-release.cmake")
+        assert "add_executable(gen::tool IMPORTED)" in build
+        assert "gen::extra" not in build
+
+    def test_build_context_cmake_file_name(self):
+        c = TestClient()
+        consumer = textwrap.dedent("""
+            from conan import ConanFile
+            from conan.tools.cmake import CMakeConfigDeps
+
+            class Consumer(ConanFile):
+                settings = "os", "build_type"
+                requires = "gen/0.1"
+                tool_requires = "gen/0.1"
+
+                def generate(self):
+                    deps = CMakeConfigDeps(self)
+                    deps.set_property("gen", "cmake_file_name", "GenBuild", build_context=True)
+                    deps.generate()
+            """)
+        c.save({"gen/conanfile.py": self.gen, "conanfile.py": consumer})
+        c.run("create gen")
+        c.run("install .")
+        assert "find_package(gen)" in c.out
+        # Before the fix, the build_context=True cmake_file_name was ignored, and no GenBuild
+        # file was generated, only gen-TargetsBuild-release.cmake
+        assert "find_package(GenBuild) # Optional. This is a tool-require" in c.out
+        assert os.path.exists(os.path.join(c.current_folder, "gen-config.cmake"))
+        assert os.path.exists(os.path.join(c.current_folder, "gen-Targets-release.cmake"))
+        assert not os.path.exists(os.path.join(c.current_folder,
+                                               "gen-TargetsBuild-release.cmake"))
+        assert os.path.exists(os.path.join(c.current_folder, "GenBuildConfig.cmake"))
+        build = c.load("GenBuild-TargetsBuild-release.cmake")
+        assert "add_executable(gen::exe IMPORTED)" in build
+        paths = c.load("conan_cmakedeps_paths.cmake")
+        assert "set(gen_DIR" in paths
+        assert "set(GenBuild_DIR" in paths
+
+
+
+def test_same_package_name_and_context_different_versions():
+    """ Two versions of the same package in the same context, as their requirement traits
+    don't overlap, each one with a different cmake_file_name depending on its version
+    """
+    c = TestClient()
+    zl = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.scm import Version
+
+        class Zl(ConanFile):
+            name = "zl"
+            package_type = "static-library"
+
+            def package_info(self):
+                self.cpp_info.libs = ["zl"]
+                self.cpp_info.type = "static-library"
+                self.cpp_info.location = "lib/libzl.a"
+                if Version(self.version) >= "2":
+                    self.cpp_info.set_property("cmake_file_name", "ZL2")
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Consumer(ConanFile):
+            settings = "build_type"
+            generators = "CMakeConfigDeps"
+
+            def requirements(self):
+                self.requires("zl/1.0")
+                self.requires("zl/2.0", headers=False, libs=False, run=True, visible=False)
+        """)
+    c.save({"zl/conanfile.py": zl, "conanfile.py": consumer})
+    c.run("create zl --version=1.0")
+    c.run("create zl --version=2.0")
+    c.run("install .")
+    assert 'set(zl_VERSION_STRING "1.0")' in c.load("zl-config.cmake")
+    # Before the fix, zl/2.0 reused the zl/1.0 cmake file names, so it overwrote the zl files
+    # instead of generating the ZL2 ones
+    assert 'set(ZL2_VERSION_STRING "2.0")' in c.load("ZL2Config.cmake")
+    assert os.path.exists(os.path.join(c.current_folder, "ZL2-Targets-release.cmake"))
+
+
+def test_caches_reset_between_generate_calls():
+    """ The cached cpp_info and file names only live during one generate() call: a property set
+    between two calls is applied, and the deprecation warnings are reported once per call
+    """
+    c = TestClient()
+    zl = (GenConanfile("zl", "1.0").with_package_type("static-library")
+          .with_package_file("lib/liba.a", "a").with_package_file("lib/libb.a", "b")
+          .with_package_info({"libs": ["a", "b"]}))
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMakeConfigDeps
+
+        class Consumer(ConanFile):
+            settings = "build_type"
+            requires = "zl/1.0"
+
+            def generate(self):
+                deps = CMakeConfigDeps(self)
+                deps.generate()
+                deps.set_property("zl", "cmake_file_name", "Other")
+                deps.generate()
+        """)
+    c.save({"zl/conanfile.py": zl, "conanfile.py": consumer})
+    c.run("create zl")
+    c.run("install .")
+    assert os.path.exists(os.path.join(c.current_folder, "zl-config.cmake"))
+    # Before the fix, the second generate() reused the cached zl file names
+    assert os.path.exists(os.path.join(c.current_folder, "OtherConfig.cmake"))
+    assert c.out.count("The 'cpp_info.libs' contain more than 1 library") == 2
+
+
 def test_cmake_prefix_path_fallback():
     # The folder with the config files is also added to CMAKE_PREFIX_PATH, only once
     tc = TestClient()
@@ -945,6 +1199,70 @@ class TestExtraFindExtraVariants:
         paths_content = tc.load("conan_cmakedeps_paths.cmake")
         # Declaration order is kept, with the file name first and without duplicates
         expected = ["hello", "HELLO", "hELLO", "HellO", "heLLo", "Hello"]
+        assert re.findall(r"set\((\w+)_DIR ", paths_content) == expected
+
+    @pytest.mark.parametrize("variants, config, config_version", [
+        (None, "HelloConfig.cmake", "HelloConfigVersion.cmake"),
+        (["hello", "HELLO"], "hello-config.cmake", "hello-config-version.cmake")])
+    def test_mixed_case_file_name_config_files(self, variants, config, config_version):
+        """ find_package(<name>) looks for <name>Config.cmake or <lowercase-name>-config.cmake,
+        so only the lowercase config files are found by every variant"""
+        tc = TestClient()
+        conanfile = textwrap.dedent(f"""
+            from conan import ConanFile
+
+            class HelloConan(ConanFile):
+                name = "hello"
+                version = "1.0"
+
+                def package_info(self):
+                    self.cpp_info.set_property("cmake_file_name", "Hello")
+                    if {variants}:
+                        self.cpp_info.set_property("cmake_file_name_variants", {variants})
+            """)
+        tc.save({"conanfile.py": conanfile})
+        tc.run("create")
+        tc.run("install --requires=hello/1.0 -g CMakeConfigDeps")
+        files = sorted(f for f in os.listdir(tc.current_folder) if f.lower().startswith("hello"))
+        assert files == sorted([config, config_version, "Hello-Targets-release.cmake",
+                                "HelloTargets.cmake"])
+        assert "include(${CMAKE_CURRENT_LIST_DIR}/HelloTargets.cmake)" in tc.load(config)
+        assert 'set(PACKAGE_VERSION "1.0")' in tc.load(config_version)
+        targets = tc.load("HelloTargets.cmake")
+        assert '"${CMAKE_CURRENT_LIST_DIR}/Hello-Targets-*.cmake"' in targets
+
+    def test_cmake_file_names_variants_config_files(self):
+        tc = TestClient()
+        conanfile = textwrap.dedent("""
+            from conan import ConanFile
+
+            class Pkg(ConanFile):
+                name = "pkg"
+                version = "1.0"
+
+                def package_info(self):
+                    self.cpp_info.set_property("cmake_file_names", {
+                        "CoreKit": {
+                            "components": ["core"],
+                            "properties": {"cmake_file_name_variants": ["corekit", "COREKIT"]},
+                        },
+                        "ExtraKit": {"components": ["extra"]},
+                    })
+                    self.cpp_info.components["core"].defines = ["CORE"]
+                    self.cpp_info.components["extra"].defines = ["EXTRA"]
+            """)
+        tc.save({"conanfile.py": conanfile})
+        tc.run("create")
+        tc.run("install --requires=pkg/1.0 -g CMakeConfigDeps")
+        files = sorted(f for f in os.listdir(tc.current_folder) if "kit" in f.lower())
+        assert files == ["CoreKit-Targets-release.cmake", "CoreKitTargets.cmake",
+                         "ExtraKit-Targets-release.cmake", "ExtraKitConfig.cmake",
+                         "ExtraKitConfigVersion.cmake", "ExtraKitTargets.cmake",
+                         "corekit-config-version.cmake", "corekit-config.cmake"]
+        config = tc.load("corekit-config.cmake")
+        assert "include(${CMAKE_CURRENT_LIST_DIR}/CoreKitTargets.cmake)" in config
+        paths_content = tc.load("conan_cmakedeps_paths.cmake")
+        expected = ["CoreKit", "corekit", "COREKIT", "ExtraKit"]
         assert re.findall(r"set\((\w+)_DIR ", paths_content) == expected
 
     def test_differing_names_instead_of_case(self):
@@ -1652,7 +1970,7 @@ def test_cmakeconfigdeps_messages_honor_find_quietly():
     quiet_guard = "if(NOT ${CMAKE_FIND_PACKAGE_NAME}_FIND_QUIETLY)"
 
     config = c.load("pkg-config.cmake")
-    assert "pkg_NOT_FOUND_MESSAGE" in config
+    assert "${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE" in config
     assert "Conan: Error: 'pkg' required COMPONENT '${comp}' not found" in config
     assert "message(STATUS" not in config
 

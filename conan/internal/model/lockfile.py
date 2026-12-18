@@ -126,6 +126,7 @@ class Lockfile:
         self._conf_requires = _LockRequires()
         self._overrides = Overrides()
         self.partial = False
+        self.path = None
 
         if deps_graph is None:
             return
@@ -162,9 +163,11 @@ class Lockfile:
             raise ConanException("Missing lockfile in: %s" % path)
         content = load(path)
         try:
-            return Lockfile.loads(content)
+            lockfile = Lockfile.loads(content)
         except Exception as e:
             raise ConanException("Error parsing lockfile '{}': {}".format(path, e))
+        lockfile.path = path
+        return lockfile
 
     @staticmethod
     def loads(content):
@@ -374,7 +377,7 @@ class Lockfile:
                     break
             else:
                 if not self.partial:
-                    raise ConanException(f"Requirement '{ref}' not in lockfile '{kind}'")
+                    raise self._not_locked(ref, kind)
         else:
             ref = require.ref
             if ref.revision is None:
@@ -384,10 +387,18 @@ class Lockfile:
                         break
                 else:
                     if not self.partial:
-                        raise ConanException(f"Requirement '{ref}' not in lockfile '{kind}'")
+                        raise self._not_locked(ref, kind)
             else:
                 if ref not in matches and not self.partial:
-                    raise ConanException(f"Requirement '{repr(ref)}' not in lockfile '{kind}'")
+                    raise self._not_locked(repr(ref), kind)
+
+    def _not_locked(self, ref, kind):
+        msg = f"Requirement '{ref}' not in lockfile '{kind}'"
+        if self.path:
+            msg += ("\nTo add it and keep the other locked versions, pass --lockfile-partial "
+                    f"--lockfile-out=\"{self.path}\" to a command that updates lockfiles, such as "
+                    "'conan install' or 'conan lock create'.")
+        return ConanException(msg)
 
     def resolve_locked_pyrequires(self, require, resolve_prereleases=None):
         locked_refs = self._python_requires.refs()  # CHANGE

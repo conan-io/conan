@@ -943,6 +943,8 @@ class CppInfo:
                         c.libdirs = v.libdirs
                         c.bindirs = v.bindirs
                         c.libs = [lib]
+                        c.requires = v.requires
+                        c.system_libs = v.system_libs
                         new_components[f"_{k}_{lib}"] = c
                         common.requires.append(f"_{k}_{lib}")
                 else:
