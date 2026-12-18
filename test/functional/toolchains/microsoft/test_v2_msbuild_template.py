@@ -39,18 +39,16 @@ def test_msbuild_lib_template():
 @pytest.mark.tool("visual_studio", "17")
 def test_msbuild_lib_2022():
     # The template .vcxproj are MSBuildTools=15, so it won't work with older versions
-    # 2022 Must have installed the v141 toolset too
+    # 2022 Must have installed the v142 toolset too
     client = TestClient(path_with_spaces=False)
     client.run("new msbuild_lib -d name=hello -d version=0.1")
 
     # Create works
-    # The v141 toolset defaults to the Windows 8.1 SDK, that is no longer installed in the runners
-    client.run("create . -s compiler.version=191 -c tools.microsoft.msbuild:vs_version=17 "
-               "-c tools.microsoft:winsdk_version=10.0")
+    # The v142 toolset, the v141 defaults to the Windows 8.1 SDK, no longer installed in the runners
+    client.run("create . -s compiler.version=192 -c tools.microsoft.msbuild:vs_version=17")
     assert "hello/0.1: Hello World Release!" in client.out
-    # This is the default compiler.version=191 in conftest
     assert "Activating environment Visual Studio 17" in client.out
-    assert "hello/0.1: _MSC_VER191" in client.out
+    assert "hello/0.1: _MSC_VER192" in client.out
 
     # Create works
     client.run("create . -s compiler.version=193")
