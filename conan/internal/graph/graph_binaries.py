@@ -314,6 +314,7 @@ class GraphBinariesAnalyzer:
                 self._compatible_find_existing_binaries(node, compatibles, remotes, update)
 
         if (node.binary == BINARY_MISSING and any(r.name == "conancenter" for r in remotes)
+                and node.conanfile.settings.get_safe("compiler") in ("apple-clang", "msvc")
                 and not node.conanfile.conf.get("tools.graph:compatibility_plugin")):
             self._suggest_conancenter = True
 
