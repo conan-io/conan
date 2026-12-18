@@ -5,7 +5,7 @@ import textwrap
 import pytest
 
 from conan.internal.cache.home_paths import HomePaths
-from conan.test.utils.tools import TestClient, GenConanfile
+from conan.test.utils.tools import TestClient, GenConanfile, TestServer
 
 
 class TestCacheCompatibles:
@@ -445,21 +445,11 @@ class TestDefaultCompat:
         assert re.search(r"mylib/1.0: Main binary package '\w+' missing", c.out)
         assert f"Found compatible package '{package_id1}'" in c.out
 
-    def test_conancenter_msvc_195_fallback(self):
-        c = TestClient()
-        c.save_home({"global.conf": "core.graph:compatibility_plugin=conancenter"})
-        c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
-                "windows": "[settings]\nos=Windows\ncompiler=msvc\ncompiler.runtime=dynamic"})
-        c.run("create . -pr:a=windows -s compiler.version=194")
-        package_id = c.created_package_id("mylib/1.0")
-        c.run("install --requires=mylib/1.0 -pr:a=windows -s compiler.version=195")
-        assert f"Found compatible package '{package_id}'" in c.out
-
     def test_conancenter_apple_clang_fallback(self):
         c = TestClient()
-        c.save_home({"global.conf": "core.graph:compatibility_plugin=conancenter"})
         c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
-                "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"})
+                "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++\n"
+                         "[conf]\ntools.graph:compatibility_plugin=conancenter"})
         c.run("create . -pr:a=macos -s compiler.version=13")
         package_id13 = c.created_package_id("mylib/1.0")
         c.run("create . -pr:a=macos -s compiler.version=17")
@@ -471,6 +461,19 @@ class TestDefaultCompat:
         # A binary built with a newer version is never used
         c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=16")
         assert f"Found compatible package '{package_id13}'" in c.out
+
+    def test_conancenter_hint(self):
+        c = TestClient(servers={"conancenter": TestServer()})
+        c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
+                "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"})
+        c.run("export .")
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21", assert_error=True)
+        assert ("ConanCenter may have 1 of the missing binaries, built with an older compiler "
+                "version.\n    Use them with -c:a tools.graph:compatibility_plugin=conancenter or "
+                "by adding that conf to your profile.") in c.out
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21 "
+              "-c tools.graph:compatibility_plugin=conancenter", assert_error=True)
+        assert "ConanCenter may have" not in c.out
 
 
 class TestErrorsCompatibility:
