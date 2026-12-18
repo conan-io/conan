@@ -1430,6 +1430,86 @@ class TestConfigs:
         assert "matrix/1.0: Hello World Debug!" in c.out
         assert "app/0.1: Hello World Debug!" in c.out
 
+    @pytest.mark.tool("ninja")
+    def test_multi_config_interface_no_leak(self):
+        dep = textwrap.dedent("""
+            from conan import ConanFile
+
+            class Dep(ConanFile):
+                name = "dep"
+                version = "1.0"
+                settings = "build_type"
+
+                def package_info(self):
+                    self.cpp_info.includedirs = []
+                    bt = self.settings.build_type
+                    self.cpp_info.components["header"].includedirs = []
+                    self.cpp_info.components["header"].defines = [f"DEP_DEFINE_{bt}"]
+                    self.cpp_info.components["header"].cxxflags = [f"-DDEP_FLAG_{bt}"]
+                    self.cpp_info.components["other"].includedirs = []
+                    self.cpp_info.components["other"].defines = [f"DEP_OTHER_{bt}"]
+            """)
+        consumer = textwrap.dedent("""
+            from conan import ConanFile
+            from conan.tools.cmake import cmake_layout
+
+            class Consumer(ConanFile):
+                settings = "os", "compiler", "arch", "build_type"
+                requires = "dep/1.0"
+                generators = "CMakeConfigDeps", "CMakeToolchain"
+
+                def layout(self):
+                    cmake_layout(self)
+            """)
+        cmake = textwrap.dedent("""
+            cmake_minimum_required(VERSION 3.15)
+            project(app CXX)
+            find_package(dep CONFIG REQUIRED)
+            add_executable(app main.cpp)
+            target_link_libraries(app PRIVATE dep::dep)
+            """)
+        main = textwrap.dedent("""
+            #include <iostream>
+            int main() {
+            #ifdef DEP_DEFINE_Release
+                std::cout << "DEFINE Release!\\n";
+            #endif
+            #ifdef DEP_DEFINE_Debug
+                std::cout << "DEFINE Debug!\\n";
+            #endif
+            #ifdef DEP_FLAG_Release
+                std::cout << "FLAG Release!\\n";
+            #endif
+            #ifdef DEP_FLAG_Debug
+                std::cout << "FLAG Debug!\\n";
+            #endif
+            #ifdef DEP_OTHER_Release
+                std::cout << "OTHER Release!\\n";
+            #endif
+            #ifdef DEP_OTHER_Debug
+                std::cout << "OTHER Debug!\\n";
+            #endif
+                return 0;
+            }
+            """)
+        c = TestClient()
+        c.save({"dep/conanfile.py": dep,
+                "conanfile.py": consumer,
+                "CMakeLists.txt": cmake,
+                "main.cpp": main})
+        generator = "" if platform.system() == "Windows" else \
+            '-c tools.cmake.cmaketoolchain:generator="Ninja Multi-Config"'
+        for build_type in ("Release", "Debug"):
+            c.run(f"create dep -s build_type={build_type}")
+            c.run(f"install . -s build_type={build_type} {generator}")
+        c.run_command("cmake --preset conan-default")
+        for build_type, other in (("Release", "Debug"), ("Debug", "Release")):
+            c.run_command(f"cmake --build --preset conan-{build_type.lower()}")
+            c.run_command(os.path.join("build", build_type, "app"))
+            for item in ("DEFINE", "FLAG", "OTHER"):
+                assert f"{item} {build_type}!" in c.out
+                assert f"{item} {other}!" not in c.out
+
     def test_cross_config(self, matrix_client):
         # Release dependencies, but compiling app in Debug
         c = matrix_client

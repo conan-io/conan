@@ -660,6 +660,45 @@ def test_target_defines_only():
     assert "# Requirement pkg::comp -> pkg::base (Full link: True)" in target
 
 
+def test_interface_targets_config_libname():
+    """ INTERFACE imported targets declare an empty IMPORTED_LIBNAME_<CONFIG>, so CMake selects
+    the consumer configuration when available, instead of the last IMPORTED_CONFIGURATIONS one,
+    that made $<CONFIG:...> match several configurations (CMP0200 OLD behavior)
+    """
+    client = TestClient()
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Pkg(ConanFile):
+            name = "pkg"
+            version = "0.1"
+            settings = "build_type"
+
+            def package_info(self):
+                self.cpp_info.components["header"].includedirs = []
+                self.cpp_info.components["header"].defines = [f"H_{self.settings.build_type}"]
+                self.cpp_info.components["lib"].includedirs = []
+                self.cpp_info.components["lib"].libs = ["mylib"]
+                self.cpp_info.components["lib"].type = "static-library"
+                self.cpp_info.components["lib"].location = "lib/libmylib.a"
+                self.cpp_info.components["lib"].requires = ["header"]
+    """)
+    client.save({"conanfile.py": conanfile})
+    for build_type in ("Release", "Debug"):
+        client.run(f"create . -s build_type={build_type}")
+        client.run(f"install --requires=pkg/0.1 -g CMakeConfigDeps -s build_type={build_type}")
+
+    for config in ("RELEASE", "DEBUG"):
+        target = client.load(f"pkg-Targets-{config.lower()}.cmake")
+        for interface_target in ("pkg::header", "pkg::pkg"):
+            assert (f"set_property(TARGET {interface_target} APPEND PROPERTY "
+                    f"IMPORTED_CONFIGURATIONS {config})") in target
+            assert (f'set_target_properties({interface_target} PROPERTIES '
+                    f'IMPORTED_LIBNAME_{config} "")') in target
+        assert f"IMPORTED_LOCATION_{config}" in target
+        assert target.count("IMPORTED_LIBNAME_") == 2
+
+
 class TestLinkFeatures:
     def test_link_info_global_cpp_info(self):
         tc = TestClient()

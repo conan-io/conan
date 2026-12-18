@@ -115,6 +115,7 @@ class TargetConfigurationTemplate2:
         {% endif %}
         {% elif lib_info.get("type") == "INTERFACE" %}
         set_property(TARGET {{lib}} APPEND PROPERTY IMPORTED_CONFIGURATIONS {{config}})
+        set_target_properties({{lib}} PROPERTIES IMPORTED_LIBNAME_{{config}} "")
         {% endif %}
         {% if lib_info.get("link_location") %}
         set_target_properties({{lib}} PROPERTIES IMPORTED_IMPLIB_{{config}}
