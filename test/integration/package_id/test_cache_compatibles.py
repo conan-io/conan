@@ -468,12 +468,12 @@ class TestDefaultCompat:
                 "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"})
         c.run("export .")
         c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21", assert_error=True)
-        assert ("ConanCenter may have 1 of the missing binaries, built with an older compiler "
-                "version.\n    Use them with -c:a tools.graph:compatibility_plugin=conancenter or "
-                "by adding that conf to your profile.") in c.out
+        assert ("Some missing binaries may exist in ConanCenter for older apple-clang or msvc "
+                "versions.\n    To use them, pass -c:a tools.graph:compatibility_plugin=conancenter "
+                "or add that conf to your profile.") in c.out
         c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21 "
               "-c tools.graph:compatibility_plugin=conancenter", assert_error=True)
-        assert "ConanCenter may have" not in c.out
+        assert "Some missing binaries may exist in ConanCenter" not in c.out
 
 
 class TestErrorsCompatibility:

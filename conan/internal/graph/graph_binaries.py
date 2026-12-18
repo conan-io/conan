@@ -17,7 +17,6 @@ from conan.errors import ConanException
 from conan.internal.model.conanconfig import loadconanconfig
 from conan.internal.model.info import RequirementInfo, RequirementsInfo
 from conan.internal.model.pkg_type import PackageType
-from conan.internal.model.version import Version
 
 
 class GraphBinariesAnalyzer:
@@ -40,7 +39,7 @@ class GraphBinariesAnalyzer:
         build_mode = global_conf.get("core.package_id:default_build_mode", default=None)
         self._modes = unknown_mode, non_embed, embed_mode, python_mode, build_mode
         self._warn_about_new_compatibility = False
-        self._conancenter_missing = 0  # Missing binaries ConanCenter may have for older compilers
+        self._suggest_conancenter = False
 
     @staticmethod
     def _evaluate_build(node, build_mode):
@@ -296,14 +295,6 @@ class GraphBinariesAnalyzer:
                 node.binary = BINARY_BUILD
                 return
 
-    @staticmethod
-    def _newer_than_conancenter(conanfile):
-        # Newest compiler versions in compatibility-conancenter.py
-        newest = {"apple-clang": "17", "msvc": "194"}.get(conanfile.settings.get_safe("compiler"))
-        version = conanfile.settings.get_safe("compiler.version")
-        return (newest and version and Version(version) > newest
-                and not conanfile.conf.get("tools.graph:compatibility_plugin"))
-
     def _evaluate_node(self, node, build_mode, remotes, update):
         assert node.binary is None, "Node.binary should be None"
         assert node.package_id is not None, "Node.package_id shouldn't be None"
@@ -322,8 +313,9 @@ class GraphBinariesAnalyzer:
             if compatibles:
                 self._compatible_find_existing_binaries(node, compatibles, remotes, update)
 
-        if node.binary == BINARY_MISSING and self._newer_than_conancenter(node.conanfile):
-            self._conancenter_missing += 1
+        if (node.binary == BINARY_MISSING
+                and not node.conanfile.conf.get("tools.graph:compatibility_plugin")):
+            self._suggest_conancenter = True
 
         if node.binary == BINARY_MISSING and build_mode.allowed(node.conanfile):
             node.should_build = True
@@ -527,11 +519,11 @@ class GraphBinariesAnalyzer:
              .info(" conf\n    and get improved performance when querying multiple "
                    "compatible binaries in remotes.\n"))
 
-        if self._conancenter_missing and any(r.name == "conancenter" for r in remotes):
-            ConanOutput().info(f"\nConanCenter may have {self._conancenter_missing} of the missing "
-                               "binaries, built with an older compiler version.\n    Use them with "
-                               "-c:a tools.graph:compatibility_plugin=conancenter or by adding "
-                               "that conf to your profile.\n")
+        if self._suggest_conancenter and any(r.name == "conancenter" for r in remotes):
+            ConanOutput().info("\nSome missing binaries may exist in ConanCenter for older apple-clang "
+                               "or msvc versions.\n    To use them, pass -c:a "
+                               "tools.graph:compatibility_plugin=conancenter or add that conf to "
+                               "your profile.\n")
 
         # Last level is always necessarily a consumer or a virtual
         assert len(levels[-1]) == 1
