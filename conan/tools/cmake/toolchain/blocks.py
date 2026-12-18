@@ -242,6 +242,12 @@ class ArchitectureBlock(Block):
         string(APPEND CONAN_SHARED_LINKER_FLAGS " {{ arch_flag }}")
         string(APPEND CONAN_EXE_LINKER_FLAGS " {{ arch_flag }}")
         {% endif %}
+        {% if arm64ec_compiler_flag %}
+        # ARM64EC is a compiler mode: CMake deduces the machine type for the linker from it
+        message(STATUS "Conan toolchain: Defining ARM64EC compiler flag: {{ arm64ec_compiler_flag }}")
+        string(APPEND CONAN_CXX_FLAGS " {{ arm64ec_compiler_flag }}")
+        string(APPEND CONAN_C_FLAGS " {{ arm64ec_compiler_flag }}")
+        {% endif %}
         {% if arch_link_flag %}
         message(STATUS "Conan toolchain: Defining architecture linker flag: {{ arch_link_flag }}")
         string(APPEND CONAN_SHARED_LINKER_FLAGS " {{ arch_link_flag }}")
@@ -261,9 +267,17 @@ class ArchitectureBlock(Block):
         arch_flag = architecture_flag(self._conanfile)
         arch_link_flag = architecture_link_flag(self._conanfile)
         thread_flags_list = " ".join(threads_flags(self._conanfile))
-        if not arch_flag and not arch_link_flag and not thread_flags_list:
+        # The Visual Studio generators select ARM64EC with CMAKE_GENERATOR_PLATFORM, but vcvars
+        # (Ninja, NMake...) only activates the ARM64 environment
+        settings = self._conanfile.settings
+        arm64ec = settings.get_safe("compiler") == "msvc" and settings.get_safe("arch") == "arm64ec"
+        arm64ec_compiler_flag = "-arm64EC" if arm64ec and "Visual" not in self._toolchain.generator \
+            else None
+        if not arch_flag and not arch_link_flag and not thread_flags_list \
+                and not arm64ec_compiler_flag:
             return None
         return {"arch_flag": arch_flag, "arch_link_flag": arch_link_flag,
+                "arm64ec_compiler_flag": arm64ec_compiler_flag,
                 "thread_flags_list": thread_flags_list}
 
 
