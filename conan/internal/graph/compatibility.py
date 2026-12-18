@@ -48,13 +48,15 @@ def compatibility(conanfile):
     # factors is a list of lists
     factors = cppstd_compat(conanfile)
 
-    # MSVC 194->193 fallback compatibility
+    # Binaries built with an older version of these compilers can be used, closest version first
     compiler = conanfile.settings.get_safe("compiler")
     compiler_version = conanfile.settings.get_safe("compiler.version")
-    if compiler == "msvc":
-        msvc_fallback = {"194": "193"}.get(compiler_version)
-        if msvc_fallback:
-            factors.append([{"compiler.version": msvc_fallback}])
+    versions = {"msvc": ["195", "194", "193"],
+                "apple-clang": ["21", "17", "16", "15", "14", "13"]}.get(compiler, [])
+    if compiler_version in versions:
+        older = versions[versions.index(compiler_version) + 1:]
+        if older:
+            factors.append([{"compiler.version": v} for v in older])
 
     # Append more factors for your custom compatibility rules here
 

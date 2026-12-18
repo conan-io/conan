@@ -445,6 +445,31 @@ class TestDefaultCompat:
         assert re.search(r"mylib/1.0: Main binary package '\w+' missing", c.out)
         assert f"Found compatible package '{package_id1}'" in c.out
 
+    def test_msvc_195_fallback(self):
+        c = TestClient()
+        c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
+                "windows": "[settings]\nos=Windows\ncompiler=msvc\ncompiler.runtime=dynamic"})
+        c.run("create . -pr:a=windows -s compiler.version=194")
+        package_id = c.created_package_id("mylib/1.0")
+        c.run("install --requires=mylib/1.0 -pr:a=windows -s compiler.version=195")
+        assert f"Found compatible package '{package_id}'" in c.out
+
+    def test_apple_clang_older_versions_fallback(self):
+        c = TestClient()
+        c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
+                "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"})
+        c.run("create . -pr:a=macos -s compiler.version=13")
+        package_id13 = c.created_package_id("mylib/1.0")
+        c.run("create . -pr:a=macos -s compiler.version=17")
+        package_id17 = c.created_package_id("mylib/1.0")
+
+        # The closest older version is used
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21")
+        assert f"Found compatible package '{package_id17}'" in c.out
+        # A binary built with a newer version is never used
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=16")
+        assert f"Found compatible package '{package_id13}'" in c.out
+
 
 class TestErrorsCompatibility:
     """ when the plugin fails, we want a clear message and a helpful trace
