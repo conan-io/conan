@@ -242,9 +242,8 @@ class CMakeConfigDeps:
 
         :meta private:
         """
-        key = dep.ref.name, dep.context
-        if key in self._cmake_filenames:
-            return self._cmake_filenames[key]
+        if dep in self._cmake_filenames:
+            return self._cmake_filenames[dep]
 
         ret = {}
         cmake_file_names = self.get_property("cmake_file_names", dep)
@@ -279,7 +278,7 @@ class CMakeConfigDeps:
             full_cpp_info = dep.cpp_info.deduce_full_cpp_info(dep)
             ret[root_filename] = {"components": list(full_cpp_info.components.keys()),
                                   "is_root": True}
-        self._cmake_filenames[key] = ret
+        self._cmake_filenames[dep] = ret
         return ret
 
 

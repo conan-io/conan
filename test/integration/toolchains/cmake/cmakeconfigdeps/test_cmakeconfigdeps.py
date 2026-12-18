@@ -1071,6 +1071,49 @@ class TestSamePackageHostAndBuild:
         assert "set(GenBuild_DIR" in paths
 
 
+
+def test_same_package_name_and_context_different_versions():
+    """ Two versions of the same package in the same context, as their requirement traits
+    don't overlap, each one with a different cmake_file_name depending on its version
+    """
+    c = TestClient()
+    zl = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.scm import Version
+
+        class Zl(ConanFile):
+            name = "zl"
+            package_type = "static-library"
+
+            def package_info(self):
+                self.cpp_info.libs = ["zl"]
+                self.cpp_info.type = "static-library"
+                self.cpp_info.location = "lib/libzl.a"
+                if Version(self.version) >= "2":
+                    self.cpp_info.set_property("cmake_file_name", "ZL2")
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Consumer(ConanFile):
+            settings = "build_type"
+            generators = "CMakeConfigDeps"
+
+            def requirements(self):
+                self.requires("zl/1.0")
+                self.requires("zl/2.0", headers=False, libs=False, run=True, visible=False)
+        """)
+    c.save({"zl/conanfile.py": zl, "conanfile.py": consumer})
+    c.run("create zl --version=1.0")
+    c.run("create zl --version=2.0")
+    c.run("install .")
+    assert 'set(zl_VERSION_STRING "1.0")' in c.load("zl-config.cmake")
+    # Before the fix, zl/2.0 reused the zl/1.0 cmake file names, so it overwrote the zl files
+    # instead of generating the ZL2 ones
+    assert 'set(ZL2_VERSION_STRING "2.0")' in c.load("ZL2Config.cmake")
+    assert os.path.exists(os.path.join(c.current_folder, "ZL2-Targets-release.cmake"))
+
+
 def test_cmake_prefix_path_fallback():
     # The folder with the config files is also added to CMAKE_PREFIX_PATH, only once
     tc = TestClient()
