@@ -5,7 +5,7 @@ import textwrap
 import pytest
 
 from conan.internal.cache.home_paths import HomePaths
-from conan.test.utils.tools import TestClient, GenConanfile
+from conan.test.utils.tools import TestClient, GenConanfile, TestServer
 
 
 class TestCacheCompatibles:
@@ -444,6 +444,44 @@ class TestDefaultCompat:
               "-s compiler.runtime=dynamic -pr:b=profile_build")
         assert re.search(r"mylib/1.0: Main binary package '\w+' missing", c.out)
         assert f"Found compatible package '{package_id1}'" in c.out
+
+    def test_conancenter_apple_clang_fallback(self):
+        c = TestClient()
+        c.save_home({"global.conf": "core.graph:compatibility_plugin=conancenter"})
+        c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
+                "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"})
+        c.run("create . -pr:a=macos -s compiler.version=13")
+        package_id13 = c.created_package_id("mylib/1.0")
+        c.run("create . -pr:a=macos -s compiler.version=17")
+        package_id17 = c.created_package_id("mylib/1.0")
+
+        # The closest older version is used
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21")
+        assert f"Found compatible package '{package_id17}'" in c.out
+        # A binary built with a newer version is never used
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=16")
+        assert f"Found compatible package '{package_id13}'" in c.out
+
+    def test_conancenter_hint(self):
+        c = TestClient(servers={"conancenter": TestServer()})
+        c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),
+                "macos": "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"})
+        c.run("export .")
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21", assert_error=True)
+        assert ("Some missing binaries may exist in ConanCenter for older apple-clang or msvc "
+                "versions.\n    To use them, pass -cc core.graph:compatibility_plugin=conancenter "
+                "or add that conf to your global.conf.") in c.out
+        assert ("    - If using ConanCenter, add '-cc core.graph:compatibility_plugin=conancenter' "
+                "to use its binaries built with older apple-clang or msvc versions\n"
+                "    - Try to build locally from sources") in c.out
+        c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=21 "
+              "-cc core.graph:compatibility_plugin=conancenter", assert_error=True)
+        assert "Some missing binaries may exist in ConanCenter" not in c.out
+        assert "If using ConanCenter" not in c.out
+        c.run("install --requires=mylib/1.0 -s os=Linux -s compiler=gcc -s compiler.version=13 "
+              "-s compiler.libcxx=libstdc++11", assert_error=True)
+        assert "Some missing binaries may exist in ConanCenter" not in c.out
+        assert "If using ConanCenter" not in c.out
 
 
 class TestErrorsCompatibility:
