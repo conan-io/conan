@@ -171,11 +171,11 @@ class VCVars:
             if (-not $env:VSCMD_ARG_VCVARS_VER){
                 Push-Location "$PSScriptRoot"
                 $ps = (Get-Process -Id $PID).Path
-                $env:CONAN_VCVARS_DUMP = '$f = { param($s) if ($s -match "[^\x00-\x7F]") { ,[int[]][char[]]$s } else { $s } }; Get-ChildItem env: | foreach { @{n=&$f $_.Name;v=&$f $_.Value} } | ConvertTo-Json -Compress'
+                $env:CONAN_VCVARS_DUMP = '$f = { param($s) if ($s -match "[^\x00-\x7F]") { ,@([uri]::EscapeDataString($s)) } else { $s } }; Get-ChildItem env: | foreach { @{n=&$f $_.Name;v=&$f $_.Value} } | ConvertTo-Json -Compress'
                 $json = cmd /c "conanvcvars.bat >nul & `"$ps`" -NoProfile -Command iex `$env:CONAN_VCVARS_DUMP"
                 ($json | ConvertFrom-Json) | foreach {
-                    $n = if ($_.n -is [array]) { -join [char[]]$_.n } else { $_.n }
-                    $v = if ($_.v -is [array]) { -join [char[]]$_.v } else { $_.v }
+                    $n = if ($_.n -is [array]) { [uri]::UnescapeDataString($_.n[0]) } else { $_.n }
+                    $v = if ($_.v -is [array]) { [uri]::UnescapeDataString($_.v[0]) } else { $_.v }
                     Set-Item -Force -LiteralPath "ENV:$n" -Value $v
                 }
                 Remove-Item env:CONAN_VCVARS_DUMP
