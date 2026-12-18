@@ -205,42 +205,50 @@ class _SystemPackageManagerTool:
         raise ConanException("None of the installs for the package substitutes succeeded.")
 
     def _install(self, packages, update=False, check=True, host_package=True, **kwargs):
-        orig_packages = packages
         pkgs = self._conanfile.system_requires.setdefault(self._active_tool, {})
-        install_pkgs = pkgs.setdefault("build_install" if self._build_only else "install", [])
-        install_pkgs.extend(p for p in packages if p not in install_pkgs)
+        requested = pkgs.setdefault("build_install" if self._build_only else "install", [])
+        requested.extend(p for p in packages if p not in requested)
         if self._mode == self.mode_report:
             return None
 
+        def _record_installed(installed):
+            recorded = pkgs.setdefault("build_installed" if self._build_only else "installed", [])
+            recorded.extend(p for p in installed if p not in recorded)
+
+        install_pkgs = packages
         if check or self._mode in (self.mode_check, self.mode_report_installed):
-            packages = self.check(packages, host_package=host_package)
+            install_pkgs = self.check(packages, host_package=host_package)
             missing_pkgs = pkgs.setdefault("missing", [])
-            missing_pkgs.extend(p for p in packages if p not in missing_pkgs)
+            missing_pkgs.extend(p for p in install_pkgs if p not in missing_pkgs)
         if self._mode == self.mode_report_installed:
+            _record_installed(p for p in packages if p not in install_pkgs)
             return None
 
-        if self._mode == self.mode_check and packages:
+        result = None
+        if self._mode == self.mode_check and install_pkgs:
             raise ConanException("System requirements: '{0}' are missing but can't install "
                                  "because tools.system.package_manager:mode is '{1}'."
                                  "Please update packages manually or set "
                                  "'tools.system.package_manager:mode' "
                                  "to '{2}' in the [conf] section of the profile, "
                                  "or in the command line using "
-                                 "'-c tools.system.package_manager:mode={2}'".format(", ".join(packages),
+                                 "'-c tools.system.package_manager:mode={2}'".format(", ".join(install_pkgs),
                                                                                      self.mode_check,
                                                                                      self.mode_install))
-        elif packages:
+        elif install_pkgs:
             if update:
                 self.update()
-            packages_arch = [self.get_package_name(package, host_package=host_package) for package in packages]
+            packages_arch = [self.get_package_name(package, host_package=host_package) for package in install_pkgs]
             if packages_arch:
                 command = self.install_command.format(sudo=self.sudo_str,
                                                       tool=self.tool_name,
                                                       packages=" ".join(packages_arch),
                                                       **kwargs)
-                return self._conanfile_run(command, self.accepted_install_codes, quiet=False)
+                result = self._conanfile_run(command, self.accepted_install_codes, quiet=False)
         else:
-            self._conanfile.output.info(f"System requirements: {' '.join(orig_packages)} already installed")
+            self._conanfile.output.info(f"System requirements: {' '.join(packages)} already installed")
+        _record_installed(packages)
+        return result
 
     def _update(self):
         # we just update the package manager database in case we are in 'install mode'

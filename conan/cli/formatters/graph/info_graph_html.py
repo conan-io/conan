@@ -2,152 +2,126 @@ graph_info_html = r"""
 <!DOCTYPE html>
 <html lang="en">
     <head>
-        <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAABCFBMVEUAAAA+uf4Ah/2p3PxyvPqNzPkSmP6b0/qTz/mIyPeGx/eIyPeZ0vonpv1qu/ii2fx1wviGx/cFjP0erf+p3PyAxfeAxPcWof6q3PyHyPeKyfgJi/2HzfxCuv4Lk/6p3Pyd2PyGx/cBh/0cqP+Hx/ep3PyGx/dTrvmp3PyGx/cRm/6p3Pya1vyGx/eJyPcGjf0brf+Y0vqp3PwXov6ExvcMlf6p3Pyi2vwap/+FzP2IyPeHyPcPmf4Jkv4Di/16w/gerf8VoP6Ex/hErftft/o8t/4vrv4Ljv2h2Pwsn/xStvtZuvpZtPpNsPpvwvlVsfl0wPh/xPcdrP8Un/40pfwjnPw8qfuLyvgsmPXHAAAANnRSTlMA/sR/BxT+/v7CpjQr/v729fX06ufn59nZ2c/HxMDAp6Wcj46Eg4B8cG9tW1JRUE1FRTYkHRKiySDqAAAAsklEQVQY003P1RqCQBQE4KNid3d3N+quugrYUub7v4ko8sFczfx3A2o8xZoV9FibSYScPeo/qa4TS9czF3C5f9vtCsrs88Wz+3O0MgGoxxASD1eM8GUv4NQQ0icf4g48kRlCsONoAfPaxkri6cExmLHT9BdWS++FEOZtX8w0uM93gmNG67Cd30zKMMJGgyqUQkaItIHq52wa+PMjUDJtxVXIdLQ343J4d0w0jH8H2YJHbR8fvSVyLKSviQAAAABJRU5ErkJggg==">
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>conan graph info</title>
+        {{ conan_head }}
         <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.9/standalone/umd/vis-network.min.js" integrity="sha512-iTgTmIgxyA2YehKNVbzLJx4j9SnuC5ihtRrtxVkXH/9nF3vXBN5YeNQp+6wufBWKD3u+roHVNOvWBMufQnBbug==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     </head>
 
     <body>
         <style>
             @media print {
-                .noPrint {
-                    display: none;
-                }
+                #sidebar { display: none; }
+                #container { display: block; height: auto; }
             }
-            .button {
-                background-color: white;
-                border: 1px solid #dbe1e8;
-                border-radius: 6px;
-                padding: 2px 8px;
-                font: inherit;
-                font-size: 12px;
-                cursor: pointer;
-            }
-            .button:hover { border-color: #6366f1; color: #6366f1; }
-            label {
-                user-select: none
-            }
-            body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f172a; }
-            [hidden] { display: none !important; }
             #container {
                 display: grid;
                 --sidebar-width: 340px;
                 grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
-                grid-template-rows: auto minmax(0, 1fr);
+                grid-template-rows: auto auto minmax(0, 1fr);
                 height: 100vh;
             }
-            #mylegend {
-                grid-column: 1 / -1;
-                display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-                padding: 10px 16px;
-                background-color: #f8fafc;
-                border-bottom: 1px solid #dbe1e8;
-            }
-            #logo { height: 30px; margin-right: 10px; }
-            .chip { padding: 1px 8px; border: 1.5px solid #64748b; border-radius: 4px; background: white;
-                    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
-            .legend-sep { width: 1px; height: 18px; margin: 0 6px; background: #dbe1e8; }
-            #fit { position: fixed; right: calc(var(--sidebar-width) + 16px); bottom: 16px; padding: 6px 12px; font-size: 13px; }
-            #sidebar {
-                background-color: #f8fafc;
-                border-left: 1px solid #dbe1e8;
-                min-height:100%;
-                height:0;
-                overflow-y: auto;
-                padding: 5px 16px;
-            }
+            #container > .cn-header, #mylegend { grid-column: 1 / -1; }
+            #mylegend { gap: 6px; }
+            .legend-sep { width: 1px; height: 18px; margin: 0 6px; background: var(--cn-border-strong); }
+            .chip { padding: 1px 8px; border: 1.5px solid var(--cn-muted); border-radius: 4px; background: var(--cn-surface); color: var(--cn-text);
+                    font: 12px/1.5 var(--cn-mono); white-space: nowrap; }
+            .chip.status { border-color: transparent; color: var(--cn-st-text); }
+            #mynetwork { min-width: 0; min-height: 0; }
+            #fit { position: fixed; right: calc(var(--sidebar-width) + 16px); bottom: 16px; box-shadow: var(--cn-shadow-lg); }
+            #sidebar { background: var(--cn-surface); border-left: 1px solid var(--cn-border); min-height: 100%; height: 0; overflow-y: auto; padding: 4px 18px 18px; }
             #sidebar > div { margin: 10px 0; }
-            #sidebar h3 { margin: 20px 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #5b6b80; }
-            #sidebar > div > input[type="checkbox"] {
-                appearance: none; position: relative; width: 32px; height: 18px; margin: 0 8px 0 0;
-                vertical-align: middle; border-radius: 9px; background: #dbe1e8; cursor: pointer;
-            }
-            #sidebar > div > input[type="checkbox"]::after {
-                content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
-                border-radius: 50%; background: white; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s;
-            }
-            #sidebar > div > input[type="checkbox"]:checked { background: #6366f1; }
-            #sidebar > div > input[type="checkbox"]:checked::after { transform: translateX(14px); }
-            input[type="search"] { width: 100%; padding: 7px 10px; border: 1px solid #dbe1e8; border-radius: 8px; font: inherit; outline: none; }
-            input[type="search"]:focus { border-color: #6366f1; box-shadow: 0 0 0 3px #eef2ff; }
-            summary { cursor: pointer; color: #5b6b80; }
-            #controls .vis-configuration-wrapper, #controls .vis-config-item { width: auto; float: none; }  /* vis uses fixed widths */
+            #sidebar h3 { margin: 20px 0 10px; }
+            #sidebar .cn-switch { font-size: 13.5px; }
+            summary { cursor: pointer; color: var(--cn-muted); }
+            #controls .vis-configuration-wrapper, #controls .vis-config-item { width: auto; float: none; }
             #controls .vis-config-range { width: 80px; }
             #controls .vis-config-rangeinput { width: 50px; }
-            #controls { overflow: hidden; }
+            #controls { overflow: hidden; color: var(--cn-text-2); font-size: 12px; }
+            #controls input { background: var(--cn-surface); color: var(--cn-text); border: 1px solid var(--cn-border-strong); border-radius: 4px; }
             #details { font-size: 13px; }
-            .detail-title { font-weight: 600; font-size: 15px; margin-bottom: 6px; word-break: break-all; }
-            #details pre { margin: 8px 0 0; padding: 8px; overflow: auto; background: white; border: 1px solid #dbe1e8; border-radius: 6px; }
+            .detail-title { font: 600 14px/1.4 var(--cn-mono); margin-bottom: 8px; word-break: break-all; color: var(--cn-heading); }
+            #details pre { margin: 8px 0 0; padding: 8px; overflow: auto; background: var(--cn-surface-2); border: 1px solid var(--cn-border); border-radius: 6px; font-size: 12px; }
             .kv { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); column-gap: 10px; margin-top: 8px; }
-            .kv > span, .kv > details { padding: 4px 0; border-bottom: 1px solid #dbe1e8; }
+            .kv > span, .kv > details { padding: 4px 0; border-bottom: 1px solid var(--cn-border); }
             .kv > details { grid-column: 1 / -1; }
-            .kv .key, .kv .none { color: #5b6b80; overflow-wrap: break-word; }
-            .kv .value { font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-line; overflow-wrap: anywhere; }
-            .kv summary { color: #0f172a; }
-            .kv summary::after { content: " (" attr(data-count) ")"; color: #5b6b80; }
-            .kv .kv { margin: 4px 0 2px 5px; padding-left: 10px; border-left: 2px solid #dbe1e8; }
+            .kv .key, .kv .none { color: var(--cn-muted); overflow-wrap: break-word; }
+            .kv .value { font: 12px/1.6 var(--cn-mono); white-space: pre-line; overflow-wrap: anywhere; }
+            .kv summary { color: var(--cn-text); }
+            .kv summary::after { content: " (" attr(data-count) ")"; color: var(--cn-muted); }
+            .kv .kv { margin: 4px 0 2px 5px; padding-left: 10px; border-left: 2px solid var(--cn-border-strong); }
             .kv .kv > span, .kv .kv > details { padding: 2px 0; border-bottom: none; }
-            #error:not(:empty) { border: 1px solid #dc2626; background: #fef2f2; border-radius: 8px; padding: 8px 12px; }
-            #error strong { color: #dc2626; }
-            #error .button { display: block; margin-top: 6px; }
+            #error:not(:empty) { border: 1px solid var(--cn-bad-line); background: var(--cn-bad-bg); color: var(--cn-text); border-radius: 8px; padding: 8px 12px; }
+            #error strong { color: var(--cn-bad); }
+            #error .cn-btn { display: flex; margin-top: 8px; }
         </style>
 
         <div id="container">
-            <div id="mylegend">
-                <svg id="logo" viewBox="368 0 266 264" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M501 263.003L369.331 189.647L369 73.1022L500.602 146.459L500.934 263.003H501Z" fill="url(#conan-logo-gradient)"/>
-                    <path d="M500.67 146.458L369.068 73.1021L501.067 0L632.67 73.3562L500.67 146.458Z" fill="#86C7F7"/>
-                    <path fill-rule="evenodd" clip-rule="evenodd" d="M503.717 39.7583L496.101 40.584L494.975 41.0286H493.782L492.723 41.4733L486.762 42.807L485.901 43.188H485.106L484.377 43.7596L473.383 47.6973L472.853 48.1419C467.886 49.9838 463.846 52.5878 459.541 54.7472L459.077 55.2552C455.169 57.3511 453.845 58.431 451.129 60.9715L450.467 61.4159L447.751 64.9092L447.221 65.3538L446.294 67.1321L445.831 67.6401C442.718 74.4359 442.784 75.5156 443.446 83.4545L443.976 84.2802V85.1059L444.374 85.8045L445.367 88.2815L445.831 88.8531L446.294 90.1234L446.824 90.5678C448.414 93.2989 450.334 95.4584 452.255 97.4272C453.315 98.5705 457.819 102.064 459.607 102.953L460.07 103.461C463.713 105.112 466.362 107.208 470.932 108.732L471.528 109.113L480.404 111.781L481.397 112.225C484.444 112.543 487.689 113.432 491.067 113.813C494.776 114.258 496.763 112.543 499.809 111.273L500.406 110.828H500.803L501.399 110.384L515.506 104.159L516.103 103.715H516.5L517.096 103.27L525.242 99.5866L524.514 99.2691C519.745 99.0786 514.116 99.7772 508.949 99.6502C503.783 99.5232 498.948 98.6339 494.246 98.3799L493.253 97.9352C489.808 97.6177 486.364 96.2205 483.45 95.2679L482.788 94.8868C478.019 93.2355 473.648 89.6153 471.528 85.9316C468.283 79.9615 470.27 75.5791 472.787 70.5616L473.317 70.1172L473.78 69.2915L474.31 68.8469C476.893 65.3537 483.119 60.5267 489.345 58.6214L490.007 58.2403L496.564 56.462L497.491 56.0175H498.485L499.478 55.5729L503.85 55.1919C504.909 54.5567 505.439 54.6203 506.963 54.6203H517.096C518.686 54.6203 520.076 54.6202 521.202 55.1919L527.097 55.954L527.825 56.462C531.402 56.9701 534.383 58.8755 537.429 59.9553L537.959 60.3997L539.813 61.2254L540.277 61.7336C543.456 63.3214 549.086 68.2753 550.278 72.213L550.676 72.8482C552 77.294 551.669 78.7547 550.676 83.1371L550.278 83.9627L548.622 87.3922L551.073 86.4396L551.603 85.9952L571.141 76.3412L571.671 75.8966L576.307 73.6738L576.837 73.2292L581.473 71.0063L582.003 70.4983C582.202 69.5456 576.175 64.782 574.85 63.5753L574.386 62.9403C572.797 61.6701 570.545 59.7646 568.69 58.6849L568.227 58.1769C566.372 57.1607 564.783 55.5729 562.995 54.7472L562.531 54.2392L557.828 51.6352L557.365 51.127L551.205 48.0786L550.609 47.6339L542.728 44.5217L542.065 44.1407L537.297 42.8705L536.568 42.3623H535.707L534.78 41.9813H533.919L533.058 41.4733C529.15 41.0922 524.911 39.8855 520.54 39.5044C515.308 39.0598 510.208 39.6314 505.505 39.2503L503.651 39.6949L503.717 39.7583Z" fill="url(#conan-logo-gradient)"/>
-                    <path d="M500.669 146.459L501 263.004L564.383 227.945V111.147L500.669 146.459Z" fill="#A9DCFC"/>
-                    <path d="M633 189.964L632.669 73.3563L569.285 108.478V225.213L633 189.964Z" fill="#A9DCFC"/>
-                    <path d="M569.285 108.479L564.384 111.146V227.944L569.285 225.213V108.479Z" fill="url(#conan-logo-gradient)"/>
-                    <defs><linearGradient id="conan-logo-gradient"><stop stop-color="#0086FD"/><stop offset="1" stop-color="#21AFFF"/></linearGradient></defs>
-                </svg>
-            </div>
+            <header class="cn-header">
+                {{ conan_brand }}
+                <span class="cn-sep"></span>
+                <h2 class="cn-title">Dependency graph</h2>
+                <div class="cn-header-meta" id="graph-stats"></div>
+                {{ conan_theme_toggle }}
+            </header>
+            <div id="mylegend" class="cn-subbar"></div>
             <div id="mynetwork"></div>
-            <button id="fit" class="button noPrint" onclick="network.fit({animation: true})">Fit to screen</button>
+            <button id="fit" class="cn-btn cn-noprint" onclick="network.fit({animation: true})">Fit to screen</button>
             <div id="sidebar">
-                <div id="error" class="noPrint"></div>
-                <h3>Controls</h3>
+                <div id="error" class="cn-noprint"></div>
+                <h3 class="cn-label">Controls</h3>
                 <div>
-                    <input type="checkbox" onchange="switchBuild()" id="show_build_requires" checked />
-                    <label for="show_build_requires">Show build-requires</label>
+                    <label class="cn-switch">
+                        <input type="checkbox" onchange="switchBuild()" id="show_build_requires" checked />
+                        Show build-requires
+                    </label>
                 </div>
                 <div>
-                    <input type="checkbox" onchange="switchTest()" id="show_test_requires" checked />
-                    <label for="show_test_requires">Show test-requires</label>
+                    <label class="cn-switch">
+                        <input type="checkbox" onchange="switchTest()" id="show_test_requires" checked />
+                        Show test-requires
+                    </label>
                 </div>
                 <div>
-                    <input type="checkbox" onchange="switchTransitive()" id="show_transitive_requires"/>
-                    <label for="show_transitive_requires">Show transitive-requires</label>
+                    <label class="cn-switch">
+                        <input type="checkbox" onchange="switchTransitive()" id="show_transitive_requires" />
+                        Show transitive-requires
+                    </label>
                 </div>
                 <div>
-                    <input type="checkbox" onchange="collapsePackages()" id="collapse_packages"/>
-                    <label for="collapse_packages">Group packages</label>
+                    <label class="cn-switch">
+                        <input type="checkbox" onchange="collapsePackages()" id="collapse_packages" />
+                        Group packages
+                    </label>
                 </div>
                 <div>
-                    <input type="checkbox" onchange="showPackageType()" id="show_package_type"/>
-                    <label for="show_package_type">Show package type</label>
+                    <label class="cn-switch">
+                        <input type="checkbox" onchange="showPackageType()" id="show_package_type" />
+                        Show package type
+                    </label>
                 </div>
                 <div>
-                    <input type="checkbox" onchange="showSubgraph()" id="show_subgraph"/>
-                    <label for="show_subgraph">Show subgraph</label>
+                    <label class="cn-switch">
+                        <input type="checkbox" onchange="showSubgraph()" id="show_subgraph" />
+                        Show subgraph
+                    </label>
                 </div>
                 <div>
-                    <input type="search" placeholder="Search packages..." oninput="searchPackages(this)" onkeydown="onSearchKeyDown(event)">
+                    <input type="search" class="cn-input" placeholder="Search packages..." oninput="searchPackages(this)" onkeydown="onSearchKeyDown(event)">
                 </div>
                 <div>
-                    <input type="search" placeholder="Exclude packages..." title="Add a comma to exclude an additional package" oninput="excludePackages(this)">
+                    <input type="search" class="cn-input" placeholder="Exclude packages..." title="Add a comma to exclude an additional package" oninput="excludePackages(this)">
                 </div>
                 <div>
                     <details>
                     <summary>Extra graph controls</summary>
-                    <div id="controls" class="controls" style="padding: 5;"></div>
+                    <div id="controls" class="controls"></div>
                     </details>
                 </div>
 
-                <div id="details-container" style="padding:10;" class="noPrint">
-                    <h3>Information</h3>
+                <div id="details-container" class="cn-noprint">
+                    <h3 class="cn-label">Information</h3>
                     <div id="details">
                     </div>
                 </div>
@@ -165,16 +139,20 @@ graph_info_html = r"""
             let collapse_packages = false;
             let show_package_type = false;
             let show_subgraph = false;
-            let color_map = {Cache: "#7dd3fc",
-                             Download: "#86efac",
-                             Build: "#fde047",
-                             Missing: "#fb923c",
-                             Update: "#34d399",
-                             Skip: "White",
-                             Editable: "#cffafe",
-                             EditableBuild: "#22d3ee",
-                             Invalid: "#f87171",
-                             Platform: "#e879f9"};
+            const status_vars = {Cache: "cache", Download: "download", Build: "build", Missing: "missing", Update: "update",
+                                 Skip: "skip", Editable: "editable", EditableBuild: "editable-build", Invalid: "invalid",
+                                 Platform: "platform"};
+            let color_map = {};
+            let theme = {};
+            function readTheme() {
+                for (const [status, name] of Object.entries(status_vars)) {
+                    color_map[status] = conanColor("--cn-st-" + name);
+                }
+                theme = {text: conanColor("--cn-text"), muted: conanColor("--cn-muted"), accent: conanColor("--cn-accent"),
+                         surface: conanColor("--cn-surface"), line: conanColor("--cn-border-strong"), bg: conanColor("--cn-bg"),
+                         statusText: conanColor("--cn-st-text")};
+            }
+            readTheme();
             let global_edges = {};
             let collapsed_packages = null;
             function define_data(){
@@ -220,8 +198,8 @@ graph_info_html = r"""
                          label = "<b>" + label + "\n" + "<i>" + node.package_type + "</i>";
                     }
                     borderWidth = 1;
-                    borderColor = "#64748b";
-                    font = {multi: 'html'};
+                    borderColor = theme.muted;
+                    font = {multi: 'html', color: node.binary == "Skip" ? theme.text : theme.statusText};
                     shapeProperties = {};
                     let color = color_map[node.binary]
                     if (conflict && conflict.branch1.dst_id == node_id){
@@ -263,7 +241,7 @@ graph_info_html = r"""
                         shapeProperties: shapeProperties,
                         borderWidth: borderWidth,
                         color: {border: borderColor, background: color,
-                                highlight: {background: color, border: "#6366f1"}},
+                                highlight: {background: color, border: theme.accent}},
                     });
                 }
                 for (const [node_id, node] of Object.entries(graph_data["nodes"])) {
@@ -271,13 +249,13 @@ graph_info_html = r"""
                         if (dep.direct){
                             let target_id = targets[dep_id] || dep_id;
                             edges.push({id: edge_counter, from: node_id, to: target_id,
-                                        color: {color: "#7c8aa0", highlight: "#6366f1"}});
+                                        color: {color: theme.muted, highlight: theme.accent}});
                             global_edges[edge_counter++] = dep;
                         }
                         if (show_transitive && dep.direct === false){
                             let target_id = targets[dep_id] || dep_id;
                             edges.push({id: edge_counter, from: node_id, to: target_id,
-                                        color: {color: "LightGray", highlight: "Gray"},
+                                        color: {color: theme.line, highlight: theme.muted},
                                         dashes: true});
                             global_edges[edge_counter++] = dep;
                         }
@@ -306,7 +284,7 @@ graph_info_html = r"""
                             label: conflict.name,
                             shape: "circle",
                             color: {background: "black",
-                                    highlight: {background: "black", border: "#6366f1"}},
+                                    highlight: {background: "black", border: theme.accent}},
                         });
                         edges.push({id: edge_counter, from: conflict.branch1.src_id, to: conflict_id,
                                     color: {color: "Red", highlight: "Red"},
@@ -349,12 +327,12 @@ graph_info_html = r"""
                 return {nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges)};
             };
             function define_legend() {
-                const item = (label, style) => `<span class="chip" style="${style || ''}">${label}</span>`;
+                const item = (label, style, cls) => `<span class="chip ${cls || ''}" style="${style || ''}">${label}</span>`;
                 let html = item("require") + item("tool-require", "border-radius: 9px") +
                            item("test-require", "border-radius: 9px; border-style: dashed") +
                            item("vendor", "border: 1.5px dashed Red") + '<span class="legend-sep"></span>';
-                for (const [status, color] of Object.entries(color_map)) {
-                    html += item(status, `background: ${color}`);
+                for (const [status, name] of Object.entries(status_vars)) {
+                    html += item(status, `background: var(--cn-st-${name})`, status == "Skip" ? "" : "status");
                 }
                 html += item("Conflict", "border-radius: 9px; background: Black; color: white");
                 document.getElementById('mylegend').insertAdjacentHTML("beforeend", html);
@@ -400,7 +378,7 @@ graph_info_html = r"""
                 raw.textContent = JSON.stringify(obj, undefined, 2);
                 raw.hidden = true;
                 const toggle = document.createElement('button');
-                toggle.className = "button";
+                toggle.className = "cn-btn cn-btn--sm";
                 toggle.textContent = "Raw JSON";
                 toggle.onclick = () => {
                     raw.hidden = !raw.hidden;
@@ -437,7 +415,7 @@ graph_info_html = r"""
                 box.append(message);
                 if (node_id) {
                     const show = document.createElement('button');
-                    show.className = "button";
+                    show.className = "cn-btn cn-btn--sm";
                     show.textContent = "Show in graph";
                     show.onclick = () => {
                         if (network.findNode(node_id).length == 0) return;  // hidden by the filters
@@ -454,10 +432,11 @@ graph_info_html = r"""
                 autoResize: true,
                 locale: 'en',
                 edges: {
+                    font: {color: theme.text, strokeColor: theme.bg},
                     arrows: { to: {enabled: true, scaleFactor: 0.6} },
                     smooth: { enabled: false}
                 },
-                nodes: {font: {'face': 'ui-monospace, Menlo, Consolas, monospace', 'align': 'left', 'color': "#0f172a"},
+                nodes: {font: {'face': 'JetBrains Mono, ui-monospace, Menlo, Consolas, monospace', 'align': 'left', 'color': theme.statusText},
                         margin: {top: 8, bottom: 8, left: 12, right: 12}, shapeProperties: {borderRadius: 6}},
                 layout: {
                     "hierarchical": {
@@ -613,6 +592,18 @@ graph_info_html = r"""
                 network.setSelection({nodes: seen_nodes, edges: seen_edges},
                                      {unselectAll: true, highlightEdges: false});
             }
+            document.getElementById("graph-stats").innerHTML =
+                `<span class="cn-pill"><b>${Object.keys(graph_data["nodes"]).length}</b> nodes</span>`;
+            function recolor() {
+                readTheme();
+                network.setOptions({edges: {font: {color: theme.text, strokeColor: theme.bg}}});
+                const fresh = define_data();
+                data.nodes.update(fresh.nodes.get().filter(n => data.nodes.get(n.id))
+                                       .map(({id, color, font}) => ({id, color, font})));
+                data.edges.update(fresh.edges.get().filter(e => data.edges.get(e.id))
+                                       .map(({id, color}) => ({id, color})));
+            }
+            document.addEventListener("conan-theme", recolor);
             window.addEventListener("load", () => {
                draw();
             });

@@ -43,7 +43,7 @@ def test_cpp_info_sources():
     cmake = c.load("hello-Targets-release.cmake")
     assert "add_library(hello::hello INTERFACE IMPORTED)" in cmake
     assert "set_property(TARGET hello::hello APPEND PROPERTY INTERFACE_SOURCES\n"\
-           "             $<$<CONFIG:RELEASE>:${hello_PACKAGE_FOLDER_RELEASE}/src/hello.cpp>)" in cmake
+           '             "$<$<CONFIG:RELEASE>:${hello_PACKAGE_FOLDER_RELEASE}/src/hello.cpp>")' in cmake
 
 
 @pytest.mark.skipif(platform.system() != "Linux", reason="No OS specific test")
@@ -86,8 +86,68 @@ def test_cpp_info_component_sources():
     assert "add_library(hello::hello INTERFACE IMPORTED)" in cmake
     assert "add_library(hello::my_comp INTERFACE IMPORTED)" in cmake
     assert "set_property(TARGET hello::my_comp APPEND PROPERTY INTERFACE_SOURCES\n"\
-           "             $<$<CONFIG:RELEASE>:${hello_PACKAGE_FOLDER_RELEASE}/src/hello.cpp"\
-           " ${hello_PACKAGE_FOLDER_RELEASE}/src/other.cpp>)" in cmake
+           '             "$<$<CONFIG:RELEASE>:${hello_PACKAGE_FOLDER_RELEASE}/src/hello.cpp'\
+           ';${hello_PACKAGE_FOLDER_RELEASE}/src/other.cpp>")' in cmake
+
+
+@pytest.mark.tool("cmake", "3.27")
+def test_cpp_info_sources_with_spaces():
+    c = TestClient()
+    hello = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+
+        class HelloConan(ConanFile):
+            name = "hello"
+            version = "1.0"
+            package_type = "header-library"
+
+            def package(self):
+                save(self, os.path.join(self.package_folder, "my src", "hello one.c"),
+                     "int hello_one(void) { return 1; }")
+                save(self, os.path.join(self.package_folder, "my src", "hello two.c"),
+                     "int hello_two(void) { return 2; }")
+
+            def package_info(self):
+                self.cpp_info.includedirs = []
+                self.cpp_info.sources = ["my src/hello one.c", "my src/hello two.c"]
+    """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMake
+
+        class Consumer(ConanFile):
+            settings = "os", "compiler", "build_type", "arch"
+            requires = "hello/1.0"
+            generators = "CMakeConfigDeps", "CMakeToolchain"
+
+            def build(self):
+                cmake = CMake(self)
+                cmake.configure()
+                cmake.build()
+    """)
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(consumer C)
+        find_package(hello CONFIG REQUIRED)
+        add_executable(app main.c)
+        target_link_libraries(app PRIVATE hello::hello)
+    """)
+    main = textwrap.dedent("""
+        int hello_one(void);
+        int hello_two(void);
+        int main(void) { return hello_one() + hello_two() - 3; }
+    """)
+    c.save({"hello/conanfile.py": hello,
+            "consumer/conanfile.py": consumer,
+            "consumer/CMakeLists.txt": cmakelists,
+            "consumer/main.c": main})
+    c.run("create hello")
+    c.run("build consumer")
+    targets = c.load("consumer/hello-Targets-release.cmake")
+    assert ('"$<$<CONFIG:RELEASE>:${hello_PACKAGE_FOLDER_RELEASE}/my src/hello one.c;'
+            '${hello_PACKAGE_FOLDER_RELEASE}/my src/hello two.c>"') in targets
 
 
 @pytest.mark.skipif(platform.system() != "Linux", reason="No OS specific test")
@@ -165,7 +225,7 @@ def test_cpp_info_sources_only_package():
     cmake = c.load("consumer/build/Release/generators/hello-Targets-release.cmake")
     assert "add_library(hello::hello INTERFACE IMPORTED)" in cmake
     assert "set_property(TARGET hello::hello APPEND PROPERTY INTERFACE_SOURCES\n"\
-           "             $<$<CONFIG:RELEASE>:${hello_PACKAGE_FOLDER_RELEASE}/src/hello.cpp>)" in cmake
+           '             "$<$<CONFIG:RELEASE>:${hello_PACKAGE_FOLDER_RELEASE}/src/hello.cpp>")' in cmake
 
     # Now check a *transitive* dependency on "hello" (via "middle"): "middle" requires "hello"
     # directly, "transitive_consumer" only requires "middle", so "hello" is transitive to it.

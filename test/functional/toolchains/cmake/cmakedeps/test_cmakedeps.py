@@ -267,6 +267,37 @@ def test_cmake_config_version_compat_rejected(policy):
 
 
 @pytest.mark.tool("cmake")
+def test_cmake_config_version_compat_exact_tweak():
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Test(ConanFile):
+            def package_info(self):
+                self.cpp_info.set_property("cmake_config_version_compat", "ExactVersion")
+        """)
+    client = TestClient()
+    client.save({"conanfile.py": conanfile})
+    client.run("create . --name=mytest --version=1.2.3.4")
+    client.run("install --requires=mytest/1.2.3.4 -g CMakeDeps -g CMakeToolchain")
+    toolchain = os.path.join(client.current_folder, "conan_toolchain.cmake")
+    cases = [("1.2.3", True),
+             ("1.2.3.4 EXACT", True),
+             ("1.2.4", False),
+             ("1.2", False),
+             ("1.2.3 EXACT", False)]
+    for i, (request, found) in enumerate(cases):
+        client.save({"CMakeLists.txt": textwrap.dedent(f"""
+            cmake_minimum_required(VERSION 3.15)
+            project(consumer NONE)
+            find_package(mytest {request} CONFIG REQUIRED)
+            """)})
+        client.run_command(f'cmake . -B build{i} -DCMAKE_TOOLCHAIN_FILE="{toolchain}" '
+                           '-DCMAKE_BUILD_TYPE=Release', assert_error=not found)
+        if not found:
+            assert "considered but not accepted" in client.out
+
+
+@pytest.mark.tool("cmake")
 def test_system_libs_components_no_libs():
     """If the recipe doesn't declare cpp_info.libs then the target with the system deps, frameworks
        and transitive deps has to be linked to the component target"""

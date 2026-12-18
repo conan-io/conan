@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from conan.internal.graph.build_mode import BuildMode
@@ -172,3 +174,13 @@ def test_pattern_matching(conanfile):
         assert build_mode.forced(conanfile, reference) is True
         reference = RecipeReference.loads("pythontool/0.1@lasote/stable")
         assert build_mode.forced(conanfile, reference) is False
+
+
+@pytest.mark.parametrize("negation", ["!", "~"])
+def test_compatible_excluded_patterns(negation):
+    build_mode = BuildMode([f"compatible:{negation}zlib/*", f"compatible:{negation}openssl/*"])
+    for excluded in ("zlib/1.2.11", "openssl/3.0"):
+        conanfile = SimpleNamespace(ref=RecipeReference.loads(excluded), _conan_is_consumer=False)
+        assert not build_mode.allowed_compatible(conanfile)
+    other = SimpleNamespace(ref=RecipeReference.loads("other/1.2"), _conan_is_consumer=False)
+    assert build_mode.allowed_compatible(other)

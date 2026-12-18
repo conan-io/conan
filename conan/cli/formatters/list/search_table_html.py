@@ -3,32 +3,67 @@ list_packages_html_template = r"""
 <html lang="en">
 
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>conan list results</title>
-    <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAABCFBMVEUAAAA+uf4Ah/2p3PxyvPqNzPkSmP6b0/qTz/mIyPeGx/eIyPeZ0vonpv1qu/ii2fx1wviGx/cFjP0erf+p3PyAxfeAxPcWof6q3PyHyPeKyfgJi/2HzfxCuv4Lk/6p3Pyd2PyGx/cBh/0cqP+Hx/ep3PyGx/dTrvmp3PyGx/cRm/6p3Pya1vyGx/eJyPcGjf0brf+Y0vqp3PwXov6ExvcMlf6p3Pyi2vwap/+FzP2IyPeHyPcPmf4Jkv4Di/16w/gerf8VoP6Ex/hErftft/o8t/4vrv4Ljv2h2Pwsn/xStvtZuvpZtPpNsPpvwvlVsfl0wPh/xPcdrP8Un/40pfwjnPw8qfuLyvgsmPXHAAAANnRSTlMA/sR/BxT+/v7CpjQr/v729fX06ufn59nZ2c/HxMDAp6Wcj46Eg4B8cG9tW1JRUE1FRTYkHRKiySDqAAAAsklEQVQY003P1RqCQBQE4KNid3d3N+quugrYUub7v4ko8sFczfx3A2o8xZoV9FibSYScPeo/qa4TS9czF3C5f9vtCsrs88Wz+3O0MgGoxxASD1eM8GUv4NQQ0icf4g48kRlCsONoAfPaxkri6cExmLHT9BdWS++FEOZtX8w0uM93gmNG67Cd30zKMMJGgyqUQkaItIHq52wa+PMjUDJtxVXIdLQ343J4d0w0jH8H2YJHbR8fvSVyLKSviQAAAABJRU5ErkJggg==">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet"
-        integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+    {{ conan_head }}
     <style>
-        body {
-            font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-            font-size: 0.75rem;
-        }
-
-        .accordion-button {
-            padding: 0.25rem 0.25rem;
-        }
-
-        .list-group {
-            max-height: 100vh;
-            overflow: auto;
-        }
-
-        .list-group-item {
-            padding: 0.2rem 0.35rem;
-            border: 0px;
+        body { display: flex; flex-direction: column; min-height: 100vh; }
+        .cli-args { max-width: 55vw; overflow: hidden; text-overflow: ellipsis; }
+        .layout { flex: 1; display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
+        #leftmenu { position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; padding: 16px;
+                    background: var(--cn-surface); border-right: 1px solid var(--cn-border); }
+        #rightmenu { padding: 24px 28px; min-width: 0; }
+        .origin { margin-bottom: 18px; }
+        .origin > .cn-label { display: block; margin-bottom: 6px; }
+        .origin pre { margin: 0; white-space: pre-wrap; color: var(--cn-bad); font-size: 12px; }
+        details.reference { margin-bottom: 2px; }
+        details.reference > summary { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+                                      font: 600 13px var(--cn-mono); color: var(--cn-text); list-style: none; }
+        details.reference > summary::-webkit-details-marker { display: none; }
+        details.reference > summary::before { content: ""; width: 6px; height: 6px; border-right: 2px solid var(--cn-muted); border-bottom: 2px solid var(--cn-muted);
+                                              transform: rotate(-45deg); transition: transform .15s; flex: none; }
+        details.reference[open] > summary::before { transform: rotate(45deg); }
+        details.reference > summary:hover { background: var(--cn-surface-2); }
+        .revisions { margin: 2px 0 8px 14px; padding-left: 8px; border-left: 1px solid var(--cn-border-strong); }
+        .rev { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; margin: 1px 0; border-radius: 8px;
+               color: var(--cn-text-2); font-size: 12px; cursor: pointer; }
+        .rev:hover { background: var(--cn-surface-2); text-decoration: none; }
+        .rev.active { background: var(--cn-accent-soft); color: var(--cn-info); }
+        .rev .rev-id { font: 600 12px var(--cn-mono); }
+        .rev .rev-date { color: var(--cn-muted); font-size: 11px; }
+        .rev.active .rev-date { color: inherit; opacity: .8; }
+        .pane { display: none; }
+        .pane.active { display: block; }
+        .pane h3 { margin: 0 0 14px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; color: var(--cn-heading); }
+        .pane h3.json-title { margin-top: 28px; font-size: 14px; }
+        .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+        .filters .cn-label { margin-right: 4px; }
+        .filter { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 3px 9px; border-radius: 999px; cursor: pointer; user-select: none;
+                  border: 1px solid var(--cn-border-strong); background: var(--cn-surface); color: var(--cn-text-2); font: 500 12px/1.6 var(--cn-mono); }
+        .filter:hover { border-color: var(--cn-accent); }
+        .filter:has(input:checked) { background: var(--cn-info-bg); border-color: var(--cn-info-line); color: var(--cn-info); }
+        .filter input { margin: 0; accent-color: var(--cn-accent-solid); }
+        .package { padding: 14px 16px; margin-bottom: 10px; }
+        .package h4 { margin: 0 0 8px; font: 650 13px var(--cn-mono); color: var(--cn-text); overflow-wrap: anywhere; }
+        .package .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+        .package .pkg-revisions { margin: 12px 0 0; padding: 10px 0 0; list-style: none; border-top: 1px solid var(--cn-border); font-size: 12px; color: var(--cn-muted); }
+        .package .pkg-revisions li { padding: 1px 0; }
+        .package .pkg-revisions code { color: var(--cn-text); font-size: 12px; }
+        pre.json { margin: 0; padding: 14px 16px; overflow: auto; max-height: 480px; background: var(--cn-surface); color: var(--cn-text-2);
+                   border: 1px solid var(--cn-border); border-radius: var(--cn-radius); font-size: 12px; line-height: 1.55; }
+        .empty { padding: 80px 20px; text-align: center; color: var(--cn-muted); }
+        @media (max-width: 800px) {
+            .layout { grid-template-columns: 1fr; }
+            #leftmenu { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--cn-border); }
         }
     </style>
     <script>
         var list_results = {{ results| safe }};
+
+        function esc(text) {
+            return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
 
         function replaceChars(origin, ref) {
             return origin + "_" + ref.replaceAll(".", "_").replaceAll("/", "_").replaceAll("#", "_").replaceAll("@", "_").replaceAll(":", "_").replaceAll(" ", "_")
@@ -60,8 +95,8 @@ list_packages_html_template = r"""
             for (property of ["settings", "options"]) {
                 if (property in info) {
                     for (const [key, value] of Object.entries(info[property])) {
-                        style = (key == 'os') ? 'text-bg-info' : 'text-bg-secondary';
-                        badges += `<span class="badge ${style}">${key}: ${value}</span>&nbsp;`
+                        style = (key == 'os') ? 'cn-pill--accent' : '';
+                        badges += `<span class="cn-pill ${style}">${esc(key)}: ${esc(value)}</span>`
                     }
                 }
             }
@@ -120,22 +155,9 @@ list_packages_html_template = r"""
             let options_settings = getUniqueSettingsOptions(revInfo);
             let options = Array.from(options_settings[0]);
             let settings = Array.from(options_settings[1]);
-            let filter = `<h6>Filter packages:</h6>`
-            for (setting of settings) {
-                filter += `
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="${revID}#${setting}" value="${setting}">
-                            <label class="form-check-label" for="${revID}#${setting}">${setting}</label>
-                        </div>
-                      `
-            }
-            for (option of options) {
-                filter += `
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" id="${revID}#${option}" value="${option}">
-                            <label class="form-check-label" for="${revID}#${option}">${option}</label>
-                        </div>
-                      `
+            let filter = `<span class="cn-label">Filter packages</span>`
+            for (setting of settings.concat(options)) {
+                filter += `<label class="filter"><input type="checkbox" id="${esc(revID)}#${esc(setting)}" value="${esc(setting)}">${esc(setting)}</label>`
             }
             return filter;
         }
@@ -144,8 +166,8 @@ list_packages_html_template = r"""
         let tabsInfo = {};
 
         function filterPackages() {
-            const activeTab = document.querySelector('.tab-pane.active');
-            const packageList = activeTab.querySelector('#packageList');
+            const activeTab = document.querySelector('.pane.active');
+            const packageList = activeTab.querySelector('.package-list');
             activeRevision.revision = tabsInfo[activeTab.getAttribute('id')].revision;
             activeRevision.revInfo = tabsInfo[activeTab.getAttribute('id')].revInfo;
             packageList.innerHTML = getPackagesList(activeRevision.revision, activeRevision.revInfo);
@@ -165,21 +187,18 @@ list_packages_html_template = r"""
             for (const [package, packageInfo] of Object.entries(revInfo["packages"])) {
 
                 if (!isFiltered(packageInfo["info"], filters)) {
-                    packageList += `<div class="bg-light">`;
-                    packageList += `<h6 class="mb-1">${package}</h6>`;
-                    packageList += `${getInfoFieldsBadges(packageInfo["info"])}`;
+                    packageList += `<div class="cn-card package">`;
+                    packageList += `<h4>${esc(package)}</h4>`;
+                    packageList += `<div class="badges">${getInfoFieldsBadges(packageInfo["info"])}</div>`;
 
-                    packageList += `<br><br>`;
                     if ("revisions" in packageInfo) {
-                        packageList += `<br><br><b>Package revisions:</>`;
-                        packageList += `<ul>`;
+                        packageList += `<ul class="pkg-revisions">`;
                         for (const [packageRev, packageRevInfo] of Object.entries(packageInfo["revisions"])) {
-                            packageList += `<li>${packageRev}&nbsp(${formatDate(packageRevInfo["timestamp"])})</li>`;
+                            packageList += `<li>Package revision <code>${esc(packageRev)}</code> (${formatDate(packageRevInfo["timestamp"])})</li>`;
                         }
                         packageList += `</ul>`;
                     }
                     packageList += `</div>`;
-                    packageList += `<br>`;
                 }
             }
             return packageList;
@@ -187,87 +206,75 @@ list_packages_html_template = r"""
 
         function getTabContent(tabID, revID, revInfo) {
 
-            let tabContent = `<div class="tab-pane" id="${tabID}" role="tabpanel">`;
+            let tabContent = `<section class="pane" id="${esc(tabID)}">`;
 
             if ("packages" in revInfo && Object.entries(revInfo["packages"]).length > 0) {
 
-                tabContent += `<h3>Packages for revision ${revID}</h3>`;
+                tabContent += `<h3>Packages for revision ${esc(revID)}</h3>`;
 
-                tabContent += getFilters(revID, revInfo);
+                tabContent += `<div class="filters">${getFilters(revID, revInfo)}</div>`;
 
-                tabContent += `<div id="packageList">`;
+                tabContent += `<div class="package-list">`;
                 tabContent += getPackagesList(revID, revInfo);
                 tabContent += `</div>`;
 
             }
-            tabContent += `<h3>JSON</h3>`;
-            tabContent += `<pre class="p-3 mb-2 bg-light text-dark">${JSON.stringify(revInfo, null, 2)}</pre>`;
-            tabContent += `</div>`
+            tabContent += `<h3 class="json-title">JSON</h3>`;
+            tabContent += `<pre class="json">${esc(JSON.stringify(revInfo, null, 2))}</pre>`;
+            tabContent += `</section>`
             return tabContent;
         }
 
-        let menu = `<div class="list-group list-group-flush" id="leftTabs" role="tablist">`;
-        let tabs = `<div class="tab-content">`;
+        let menu = ``;
+        let tabs = ``;
 
         for (const [origin, references] of Object.entries(list_results)) {
             if (Object.keys(references).length > 0) {
-                menu += `<li class="list-group-item"><b>${origin}</b>`;
+                menu += `<div class="origin"><span class="cn-label">${esc(origin)}</span>`;
                 if ("error" in references) {
-                    menu += `<pre>${references["error"]}</pre>`;
+                    menu += `<pre>${esc(references["error"])}</pre>`;
                 }
                 else {
                     for (const [reference, revisions] of Object.entries(references)) {
                         let originStr = origin.replaceAll(" ", "_");
                         const refLink = replaceChars(originStr, reference);
 
-                        menu += `<div class="accordion accordion-flush" id="accordion_${originStr}">`;
-                        menu += `<div class="accordion-item">`;
-                        menu += `<h2 class="accordion-header" id="heading_${refLink}">`;
-                        menu += `<button class="accordion-button collapsed" type="button" id="left_${refLink}" data-bs-toggle="collapse" data-bs-target="#rev_list_${refLink}" aria-expanded="false" aria-controls="${refLink}">${reference}</button>`;
-                        menu += `</h2>`;
-                        menu += `<div id="rev_list_${refLink}" class="accordion-collapse collapse" aria-labelledby="heading_${refLink}" data-bs-parent="#accordion_${originStr}">`
+                        menu += `<details class="reference" id="left_${esc(refLink)}"><summary>${esc(reference)}</summary><div class="revisions">`;
 
                         if ("revisions" in revisions) {
                             for (const [revision, revInfo] of Object.entries(revisions["revisions"])) {
                                 let packageCount = getPackagesCount(revInfo);
-                                packageBadge = (packageCount == 0) ? '' : `&nbsp<span class="badge rounded-pill text-bg-success">${packageCount}</span>`;
+                                packageBadge = (packageCount == 0) ? '' : `<span class="cn-pill cn-pill--ok">${packageCount}</span>`;
                                 let tabID = `${originStr}_${revision}`;
-                                menu += `<a class="list-group-item list-group-item-action" id="left_${revision}" data-bs-toggle="list" href="#${tabID}" role="tab" aria-controls="list-home">${revision.substring(0, 6)}&nbsp(${formatDate(revInfo["timestamp"])})${packageBadge}</a>`;
+                                menu += `<a class="rev" id="left_${esc(revision)}" href="#${esc(tabID)}" data-pane="${esc(tabID)}"><span><span class="rev-id">${esc(revision.substring(0, 6))}</span> <span class="rev-date">${formatDate(revInfo["timestamp"])}</span></span>${packageBadge}</a>`;
 
                                 tabsInfo[tabID] = { "revision": revision, "revInfo": revInfo }
                                 tabs += getTabContent(tabID, revision, revInfo);
                             }
                         }
-                        menu += `</div>`
-                        menu += '</div>';
-                        menu += '</div>';
+                        menu += `</div></details>`;
                     }
 
                 }
 
-                menu += "</li>";
+                menu += `</div>`;
             }
         }
-        menu += "</div>";
-        tabs += "</div>";
 
         document.addEventListener("DOMContentLoaded", function () {
             let leftMenu = document.getElementById("leftmenu");
             let rightMenu = document.getElementById("rightmenu");
             leftMenu.innerHTML = menu;
-            rightMenu.innerHTML = tabs;
+            rightMenu.innerHTML = tabs + `<div class="empty" id="empty">Select a revision to see its packages</div>`;
 
-            var triggerTabList = [].slice.call(document.querySelectorAll('#leftTabs a'))
-            triggerTabList.forEach(function (triggerEl) {
-                var tabTrigger = new bootstrap.Tab(triggerEl)
-                triggerEl.addEventListener('click', function (event) {
-                    // remove active from all, so only .list-group-item is selected
-                    var listItems = document.querySelectorAll('.list-group-item');
-                    for (var i = 0; i < listItems.length; i++) {
-                        listItems[i].classList.remove('active');
-                    }
-                    event.preventDefault()
-                    tabTrigger.show()
+            leftMenu.querySelectorAll('a.rev').forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    leftMenu.querySelectorAll('a.rev.active').forEach(function (item) { item.classList.remove('active'); });
+                    rightMenu.querySelectorAll('.pane.active').forEach(function (item) { item.classList.remove('active'); });
+                    link.classList.add('active');
+                    document.getElementById(link.dataset.pane).classList.add('active');
+                    document.getElementById('empty').hidden = true;
                 })
             })
 
@@ -283,32 +290,23 @@ list_packages_html_template = r"""
 </head>
 
 <body>
-    <nav class="navbar navbar-expand-lg bg-light">
-        <div class="container-fluid">
-            <a class="navbar-brand">conan list: {{ cli_args }}</a>
+    <header class="cn-header">
+        {{ conan_brand }}
+        <span class="cn-sep"></span>
+        <h2 class="cn-title">Package list</h2>
+        <div class="cn-header-meta">
+            <span class="cn-pill cli-args" title="conan list: {{ cli_args }}">conan list: {{ cli_args }}</span>
         </div>
-    </nav>
+        {{ conan_theme_toggle }}
+    </header>
 
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-2" id="leftmenu"></div>
-            <div class="col-10" id="rightmenu"></div>
-        </div>
+    <div class="layout">
+        <nav id="leftmenu"></nav>
+        <main id="rightmenu"></main>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"
-        integrity="sha384-kenU1KFdBIe4zVF0s0G1M5b4hcpxyD9F7jL+jjXkk+Q2h455rYXK/7HAuoJl+0I4"
-        crossorigin="anonymous"></script>
+
+    {{ conan_footer(version) }}
 </body>
-
-<footer>
-    <div class="text-center p-2" style="background-color: rgba(0, 0, 0, 0.05);">
-        Conan <b>{{ version }}</b>
-        <script>
-            document.write(new Date().getFullYear());
-        </script>
-        JFrog LTD. <a href="https://conan.io">https://conan.io</a>
-    </div>
-</footer>
 
 </html>
 """

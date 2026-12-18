@@ -32,6 +32,9 @@ class GraphConflictError(GraphError):
         return f"Version conflict: " \
                f"Conflict between {self.require.ref} and {self.prev_require.ref} in the graph." \
                f"{conflicting_node_msg}" \
+               "\nTo fix it, update the requirements so they point to the same version. For " \
+               "temporary workarounds, like override=True or force=True in the consumer, see " \
+               "https://docs.conan.io/2/tutorial/versioning/conflicts.html" \
                f"\nRun 'conan graph info ... --format=html > graph.html' " \
                f"and open 'graph.html' to inspect the conflict graphically."
 

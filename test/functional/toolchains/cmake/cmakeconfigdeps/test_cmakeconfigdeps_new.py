@@ -205,6 +205,69 @@ class TestExes:
         assert "Conan: Target declared imported executable 'MyTool::my2exe'" in c.out
         assert "Mytool2 generating out2.c!!!!!" in c.out
 
+    @pytest.mark.skipif(platform.system() == "Windows", reason="The exe is a shell script")
+    @pytest.mark.tool("ninja")
+    @pytest.mark.tool("cmake", "3.27")
+    def test_exe_multi_config(self):
+        tool = textwrap.dedent(r"""
+            import os
+            from conan import ConanFile
+            from conan.tools.files import save
+
+            class Tool(ConanFile):
+                name = "mytool"
+                version = "0.1"
+                package_type = "application"
+                settings = "os", "arch", "compiler", "build_type"
+
+                def package(self):
+                    exe = os.path.join(self.package_folder, "bin", "mytool")
+                    save(self, exe, f"#!/bin/sh\necho MYTOOL-{self.settings.build_type}\n")
+                    os.chmod(exe, 0o755)
+
+                def package_info(self):
+                    self.cpp_info.exe = "mytool"
+                    self.cpp_info.location = os.path.join("bin", "mytool")
+            """)
+        consumer = textwrap.dedent("""
+            from conan import ConanFile
+            from conan.tools.cmake import cmake_layout
+
+            class Consumer(ConanFile):
+                settings = "os", "compiler", "arch", "build_type"
+                requires = "mytool/0.1"
+                generators = "CMakeConfigDeps", "CMakeToolchain"
+
+                def layout(self):
+                    cmake_layout(self)
+            """)
+        cmake = textwrap.dedent("""
+            cmake_minimum_required(VERSION 3.15)
+            project(consumer NONE)
+            find_package(mytool REQUIRED)
+            get_target_property(_configs mytool::mytool IMPORTED_CONFIGURATIONS)
+            message(STATUS "MYTOOL CONFIGS: ${_configs}")
+            add_custom_target(runtool ALL COMMAND mytool::mytool)
+            """)
+        c = TestClient()
+        c.save({"tool/conanfile.py": tool,
+                "conanfile.py": consumer,
+                "CMakeLists.txt": cmake})
+        c.run("create tool -s build_type=Release")
+        c.run("create tool -s build_type=Debug")
+        generator = '-c tools.cmake.cmaketoolchain:generator="Ninja Multi-Config"'
+        c.run(f"install . -s build_type=Release {generator}")
+        c.run(f"install . -s build_type=Debug {generator}")
+        c.run_command("cmake --preset conan-default")
+        # Without the fix, the Release file resets the configs of the Debug one, leaving only RELEASE
+        assert "MYTOOL CONFIGS: DEBUG;RELEASE" in c.out
+        c.run_command("cmake --build --preset conan-debug")
+        assert "MYTOOL-Debug" in c.out
+        assert "MYTOOL-Release" not in c.out
+        c.run_command("cmake --build --preset conan-release")
+        assert "MYTOOL-Release" in c.out
+        assert "MYTOOL-Debug" not in c.out
+
 
 @pytest.mark.tool("cmake")
 class TestLibs:
@@ -1172,6 +1235,135 @@ def test_build_modules_custom_script(tool_requires):
     assert "Hello myfunction!!!!" in client.out
 
 
+
+@pytest.mark.tool("cmake")
+@pytest.mark.skipif(platform.system() == "Windows", reason="The tool is a shell script")
+def test_tool_requires_with_different_options_than_requires():
+    """ The same package is a requires and a tool_requires, and only the build context
+    enables the tool executable component
+    """
+    gen = textwrap.dedent(r"""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import save
+
+        class Gen(ConanFile):
+            name = "gen"
+            version = "0.1"
+            settings = "os", "arch", "compiler", "build_type"
+            package_type = "static-library"
+            options = {"tools": [True, False]}
+            default_options = {"tools": False}
+
+            def package(self):
+                save(self, os.path.join(self.package_folder, "lib", "libgen.a"), "")
+                if self.options.tools:
+                    tool = os.path.join(self.package_folder, "bin", "gentool")
+                    save(self, tool, "#!/bin/sh\necho GENTOOL RUNNING!!!\n")
+                    os.chmod(tool, 0o755)
+
+            def package_info(self):
+                self.cpp_info.components["core"].libs = ["gen"]
+                if self.options.tools:
+                    self.cpp_info.components["tool"].exe = "gentool"
+                    self.cpp_info.components["tool"].location = os.path.join("bin", "gentool")
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMake
+
+        class Consumer(ConanFile):
+            settings = "os", "arch", "compiler", "build_type"
+            requires = "gen/0.1"
+            tool_requires = "gen/0.1"
+            generators = "CMakeConfigDeps", "CMakeToolchain"
+
+            def build(self):
+                cmake = CMake(self)
+                cmake.configure()
+                cmake.build()
+        """)
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(app NONE)
+        find_package(gen CONFIG REQUIRED)
+        add_custom_target(codegen ALL COMMAND gen::tool)
+        """)
+    c = TestClient()
+    c.save({"gen/conanfile.py": gen,
+            "conanfile.py": consumer,
+            "CMakeLists.txt": cmakelists})
+    c.run("create gen")
+    c.run("create gen -o gen/*:tools=True")
+    # Before the fix, gen::tool was not declared, as the build context used the host cpp_info,
+    # and the build failed with "gen::tool: No such file or directory"
+    c.run("build . -o:b gen/*:tools=True")
+    assert "Conan: Target declared imported executable 'gen::tool'" in c.out
+    assert "GENTOOL RUNNING!!!" in c.out
+
+
+@pytest.mark.tool("cmake")
+def test_tool_requires_transitive_shared_dependency():
+    """
+    The shared dependency of a tool_requires is propagated to the build context, but no config
+    file is generated for it, so find_package() of the tool must not try to find it
+    """
+    c = TestClient()
+    zl = textwrap.dedent("""
+        from conan import ConanFile
+        class Zl(ConanFile):
+            name = "zl"
+            version = "0.1"
+            package_type = "shared-library"
+            def package_info(self):
+                self.cpp_info.libs = ["zl"]
+                self.cpp_info.type = "shared-library"
+                self.cpp_info.location = "lib/libzl.so"
+        """)
+    proto = textwrap.dedent("""
+        from conan import ConanFile
+        class Proto(ConanFile):
+            name = "proto"
+            version = "0.1"
+            package_type = "static-library"
+            requires = "zl/0.1"
+            def package_info(self):
+                self.cpp_info.components["libproto"].libs = ["proto"]
+                self.cpp_info.components["libproto"].type = "static-library"
+                self.cpp_info.components["libproto"].location = "lib/libproto.a"
+                self.cpp_info.components["libproto"].requires = ["zl::zl"]
+                self.cpp_info.components["protoc"].exe = "protoc"
+                self.cpp_info.components["protoc"].location = "bin/protoc"
+        """)
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMake
+
+        class Conan(ConanFile):
+            settings = "os", "compiler", "build_type", "arch"
+            generators = "CMakeToolchain", "CMakeConfigDeps"
+            tool_requires = "proto/0.1"
+
+            def build(self):
+                cmake = CMake(self)
+                cmake.configure()
+        """)
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(app NONE)
+        find_package(proto CONFIG REQUIRED)
+        if(TARGET proto::protoc)
+            message(STATUS "Tool target proto::protoc found")
+        endif()
+        """)
+    c.save({"zl/conanfile.py": zl, "proto/conanfile.py": proto,
+            "app/conanfile.py": consumer, "app/CMakeLists.txt": cmakelists})
+    c.run("create zl")
+    c.run("create proto")
+    c.run("build app")
+    assert "Tool target proto::protoc found" in c.out
+
+
 @pytest.mark.tool("cmake")
 class TestProtobuf:
 
@@ -1781,6 +1973,93 @@ def test_find_package_extra_variants():
 
 
 @pytest.mark.tool("cmake")
+def test_find_package_extra_variants_mixed_case_file_name():
+    """ The variants of a mixed-case cmake_file_name are found in case-sensitive file systems
+    too, as find_package(<name>) looks for <name>Config.cmake or <lowercase-name>-config.cmake"""
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(test NONE)
+
+        foreach(name Hello hello HELLO)
+            find_package(${name} 1.0 REQUIRED)
+            message(STATUS "Found ${name} ${${name}_VERSION}")
+        endforeach()
+        """)
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class HelloConan(ConanFile):
+            name = "hello"
+            version = "1.0"
+
+            def package_info(self):
+                self.cpp_info.set_property("cmake_file_name", "Hello")
+                self.cpp_info.set_property("cmake_file_name_variants", ["hello", "HELLO"])
+        """)
+    client = TestClient()
+    client.save({"conanfile.py": conanfile})
+    client.run("create")
+
+    client.save({"CMakeLists.txt": cmakelists}, clean_first=True)
+    client.run("install --requires=hello/1.0 -g CMakeToolchain -g CMakeConfigDeps")
+    client.run_command("cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake "
+                       "-DCMAKE_BUILD_TYPE=Release")
+    assert "Conan: Configuring Targets for Hello" in client.out
+    for name in ("Hello", "hello", "HELLO"):
+        assert f"Found {name} 1.0" in client.out
+
+
+@pytest.mark.tool("cmake")
+def test_find_package_variants_components():
+    """ The COMPONENTS check uses the name given to find_package(), for the declared variant
+    HellO and for HELLO, found through the CMAKE_PREFIX_PATH"""
+    cmakelists = textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(test NONE)
+
+        foreach(name hello HellO HELLO)
+            find_package(${name} COMPONENTS core)
+            message(STATUS "Found ${name} core: ${${name}_FOUND}")
+            find_package(${name} COMPONENTS core doesnotexist)
+            message(STATUS "Found ${name} doesnotexist: ${${name}_FOUND}")
+        endforeach()
+        """)
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class HelloConan(ConanFile):
+            name = "hello"
+            version = "1.0"
+
+            def package_info(self):
+                self.cpp_info.set_property("cmake_file_name_variants", ["HellO"])
+                self.cpp_info.components["core"].defines = ["CORE"]
+        """)
+    client = TestClient()
+    client.save({"conanfile.py": conanfile})
+    client.run("create")
+
+    client.save({"CMakeLists.txt": cmakelists}, clean_first=True)
+    client.run("install --requires=hello/1.0 -g CMakeToolchain -g CMakeConfigDeps")
+    client.run_command("cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake "
+                       "-DCMAKE_BUILD_TYPE=Release")
+    for name in ("hello", "HellO", "HELLO"):
+        assert f"Found {name} core: 1" in client.out
+        assert f"Found {name} doesnotexist: 0" in client.out
+    assert client.out.count("Conan: Error: 'hello' required COMPONENT 'doesnotexist' "
+                            "not found") == 3
+
+    client.save({"CMakeLists.txt": textwrap.dedent("""
+        cmake_minimum_required(VERSION 3.15)
+        project(test NONE)
+        find_package(HellO REQUIRED COMPONENTS doesnotexist)
+        """)})
+    client.run_command("cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake "
+                       "-DCMAKE_BUILD_TYPE=Release", assert_error=True)
+    assert "Conan: Error: 'hello' required COMPONENT 'doesnotexist' not found" in client.out
+
+
+@pytest.mark.tool("cmake")
 def test_find_package_quietly():
     conanfile = textwrap.dedent("""
         import os
@@ -1821,3 +2100,34 @@ def test_find_package_quietly():
     # Because we used QUIET, not in output
     assert "Target declared imported" not in client.out
     assert "Configuring Targets for dep" not in client.out
+
+
+@pytest.mark.tool("cmake")
+def test_cmake_config_version_compat_exact_tweak():
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Test(ConanFile):
+            def package_info(self):
+                self.cpp_info.set_property("cmake_config_version_compat", "ExactVersion")
+        """)
+    client = TestClient()
+    client.save({"conanfile.py": conanfile})
+    client.run("create . --name=mytest --version=1.2.3.4")
+    client.run("install --requires=mytest/1.2.3.4 -g CMakeConfigDeps -g CMakeToolchain")
+    toolchain = os.path.join(client.current_folder, "conan_toolchain.cmake")
+    cases = [("1.2.3", True),
+             ("1.2.3.4 EXACT", True),
+             ("1.2.4", False),
+             ("1.2", False),
+             ("1.2.3 EXACT", False)]
+    for i, (request, found) in enumerate(cases):
+        client.save({"CMakeLists.txt": textwrap.dedent(f"""
+            cmake_minimum_required(VERSION 3.15)
+            project(consumer NONE)
+            find_package(mytest {request} CONFIG REQUIRED)
+            """)})
+        client.run_command(f'cmake . -B build{i} -DCMAKE_TOOLCHAIN_FILE="{toolchain}" '
+                           '-DCMAKE_BUILD_TYPE=Release', assert_error=not found)
+        if not found:
+            assert "considered but not accepted" in client.out

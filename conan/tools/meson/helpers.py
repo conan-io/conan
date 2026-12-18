@@ -134,6 +134,6 @@ def to_cstd_flag(conanfile, cstd):
     """
     if cstd is None:
         return None
-    if disable_flag(conanfile, "cppstd"):
+    if disable_flag(conanfile, "cstd"):
         return None
     return cstd if cstd.startswith("gnu") else f"c{cstd}"

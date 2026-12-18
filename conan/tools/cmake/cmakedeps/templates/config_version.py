@@ -71,7 +71,7 @@ class ConfigVersionTemplate(CMakeDepsFileTemplate):
                 if("{{ version }}" MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
                     set(CVF_VERSION_MAJOR "${CMAKE_MATCH_1}")
                     set(CVF_VERSION_MINOR "${CMAKE_MATCH_2}")
-                    set(CVF_VERSION_MINOR "${CMAKE_MATCH_3}")
+                    set(CVF_VERSION_PATCH "${CMAKE_MATCH_3}")
                 else()
                     set(CVF_VERSION_MAJOR "{{ version }}")
                     set(CVF_VERSION_MINOR "")

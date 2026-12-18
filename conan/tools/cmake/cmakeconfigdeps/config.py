@@ -39,11 +39,11 @@ class ConfigTemplate2:
 
         {% if components %}
         set({{filename}}_PACKAGE_PROVIDED_COMPONENTS {{components}})
-        foreach(comp {%raw%}${{%endraw%}{{filename}}_FIND_COMPONENTS})
+        foreach(comp ${${CMAKE_FIND_PACKAGE_NAME}_FIND_COMPONENTS})
           if(NOT ${comp} IN_LIST {{filename}}_PACKAGE_PROVIDED_COMPONENTS)
-            if({%raw%}${{%endraw%}{{filename}}_FIND_REQUIRED_${comp}})
-              set({{filename}}_FOUND FALSE)
-              set({{filename}}_NOT_FOUND_MESSAGE "Conan: Error: '{{pkg_name}}' required COMPONENT '${comp}' not found")
+            if(${${CMAKE_FIND_PACKAGE_NAME}_FIND_REQUIRED_${comp}})
+              set(${CMAKE_FIND_PACKAGE_NAME}_FOUND FALSE)
+              set(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE "Conan: Error: '{{pkg_name}}' required COMPONENT '${comp}' not found")
             endif()
           endif()
         endforeach()

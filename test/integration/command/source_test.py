@@ -84,6 +84,10 @@ class Pkg(ConanFile):
         client.run("source conanfile.txt", assert_error=True)
         assert ("A conanfile.py is needed, %s is not acceptable"
                 % os.path.join(client.current_folder, "conanfile.txt") in client.out)
+        client.run("source .", assert_error=True)
+        assert (f"ERROR: A conanfile.py is needed, {client.current_folder}{os.sep}conanfile.txt "
+                "is not acceptable. A conanfile.txt only works with consumer commands like "
+                "'conan install'.\n") in client.out
 
     def test_source_local_cwd(self):
         conanfile = '''

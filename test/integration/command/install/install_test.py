@@ -599,3 +599,13 @@ def test_install_json_format_not_visible():
 
     c.run("create app")
     assert "LOADED! contents!!!" in c.out
+
+
+def test_conanfile_txt_unknown_section():
+    c = TestClient()
+    c.save({"conanfile.txt": "[replace_requires]\nzlib/*: zlib/1.3.1"})
+    c.run("install .", assert_error=True)
+    path = os.path.join(c.current_folder, "conanfile.txt")
+    assert (f"ERROR: {path}: Unrecognized section [replace_requires]. Valid sections are "
+            "[requires], [tool_requires], [test_requires], [generators], [options], [layout]. "
+            "[replace_requires] is only valid in profiles.\n") in c.out
