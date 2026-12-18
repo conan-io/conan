@@ -947,6 +947,70 @@ class TestExtraFindExtraVariants:
         expected = ["hello", "HELLO", "hELLO", "HellO", "heLLo", "Hello"]
         assert re.findall(r"set\((\w+)_DIR ", paths_content) == expected
 
+    @pytest.mark.parametrize("variants, config, config_version", [
+        (None, "HelloConfig.cmake", "HelloConfigVersion.cmake"),
+        (["hello", "HELLO"], "hello-config.cmake", "hello-config-version.cmake")])
+    def test_mixed_case_file_name_config_files(self, variants, config, config_version):
+        """ find_package(<name>) looks for <name>Config.cmake or <lowercase-name>-config.cmake,
+        so only the lowercase config files are found by every variant"""
+        tc = TestClient()
+        conanfile = textwrap.dedent(f"""
+            from conan import ConanFile
+
+            class HelloConan(ConanFile):
+                name = "hello"
+                version = "1.0"
+
+                def package_info(self):
+                    self.cpp_info.set_property("cmake_file_name", "Hello")
+                    if {variants}:
+                        self.cpp_info.set_property("cmake_file_name_variants", {variants})
+            """)
+        tc.save({"conanfile.py": conanfile})
+        tc.run("create")
+        tc.run("install --requires=hello/1.0 -g CMakeConfigDeps")
+        files = sorted(f for f in os.listdir(tc.current_folder) if f.lower().startswith("hello"))
+        assert files == sorted([config, config_version, "Hello-Targets-release.cmake",
+                                "HelloTargets.cmake"])
+        assert "include(${CMAKE_CURRENT_LIST_DIR}/HelloTargets.cmake)" in tc.load(config)
+        assert 'set(PACKAGE_VERSION "1.0")' in tc.load(config_version)
+        targets = tc.load("HelloTargets.cmake")
+        assert '"${CMAKE_CURRENT_LIST_DIR}/Hello-Targets-*.cmake"' in targets
+
+    def test_cmake_file_names_variants_config_files(self):
+        tc = TestClient()
+        conanfile = textwrap.dedent("""
+            from conan import ConanFile
+
+            class Pkg(ConanFile):
+                name = "pkg"
+                version = "1.0"
+
+                def package_info(self):
+                    self.cpp_info.set_property("cmake_file_names", {
+                        "CoreKit": {
+                            "components": ["core"],
+                            "properties": {"cmake_file_name_variants": ["corekit", "COREKIT"]},
+                        },
+                        "ExtraKit": {"components": ["extra"]},
+                    })
+                    self.cpp_info.components["core"].defines = ["CORE"]
+                    self.cpp_info.components["extra"].defines = ["EXTRA"]
+            """)
+        tc.save({"conanfile.py": conanfile})
+        tc.run("create")
+        tc.run("install --requires=pkg/1.0 -g CMakeConfigDeps")
+        files = sorted(f for f in os.listdir(tc.current_folder) if "kit" in f.lower())
+        assert files == ["CoreKit-Targets-release.cmake", "CoreKitTargets.cmake",
+                         "ExtraKit-Targets-release.cmake", "ExtraKitConfig.cmake",
+                         "ExtraKitConfigVersion.cmake", "ExtraKitTargets.cmake",
+                         "corekit-config-version.cmake", "corekit-config.cmake"]
+        config = tc.load("corekit-config.cmake")
+        assert "include(${CMAKE_CURRENT_LIST_DIR}/CoreKitTargets.cmake)" in config
+        paths_content = tc.load("conan_cmakedeps_paths.cmake")
+        expected = ["CoreKit", "corekit", "COREKIT", "ExtraKit"]
+        assert re.findall(r"set\((\w+)_DIR ", paths_content) == expected
+
     def test_differing_names_instead_of_case(self):
         tc = TestClient()
         conanfile = textwrap.dedent("""
@@ -1652,7 +1716,7 @@ def test_cmakeconfigdeps_messages_honor_find_quietly():
     quiet_guard = "if(NOT ${CMAKE_FIND_PACKAGE_NAME}_FIND_QUIETLY)"
 
     config = c.load("pkg-config.cmake")
-    assert "pkg_NOT_FOUND_MESSAGE" in config
+    assert "${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE" in config
     assert "Conan: Error: 'pkg' required COMPONENT '${comp}' not found" in config
     assert "message(STATUS" not in config
 
