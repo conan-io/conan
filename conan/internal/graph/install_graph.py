@@ -707,9 +707,10 @@ class InstallGraph:
                 build_str = " ".join(sorted("--build=%s" % str(pref.ref) for pref in missing_prefs))
             build_msg = f"Try to build locally from sources using the '{build_str}' argument"
 
+        global_conf = conanfile._conan_helpers.global_conf  # noqa
         if (conanfile.settings.get_safe("compiler") in ("apple-clang", "msvc")
-                and not conanfile.conf.get("tools.graph:compatibility_plugin")):
-            tip = ("If using ConanCenter, add '-c:a tools.graph:compatibility_plugin=conancenter' to "
+                and not global_conf.get("core.graph:compatibility_plugin")):
+            tip = ("If using ConanCenter, add '-cc core.graph:compatibility_plugin=conancenter' to "
                    "use its binaries built with older apple-clang or msvc versions")
             build_msg = f"{tip}\n    - {build_msg}"
 

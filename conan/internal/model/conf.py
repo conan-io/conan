@@ -83,6 +83,7 @@ BUILT_IN_CONFS = {
     # Excluded from revision_mode = "scm" dirty and Git().is_dirty() checks
     "core.scm:excluded": "List of excluded patterns for builtin git dirty checks",
     "core.scm:local_url": "By default allows to store local folders as remote url, but not upload them. Use 'allow' for allowing upload and 'block' to completely forbid it",
+    "core.graph:compatibility_plugin": "Set this to 'conancenter' to use compatibility-conancenter.py, which also accepts ConanCenter binaries from older compilers",
     # Compatibility opt-in, to be removed in future versions as optimized behavior becomes default
     "core.graph:compatibility_mode": "(Experimental) Set this to 'optimized' to enable the improved compatibility behaviour when querying multiple compatible binaries in remotes",
     # Tools
@@ -127,7 +128,6 @@ BUILT_IN_CONFS = {
     "tools.graph:skip_binaries": "Allow the graph to skip binaries not needed in the current configuration (True by default)",
     "tools.graph:skip_build": "(Preview) Do not expand build/tool_requires",
     "tools.graph:skip_test": "(Preview) Do not expand test_requires. If building it might need 'tools.build:skip_test=True'",
-    "tools.graph:compatibility_plugin": "Set this to 'conancenter' to extend the default compatibility to the ConanCenter binaries built with older compiler versions",
     "tools.gnu:make_program": "Indicate path to make program",
     "tools.gnu:disable_flags": "Disable the automatic addition of flags to some build systems. List of possible values: ['arch', 'arch_link', 'libcxx', 'build_type', 'build_type_link', 'threads','cppstd', 'cstd']",
     "tools.gnu:define_libcxx11_abi": "Force definition of GLIBCXX_USE_CXX11_ABI=1 for libstdc++11",

@@ -30,7 +30,8 @@ class GraphBinariesAnalyzer:
         # These are the nodes with pref (not including PREV) that have been evaluated
         self._evaluated = {}  # {pref: [nodes]}
         compat_folder = HomePaths(home_folder).compatibility_plugin_path
-        self._compatibility = BinaryCompatibility(compat_folder, hook_manager)
+        compat_plugin = global_conf.get("core.graph:compatibility_plugin")
+        self._compatibility = BinaryCompatibility(compat_folder, hook_manager, compat_plugin)
         unknown_mode = global_conf.get("core.package_id:default_unknown_mode", default="semver_mode")
         non_embed = global_conf.get("core.package_id:default_non_embed_mode", default="minor_mode")
         # recipe_revision_mode already takes into account the package_id
@@ -315,7 +316,7 @@ class GraphBinariesAnalyzer:
 
         if (node.binary == BINARY_MISSING and any(r.name == "conancenter" for r in remotes)
                 and node.conanfile.settings.get_safe("compiler") in ("apple-clang", "msvc")
-                and not node.conanfile.conf.get("tools.graph:compatibility_plugin")):
+                and not self._global_conf.get("core.graph:compatibility_plugin")):
             self._suggest_conancenter = True
 
         if node.binary == BINARY_MISSING and build_mode.allowed(node.conanfile):
@@ -522,9 +523,9 @@ class GraphBinariesAnalyzer:
 
         if self._suggest_conancenter:
             ConanOutput().info("\nSome missing binaries may exist in ConanCenter for older apple-clang "
-                               "or msvc versions.\n    To use them, pass -c:a "
-                               "tools.graph:compatibility_plugin=conancenter or add that conf to "
-                               "your profile.\n")
+                               "or msvc versions.\n    To use them, pass -cc "
+                               "core.graph:compatibility_plugin=conancenter or add that conf to "
+                               "your global.conf.\n")
 
         # Last level is always necessarily a consumer or a virtual
         assert len(levels[-1]) == 1
