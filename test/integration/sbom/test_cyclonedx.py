@@ -396,6 +396,109 @@ class TestCyclonedx:
         assert bar["supplier"] == {"name": "Acme"}
         assert bar["cpe"] == "cpe:2.3:a:acme:bar:1.0:*:*:*:*:*:*:*"
 
+    def test_sbom_annotations_remote(self, cyclone_version):
+        tc = TestClient(default_server_user=True)
+        hook_path = os.path.join(tc.paths.hooks_path, "hook_sbom.py")
+        save(hook_path, sbom_hook_post_package.format(cyclone_version=cyclone_version,
+                                                      add_build=True, add_tests=True))
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/metadata.conan/annotations": json.dumps({"cyclonedx": {
+                     "extra_info": {"supplier": {"name": "Acme"}},
+                     "dependencies": [{"name": "zlib", "version": "1.2.11"}]}}),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
+        tc.run("create dep")
+        assert os.path.isfile(os.path.join(tc.exported_layout().metadata(), ".conan",
+                                           "annotations"))
+        tc.run("upload dep/1.0 -r=default -c")
+        tc.run("remove * -c")
+
+        tc.run("create app")
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        assert "zlib" in {c["name"] for c in sbom["components"]}
+        dep = next(c for c in sbom["components"] if c["name"] == "dep")
+        assert dep["supplier"] == {"name": "Acme"}
+
+    def test_sbom_annotations_deps(self, hook_setup_post_package):
+        tc = hook_setup_post_package
+        zlib = {"name": "zlib", "version": "1.2.11", "description": "embedded"}
+        stb = {"name": "stb", "version": "2.0", "purl": "pkg:github/nothings/stb@2.0",
+               "type": "framework"}
+        tc.save({"liba/conanfile.py": GenConanfile("liba", "1.0"),
+                 "liba/metadata.conan/annotations": json.dumps({"cyclonedx": {"dependencies": [zlib]}}),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("liba/1.0"),
+                 "app/metadata.conan/annotations": json.dumps({"cyclonedx": {"dependencies": [zlib, stb]}})})
+        tc.run("create liba")
+        tc.run("create app")
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+
+        components = {c["name"]: c for c in sbom["components"]}
+        assert [c["name"] for c in sbom["components"]].count("zlib") == 1
+        assert components["zlib"]["bom-ref"] == "pkg:generic/zlib@1.2.11"
+        assert components["zlib"]["type"] == "library"
+        assert components["zlib"]["description"] == "embedded"
+        assert components["stb"]["bom-ref"] == "pkg:github/nothings/stb@2.0"
+        assert components["stb"]["type"] == "framework"
+
+        dependencies = {d["ref"]: d.get("dependsOn", []) for d in sbom["dependencies"]}
+        assert dependencies["pkg:generic/zlib@1.2.11"] == []
+        assert dependencies[components["liba"]["bom-ref"]] == ["pkg:generic/zlib@1.2.11"]
+        assert set(dependencies[components["app"]["bom-ref"]]) == {
+            components["liba"]["bom-ref"], "pkg:generic/zlib@1.2.11", "pkg:github/nothings/stb@2.0"}
+
+    @pytest.mark.parametrize("with_zlib", [True, False])
+    def test_sbom_annotations_modified_in_recipe(self, hook_setup_post_package, with_zlib):
+        dep = textwrap.dedent("""\
+            from conan import ConanFile
+
+            class Dep(ConanFile):
+                name = "dep"
+                version = "1.0"
+                options = {"with_zlib": [True, False]}
+                default_options = {"with_zlib": False}
+
+                def configure(self):
+                    if self.options.with_zlib:
+                        self.annotations["cyclonedx"]["dependencies"].append(
+                            {"name": "zlib", "version": "1.2.11"})
+            """)
+        tc = hook_setup_post_package
+        content = {"cyclonedx": {"extra_info": {"supplier": {"name": "Acme"}},
+                                 "dependencies": [{"name": "stb", "version": "2.0"}]}}
+        tc.save({"dep/conanfile.py": dep,
+                 "dep/metadata.conan/annotations": json.dumps(content),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
+        tc.run(f"create dep -o &:with_zlib={with_zlib}")
+        tc.run(f"create app -o dep/*:with_zlib={with_zlib}")
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        names = {c["name"] for c in sbom["components"]}
+        assert names == {"dep", "app", "stb"} | ({"zlib"} if with_zlib else set())
+        dep_component = next(c for c in sbom["components"] if c["name"] == "dep")
+        assert dep_component["supplier"] == {"name": "Acme"}
+
+    def test_sbom_annotations_platform_requires(self, hook_setup_post_package):
+        tc = hook_setup_post_package
+        tc.save({"conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0"),
+                 "profile": "[platform_requires]\ndep/1.0\n"})
+        tc.run("create . -pr=profile")
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        assert "dep" in {c["name"] for c in sbom["components"]}
+
+    def test_sbom_annotations_reserved_keys(self, hook_setup_post_package):
+        tc = hook_setup_post_package
+        content = {"cyclonedx": {"dependencies": [{"name": "zlib", "version": "1.2.11"}],
+                                 "extra_info": {"supplier": {"name": "Acme"}}, "future": {"x": 1}},
+                   "other_tool": {"x": 1}}
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/metadata.conan/annotations": json.dumps(content),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
+        tc.run("create dep")
+        tc.run("create app")
+        sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+        assert {c["name"] for c in sbom["components"]} == {"dep", "app", "zlib"}
+        dep = next(c for c in sbom["components"] if c["name"] == "dep")
+        assert dep["supplier"] == {"name": "Acme"}
+        assert "future" not in dep
+
     def test_metadata_bomref_package_id(self, hook_setup_post_package):
         # The root has name, version and revision, so the metadata bom-ref is built
         # from the conanfile. package_id is read from its graph node.

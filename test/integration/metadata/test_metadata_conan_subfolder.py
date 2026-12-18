@@ -48,6 +48,26 @@ class TestConanMetadataSubfolder:
         metadata_path = str(c2.stdout).strip()
         assert load(os.path.join(metadata_path, CONAN_METADATA_SUBFOLDER, "info.txt")) == "conan metadata content"
 
+    def test_export_conan_metadata_folder_existing_rrev(self):
+        c = TestClient()
+        annotations = os.path.join("metadata.conan", "annotations")
+        other = os.path.join("metadata.conan", "sub", "other.txt")
+        c.save({"conanfile.py": GenConanfile("pkg", "0.1"),
+                annotations: '{"cyclonedx": {"a": 1}}',
+                other: "other"})
+        c.run("export .")
+        rrev = c.exported_recipe_revision()
+        c.run("cache path pkg/0.1 --folder=metadata")
+        conan_metadata = os.path.join(str(c.stdout).strip(), CONAN_METADATA_SUBFOLDER)
+        assert load(os.path.join(conan_metadata, "annotations")) == '{"cyclonedx": {"a": 1}}'
+        assert load(os.path.join(conan_metadata, "sub", "other.txt")) == "other"
+
+        c.save({annotations: '{"cyclonedx": {"b": 1}}'})
+        c.run("export .")
+        assert c.exported_recipe_revision() == rrev
+        assert load(os.path.join(conan_metadata, "annotations")) == '{"cyclonedx": {"b": 1}}'
+        assert load(os.path.join(conan_metadata, "sub", "other.txt")) == "other"
+
     def test_update_conan_metadata_already_in_server(self):
         """metadata/.conan is re-uploaded even when the recipe revision already exists in server.
 
