@@ -362,3 +362,37 @@ def test_cmake_toolchain_configure_find_python():
     assert cv["Python_FIND_STRATEGY"] == "LOCATION"
     assert cv["Python_FIND_VIRTUALENV"] == "STANDARD"
     assert cv["Python_FIND_REGISTRY"] == "NEVER"
+
+
+def test_pyenv_install_in_tool_requires_finalize_buildenv():
+    # https://github.com/conan-io/conan/issues/20636
+    # PyEnv.install() in the finalize() of a tool_requires, with PIP_INDEX_URL in [buildenv]
+    tool = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.system import PyEnv
+
+        class Tool(ConanFile):
+            name = "tool"
+            version = "0.1"
+
+            def finalize(self):
+                # In practice this MUST always use a frozen Python version
+                pyenv = PyEnv(self, folder=self.package_folder)
+                pyenv.install(["conan_nonexistent_pkg_20636"],
+                              pip_args=["--retries", "1", "--timeout", "1"])
+        """)
+    os_name = "Windows" if platform.system() == "Windows" else "Linux"
+    profile = textwrap.dedent(f"""
+        [settings]
+        os={os_name}
+        [buildenv]
+        PIP_INDEX_URL=http://localhost:1/conan_unreachable_index
+        """)
+
+    c = TestClient(path_with_spaces=False)
+    c.save({"tool/conanfile.py": tool, "profile": profile})
+    c.run("export tool")
+    c.run("install --tool-requires=tool/0.1 --build=missing -pr:h=profile -pr:b=profile",
+          assert_error=True)
+    # pip reports the unreachable index only if the buildenv PIP_INDEX_URL was applied
+    assert "conan_unreachable_index" in c.out.split("Calling finalize()")[1]
