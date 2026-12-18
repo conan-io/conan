@@ -707,11 +707,18 @@ class InstallGraph:
                 build_str = " ".join(sorted("--build=%s" % str(pref.ref) for pref in missing_prefs))
             build_msg = f"Try to build locally from sources using the '{build_str}' argument"
 
-        raise ConanException(textwrap.dedent(f'''\
+        if (conanfile.settings.get_safe("compiler") in ("apple-clang", "msvc")
+                and not conanfile.conf.get("tools.graph:compatibility_plugin")):
+            tip = ("If using ConanCenter, add '-c:a tools.graph:compatibility_plugin=conancenter' to "
+                   "use its binaries built with older apple-clang or msvc versions")
+            build_msg = f"{tip}\n    - {build_msg}"
+
+        # format() after dedent(), as build_msg can have several lines
+        raise ConanException(textwrap.dedent('''\
            Missing prebuilt package for '{missing_pkgs}'. You can try:
                - List all available packages using 'conan list "{ref}:*" -r=remote'
                - Explain missing binaries: replace 'conan install ...' with 'conan graph explain ...'
                - {build_msg}
 
            More Info at 'https://docs.conan.io/2/knowledge/faq.html#error-missing-prebuilt-package'
-           '''))
+           ''').format(missing_pkgs=missing_pkgs, ref=ref, build_msg=build_msg))
