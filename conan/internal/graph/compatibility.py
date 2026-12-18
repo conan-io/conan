@@ -191,8 +191,7 @@ class BinaryCompatibility:
             raise ConanException("The 'compatibility.py' plugin file doesn't exist. If you want "
                                  "to disable it, edit its contents instead of removing it")
         mod, _ = load_python_file(compatibility_file)
-        # {tools.graph:compatibility_plugin value: compatibility function}, None is the default
-        self._plugins = {None: mod.compatibility}
+        self._compatibility = mod.compatibility
 
     def compatibles(self, conanfile):
         compat_infos = []
@@ -201,12 +200,13 @@ class BinaryCompatibility:
                 recipe_compatibles = conanfile.compatibility()
                 compat_infos.extend(self._compatible_infos(conanfile, recipe_compatibles))
 
+        compatibility = self._compatibility
         plugin = conanfile.conf.get("tools.graph:compatibility_plugin")
-        if plugin not in self._plugins:
+        if plugin:
             mod, _ = load_python_file(os.path.join(self._folder, f"compatibility-{plugin}.py"))
-            self._plugins[plugin] = mod.compatibility
+            compatibility = mod.compatibility
         try:
-            plugin_compatibles = self._plugins[plugin](conanfile)
+            plugin_compatibles = compatibility(conanfile)
         except Exception as e:
             msg = f"Error while processing 'compatibility.py' plugin for '{conanfile}'"
             msg = scoped_traceback(msg, e, scope="plugins/compatibility")
