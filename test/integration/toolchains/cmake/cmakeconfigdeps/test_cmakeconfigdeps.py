@@ -1114,6 +1114,37 @@ def test_same_package_name_and_context_different_versions():
     assert os.path.exists(os.path.join(c.current_folder, "ZL2-Targets-release.cmake"))
 
 
+def test_caches_reset_between_generate_calls():
+    """ The cached cpp_info and file names only live during one generate() call: a property set
+    between two calls is applied, and the deprecation warnings are reported once per call
+    """
+    c = TestClient()
+    zl = (GenConanfile("zl", "1.0").with_package_type("static-library")
+          .with_package_file("lib/liba.a", "a").with_package_file("lib/libb.a", "b")
+          .with_package_info({"libs": ["a", "b"]}))
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.cmake import CMakeConfigDeps
+
+        class Consumer(ConanFile):
+            settings = "build_type"
+            requires = "zl/1.0"
+
+            def generate(self):
+                deps = CMakeConfigDeps(self)
+                deps.generate()
+                deps.set_property("zl", "cmake_file_name", "Other")
+                deps.generate()
+        """)
+    c.save({"zl/conanfile.py": zl, "conanfile.py": consumer})
+    c.run("create zl")
+    c.run("install .")
+    assert os.path.exists(os.path.join(c.current_folder, "zl-config.cmake"))
+    # Before the fix, the second generate() reused the cached zl file names
+    assert os.path.exists(os.path.join(c.current_folder, "OtherConfig.cmake"))
+    assert c.out.count("The 'cpp_info.libs' contain more than 1 library") == 2
+
+
 def test_cmake_prefix_path_fallback():
     # The folder with the config files is also added to CMAKE_PREFIX_PATH, only once
     tc = TestClient()

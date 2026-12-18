@@ -41,6 +41,7 @@ class CMakeConfigDeps:
         self._check_components_exist = False
 
         self._properties = {}
+        self._full_cpp_infos = {}
         self._cmake_filenames = {}
 
     @property
@@ -90,6 +91,8 @@ class CMakeConfigDeps:
         self._conanfile.output.info("The 'CMakeConfigDeps' feature is in preview, and might "
                                     "get breaking changes in future releases if necessary")
         check_duplicated_generator(self, self._conanfile)
+        self._full_cpp_infos = {}
+        self._cmake_filenames = {}
         # Current directory is the generators_folder
         generator_files = self._content()
         for generator_file, content in generator_files.items():
@@ -123,7 +126,7 @@ class CMakeConfigDeps:
             # (config, config-version, targets) have a context-independent filename.
             # When the same package is both requires and tool_requires, keep the
             # host-context version so legacy variables (<pkg>_LIBRARIES, ...) are preserved.
-            full_cpp_info = dep.cpp_info.deduce_full_cpp_info(dep)
+            full_cpp_info = self._get_full_cpp_info(dep)
             for cmake_filename, cmake_file_info in self.get_cmake_filename(dep).items():
                 context_gen = _CMakeContextGenerator(self, require, dep, full_cpp_info,
                                                      cmake_filename, cmake_file_info)
@@ -218,6 +221,11 @@ class CMakeConfigDeps:
             if comp is not None:
                 return comp.get_property(prop, check_type=check_type)
 
+    def _get_full_cpp_info(self, dep):
+        if dep not in self._full_cpp_infos:
+            self._full_cpp_infos[dep] = dep.cpp_info.deduce_full_cpp_info(dep)
+        return self._full_cpp_infos[dep]
+
     def get_cmake_filename(self, dep):
         """
         Get the name of the files for the find_package(XXX) for the root and the rest of
@@ -275,7 +283,7 @@ class CMakeConfigDeps:
                                      f"property definition.")
         else:  # Read cmake_file_name as usual
             root_filename = self.get_property("cmake_file_name", dep) or dep.ref.name
-            full_cpp_info = dep.cpp_info.deduce_full_cpp_info(dep)
+            full_cpp_info = self._get_full_cpp_info(dep)
             ret[root_filename] = {"components": list(full_cpp_info.components.keys()),
                                   "is_root": True}
         self._cmake_filenames[dep] = ret
