@@ -92,6 +92,8 @@ class CMakeConfigDeps:
                                        "breaking changes in future releases",
                                        warn_tag="experimental")
         check_duplicated_generator(self, self._conanfile)
+        self._full_cpp_infos = {}
+        self._cmake_filenames = {}
         # Current directory is the generators_folder
         generator_files = self._content()
         for generator_file, content in generator_files.items():
@@ -225,10 +227,9 @@ class CMakeConfigDeps:
         The deduced cpp_info of a dependency. Cached because it is computed from several places
         and it reports deprecation warnings that shouldn't be repeated.
         """
-        key = dep.ref.name
-        if key not in self._full_cpp_infos:
-            self._full_cpp_infos[key] = dep.cpp_info.deduce_full_cpp_info(dep)
-        return self._full_cpp_infos[key]
+        if dep not in self._full_cpp_infos:
+            self._full_cpp_infos[dep] = dep.cpp_info.deduce_full_cpp_info(dep)
+        return self._full_cpp_infos[dep]
 
     def get_cmake_filename(self, dep):
         """
@@ -254,9 +255,8 @@ class CMakeConfigDeps:
 
         :meta private:
         """
-        cmake_config_name = dep.ref.name
-        if cmake_config_name in self._cmake_filenames:
-            return self._cmake_filenames[cmake_config_name]
+        if dep in self._cmake_filenames:
+            return self._cmake_filenames[dep]
 
         ret = {}
         cmake_file_names = self.get_property("cmake_file_names", dep)
@@ -291,7 +291,7 @@ class CMakeConfigDeps:
             full_cpp_info = self._get_full_cpp_info(dep)
             ret[root_filename] = {"components": list(full_cpp_info.components.keys()),
                                   "is_root": True}
-        self._cmake_filenames[cmake_config_name] = ret
+        self._cmake_filenames[dep] = ret
         return ret
 
 
