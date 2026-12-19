@@ -760,9 +760,10 @@ class _CMakeContextGenerator:
                 target["type"] = lib_type
                 target["location"] = location
                 target["link_location"] = link_location
-                link_languages = info.languages or self._ctx.dep.languages or []
-                link_languages = ["CXX" if c == "C++" else c for c in link_languages]
-                target["link_languages"] = link_languages
+                if lib_type == "STATIC":
+                    link_languages = info.languages or self._ctx.dep.languages or []
+                    link_languages = ["CXX" if c == "C++" else c for c in link_languages]
+                    target["link_languages"] = link_languages
                 if lib_type == "SHARED" and self._ctx.get_property("nosoname", comp_name=comp_name,
                                                               check_type=bool):
                     target["no_soname"] = True
