@@ -28,9 +28,18 @@ build_order_html = r"""
     .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--cn-muted); font-size: 12px; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .legend-sep { color: var(--cn-border-strong); user-select: none; }
-    main { flex: 1; min-height: 0; padding: 14px 20px 20px; width: 100%; overflow: hidden; }
-    .levels { display: flex; align-items: stretch; gap: 12px; height: 100%; width: 100%; }
-    .level { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+    .stage { position: relative; flex: 1; min-height: 0; }
+    main { position: absolute; inset: 0; padding: 14px 20px 20px; overflow-x: auto; overflow-y: hidden; scroll-padding-inline: 20px; }
+    main::-webkit-scrollbar { height: 12px; }
+    main::-webkit-scrollbar-track { background: var(--cn-surface-2); border-top: 1px solid var(--cn-border); }
+    main::-webkit-scrollbar-thumb { background: var(--cn-border-strong); background: color-mix(in srgb, var(--cn-muted) 45%, transparent);
+                                    border-radius: 6px; border: 2px solid var(--cn-surface-2); }
+    main::-webkit-scrollbar-thumb:hover { background: var(--cn-muted); }
+    @supports not selector(::-webkit-scrollbar) { main { scrollbar-width: thin; scrollbar-color: var(--cn-border-strong) var(--cn-surface-2); } }
+    .levels-track { --level-min: 280px; --level-gap: 12px; --n: 1; position: relative; height: 100%;
+                    min-width: calc(var(--n) * var(--level-min) + (var(--n) - 1) * var(--level-gap)); }
+    .levels { display: flex; align-items: stretch; gap: var(--level-gap); height: 100%; }
+    .level { flex: 1 0 var(--level-min); min-width: var(--level-min); height: 100%; display: flex; flex-direction: column; overflow: hidden;
              background: var(--cn-surface); border: 1px solid var(--cn-border); border-radius: var(--cn-radius); box-shadow: var(--cn-shadow); }
     .level-scroll { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
     .level-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; flex-shrink: 0;
@@ -88,6 +97,18 @@ build_order_html = r"""
     .tag-context { background: var(--cn-surface-2); color: var(--cn-muted); border-color: var(--cn-border-strong); }
     .tag-context.tag-context-build { background: var(--cn-warn-bg); color: var(--cn-warn); border-color: var(--cn-warn-line); }
     .legend .tag { pointer-events: none; }
+    .legend-line { width: 22px; height: 2px; flex: none; border-radius: 1px; background: var(--cn-accent); }
+    .toolbar-end { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+    .toolbar-switch { gap: 8px; font-size: 13px; color: var(--cn-text-2); }
+    .level-nav { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--cn-text-2); white-space: nowrap; }
+    .level-nav[hidden] { display: none; }
+    .level-nav .cn-btn { min-width: 30px; padding-left: 0; padding-right: 0; justify-content: center; }
+    .level-nav .cn-btn:disabled { opacity: .4; cursor: default; pointer-events: none; }
+    .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 10; }
+    .link { fill: none; stroke-linecap: round; }
+    .link-dim { stroke: var(--cn-muted); stroke-width: 1; stroke-opacity: .4; }
+    .link-halo { stroke: var(--cn-surface); stroke-width: 5; stroke-opacity: .75; }
+    .link-hot { stroke: var(--cn-accent); stroke-width: 2; }
     .pkg-body { display: none; border-top: 1px solid var(--cn-border); padding: 12px; font-size: 13px; background: var(--cn-surface-2); max-height: 340px; overflow-y: auto; }
     .section { margin-bottom: 10px; }
     .section:last-child { margin-bottom: 0; }
@@ -121,8 +142,6 @@ build_order_html = r"""
     .empty-msg { text-align: center; padding: 48px; color: var(--cn-muted); font-weight: 500; }
     @media (max-width: 640px) {
       .header-toolbar, main { padding-left: 10px; padding-right: 10px; }
-      main { overflow-x: auto; }
-      .levels { min-width: min(100%, 700px); }
     }
   </style>
 </head>
@@ -146,13 +165,31 @@ build_order_html = r"""
       <span class="legend-sep">|</span>
       <span><span class="tag tag-deps-down">&darr;</span> Depends on</span>
       <span><span class="tag tag-deps-up">&uarr;</span> Depended on by</span>
+      <span class="legend-sep">|</span>
+      <span><span class="legend-line"></span> Line to a dependency</span>
+    </div>
+    <div class="toolbar-end">
+      <div class="level-nav" id="level-nav" hidden>
+        <button type="button" class="cn-btn cn-btn--sm" id="levels-prev" title="Scroll towards the first level" aria-label="Scroll towards the first level">&larr;</button>
+        <span id="level-nav-label"></span>
+        <button type="button" class="cn-btn cn-btn--sm" id="levels-next" title="Scroll towards the last level" aria-label="Scroll towards the last level">&rarr;</button>
+      </div>
+      <label class="cn-switch toolbar-switch" title="Draw a line from every package to each package it depends on. Without it, only the lines of the selected package are drawn.">
+        <input type="checkbox" id="all-links">
+        All lines
+      </label>
     </div>
   </div>
 
-  <main>
-    <div class="levels" id="levels"></div>
-    <div class="empty-msg" id="empty" style="display:none">No packages match the filter.</div>
-  </main>
+  <div class="stage">
+    <main id="scroller">
+      <div class="levels-track" id="track">
+        <div class="levels" id="levels"></div>
+        <svg class="links" id="links" aria-hidden="true"><g id="link-paths"></g></svg>
+      </div>
+      <div class="empty-msg" id="empty" style="display:none">No packages match the filter.</div>
+    </main>
+  </div>
 
   <script>
     const BUILD_ORDER = {{ build_order | tojson }};
@@ -266,7 +303,21 @@ build_order_html = r"""
       };
     }
 
+    function orderLevels(data) {
+      const known = new Set();
+      data.order.forEach(level => level.forEach(pkg => known.add(pkg.pref)));
+      const links = new Map();
+      const addLink = pref => links.set(pref, (links.get(pref) || 0) + 1);
+      data.order.forEach(level => level.forEach(pkg => pkg.depends.filter(dep => known.has(dep)).forEach(dep => {
+        addLink(pkg.pref);
+        addLink(dep);
+      })));
+      const count = pkg => links.get(pkg.pref) || 0;
+      data.order.forEach(level => level.sort((a, b) => count(b) - count(a) || a.ref.localeCompare(b.ref) || a.pref.localeCompare(b.pref)));
+    }
+
     const ORDER_DATA = normalizeOrderData(BUILD_ORDER);
+    orderLevels(ORDER_DATA);
 
     function parseRef(ref) {
       const m = ref.match(/^([^/]+)\/([^#]+)/);
@@ -441,6 +492,7 @@ build_order_html = r"""
     function clearHighlights() {
       clearHighlightClasses();
       updateScrollHints();
+      scheduleLinks();
     }
 
     function getLinkedPackages(body) {
@@ -519,6 +571,135 @@ build_order_html = r"""
         updateScrollHints();
         setTimeout(updateScrollHints, 100);
       });
+      scheduleLinks();
+    }
+
+    let navFrame = 0;
+
+    function scheduleLevelNav() {
+      if (!navFrame) navFrame = requestAnimationFrame(updateLevelNav);
+    }
+
+    function updateLevelNav() {
+      navFrame = 0;
+      const scroller = document.getElementById("scroller");
+      const nav = document.getElementById("level-nav");
+      const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+      nav.hidden = maxScroll <= 1;
+      if (nav.hidden) return;
+
+      const view = scroller.getBoundingClientRect();
+      const visible = [];
+      document.querySelectorAll(".level").forEach((level, i) => {
+        const r = level.getBoundingClientRect();
+        if (r.left >= view.left - r.width / 2 && r.right <= view.right + r.width / 2) visible.push(i);
+      });
+      const total = document.querySelectorAll(".level").length;
+      const first = visible[0];
+      const last = visible[visible.length - 1];
+      document.getElementById("level-nav-label").textContent =
+        first === last ? `Level ${first} of ${total}` : `Levels ${first}-${last} of ${total}`;
+      document.getElementById("levels-prev").disabled = scroller.scrollLeft <= 1;
+      document.getElementById("levels-next").disabled = scroller.scrollLeft >= maxScroll - 1;
+    }
+
+    function scrollLevels(direction) {
+      const scroller = document.getElementById("scroller");
+      const levels = document.querySelectorAll(".level");
+      const step = levels.length > 1
+        ? levels[1].getBoundingClientRect().left - levels[0].getBoundingClientRect().left
+        : levels[0].getBoundingClientRect().width;
+      const perPage = Math.max(1, Math.floor(scroller.clientWidth / step) - 1);
+      scroller.scrollBy({ left: direction * perPage * step, behavior: "smooth" });
+    }
+
+    let linkFrame = 0;
+
+    function scheduleLinks() {
+      if (!linkFrame) linkFrame = requestAnimationFrame(drawLinks);
+    }
+
+    function cardAnchor(entry, origin, bodyRects) {
+      if (!entry.el) {
+        entry.el = document.getElementById(entry.id);
+        entry.head = entry.el.querySelector(".pkg-head");
+        entry.scroller = entry.el.closest(".level-body");
+      }
+      if (!entry.el.offsetParent) return null;
+      let body = bodyRects.get(entry.scroller);
+      if (!body) {
+        body = entry.scroller.getBoundingClientRect();
+        bodyRects.set(entry.scroller, body);
+      }
+      const head = entry.head.getBoundingClientRect();
+      const top = Math.max(head.top, body.top);
+      const bottom = Math.min(head.bottom, body.bottom);
+      if (bottom <= top) return null;
+      const card = entry.el.getBoundingClientRect();
+      return { left: card.left - origin.left, right: card.right - origin.left, y: (top + bottom) / 2 - origin.top };
+    }
+
+    function linkPath(from, to) {
+      let x1, x2;
+      if (to.right <= from.left + 1) {
+        x1 = from.left;
+        x2 = to.right;
+      } else if (to.left >= from.right - 1) {
+        x1 = from.right;
+        x2 = to.left;
+      } else {
+        return "";
+      }
+      const mid = ((x1 + x2) / 2).toFixed(1);
+      const y1 = from.y.toFixed(1);
+      const y2 = to.y.toFixed(1);
+      return `M${x1.toFixed(1)} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2.toFixed(1)} ${y2}`;
+    }
+
+    function drawLinks() {
+      linkFrame = 0;
+      const layer = document.getElementById("link-paths");
+      const showAll = document.getElementById("all-links").checked;
+      const activeEl = document.querySelector(".pkg.active");
+      const activePref = activeEl ? activeEl.dataset.pref : null;
+      if (!showAll && !activePref) {
+        layer.textContent = "";
+        return;
+      }
+
+      const origin = document.getElementById("links").getBoundingClientRect();
+      const bodyRects = new Map();
+      const anchors = new Map();
+      const anchorOf = entry => {
+        if (!anchors.has(entry)) anchors.set(entry, cardAnchor(entry, origin, bodyRects));
+        return anchors.get(entry);
+      };
+      const addEdge = (paths, from, to) => {
+        const a = anchorOf(from);
+        const b = anchorOf(to);
+        const d = a && b ? linkPath(a, b) : "";
+        if (d) paths.push(d);
+      };
+
+      const dim = [];
+      const hot = [];
+      if (showAll) {
+        PACKAGE_INDEX.forEach(from => from.pkg.depends.forEach(depPref => {
+          const to = PACKAGE_INDEX.get(depPref);
+          if (to && from.pkg.pref !== activePref && depPref !== activePref) addEdge(dim, from, to);
+        }));
+      }
+      const self = PACKAGE_INDEX.get(activePref);
+      if (self) {
+        const { deps, dependents } = getRelations(activePref);
+        deps.forEach(to => addEdge(hot, self, to));
+        dependents.forEach(from => addEdge(hot, from, self));
+      }
+
+      layer.innerHTML =
+        dim.map(d => `<path class="link link-dim" d="${d}"/>`).join("") +
+        hot.map(d => `<path class="link link-halo" d="${d}"/>`).join("") +
+        hot.map(d => `<path class="link link-hot" d="${d}"/>`).join("");
     }
 
     function focusPackage(id) {
@@ -564,6 +745,7 @@ build_order_html = r"""
 
     function renderLevels(data) {
       const container = document.getElementById("levels");
+      document.getElementById("track").style.setProperty("--n", data.order.length);
       container.innerHTML = data.order.map((level, i) => {
         const cache = level.filter(p => p.binary === "Cache").length;
         const download = level.filter(p => p.binary === "Download").length;
@@ -624,7 +806,10 @@ build_order_html = r"""
       document.getElementById("search").addEventListener("input", () => {
         applyFilters();
         updateScrollHints();
+        scheduleLinks();
       });
+
+      document.getElementById("all-links").addEventListener("change", scheduleLinks);
 
       document.getElementById("levels").addEventListener("click", e => {
         const hint = e.target.closest(".scroll-hint");
@@ -660,10 +845,29 @@ build_order_html = r"""
       });
 
       document.querySelectorAll(".level-body").forEach(body => {
-        body.addEventListener("scroll", updateScrollHints, { passive: true });
+        body.addEventListener("scroll", () => {
+          updateScrollHints();
+          scheduleLinks();
+        }, { passive: true });
       });
 
       window.addEventListener("resize", updateScrollHints, { passive: true });
+      document.getElementById("scroller").addEventListener("scroll", scheduleLevelNav, { passive: true });
+      document.getElementById("levels-prev").addEventListener("click", () => scrollLevels(-1));
+      document.getElementById("levels-next").addEventListener("click", () => scrollLevels(1));
+      if (window.ResizeObserver) {
+        const observer = new ResizeObserver(() => {
+          scheduleLinks();
+          scheduleLevelNav();
+        });
+        observer.observe(document.getElementById("levels"));
+        observer.observe(document.getElementById("scroller"));
+      } else {
+        window.addEventListener("resize", () => {
+          scheduleLinks();
+          scheduleLevelNav();
+        }, { passive: true });
+      }
     }
 
     buildIndexes(ORDER_DATA);
