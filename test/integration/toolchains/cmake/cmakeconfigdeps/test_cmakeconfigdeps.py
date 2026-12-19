@@ -806,6 +806,20 @@ class TestLegacyVariables:
         # mypkg::lib2 is not added to the list of libraries
         assert "set(mypkg_LIBRARIES mypkg::mypkg mypkg::lib2 )" in mypkg_config
 
+    def test_legacy_libraries_without_target(self):
+        # https://github.com/conan-io/conan/issues/20625
+        tc = TestClient()
+        tc.save({"empty/conanfile.py": GenConanfile("empty", "1.0")
+                 .with_package_info({"includedirs": [], "libdirs": []}),
+                 "comps/conanfile.py": GenConanfile("comps", "1.0")
+                 .with_package_info({"components": {"a": {"defines": ["A"]},
+                                                    "b": {"includedirs": []}}})})
+        tc.run("create empty")
+        tc.run("create comps")
+        tc.run("install --requires=empty/1.0 --requires=comps/1.0 -g CMakeConfigDeps")
+        assert "set(empty_LIBRARIES  )" in tc.load("empty-config.cmake")
+        assert "set(comps_LIBRARIES comps::a )" in tc.load("comps-config.cmake")
+
     def test_legacy_libraries_requires_and_tool_requires(self):
         # https://github.com/conan-io/conan/issues/20195
         # When the same package is both requires and tool_requires, the legacy
@@ -1415,6 +1429,52 @@ def test_requires_only_component_target_generation():
     assert "# Requirement pkg::compB -> pkg::compA (Full link: True)" in target
     # And even if it's INTERFACE, the globally generated target requires it as usual
     assert "# Requirement pkg::pkg -> pkg::compB (Full link: True)" in target
+
+
+@pytest.mark.parametrize("components", [True, False])
+def test_requires_dependency_without_target(components):
+    """ A dependency with nothing for CMake in its cpp_info has no target, so the packages
+    requiring it must not link it either
+    https://github.com/conan-io/conan/issues/20625
+    """
+    tc = TestClient()
+    empty = textwrap.dedent("""
+        from conan import ConanFile
+
+        class EmptyPkg(ConanFile):
+            name = "emptypkg"
+            version = "1.0"
+
+            def package_info(self):
+                self.cpp_info.libdirs = []
+                self.cpp_info.includedirs = []
+        """)
+    package_info = textwrap.dedent("""
+            def package_info(self):
+                self.cpp_info.components["a"].libdirs = []
+                self.cpp_info.components["a"].requires = ["emptypkg::emptypkg"]
+        """) if components else ""
+    hdr = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Hdr(ConanFile):
+            name = "hdr"
+            version = "1.0"
+            package_type = "header-library"
+            requires = "emptypkg/1.0"
+        """) + textwrap.indent(package_info, "    ")
+    tc.save({"emptypkg/conanfile.py": empty,
+             "hdr/conanfile.py": hdr})
+    tc.run("create emptypkg")
+    tc.run("create hdr")
+    tc.run("install --requires=hdr/1.0 -g CMakeConfigDeps")
+
+    empty_targets = tc.load("emptypkg-Targets-release.cmake")
+    assert "add_library(emptypkg::emptypkg" not in empty_targets
+    hdr_targets = tc.load("hdr-Targets-release.cmake")
+    target = "hdr::a" if components else "hdr::hdr"
+    assert f"add_library({target} INTERFACE IMPORTED)" in hdr_targets
+    assert "emptypkg::emptypkg" not in hdr_targets
 
 
 @pytest.mark.parametrize("requires", [
