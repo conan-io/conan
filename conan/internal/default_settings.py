@@ -137,7 +137,8 @@ compiler:
                     "13", "13.1", "13.2", "13.3", "13.4", "13.5",
                     "14", "14.1", "14.2", "14.3", "14.4",
                     "15", "15.1", "15.2", "15.3",
-                    "16", "16.1", "16.2"]
+                    "16", "16.1", "16.2",
+                    "17"]
         libcxx: [libstdc++, libstdc++11]
         threads: [null, posix, win32, mcf]  # Windows MinGW
         exception: [null, dwarf2, sjlj, seh]  # Windows MinGW
