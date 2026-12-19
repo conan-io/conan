@@ -109,6 +109,25 @@ def test_error_pref():
     assert "Invalid recipe reference 'pkg/1.0:pid' is a package reference" in str(exc)
 
 
+@pytest.mark.parametrize("ref, error", [
+    ("pkg/1.0#", "Invalid recipe revision '' in 'pkg/1.0#'"),
+    ("pkg/1.0@user/channel#", "Invalid recipe revision '' in 'pkg/1.0@user/channel#'"),
+    ("pkg/1.0#invalid/rev", "Invalid recipe revision 'invalid/rev' in 'pkg/1.0#invalid/rev'"),
+    ("pkg/1.0#rev#2", "Invalid recipe revision 'rev#2' in 'pkg/1.0#rev#2'")])
+def test_invalid_revision(ref, error):
+    # https://github.com/conan-io/conan/issues/20658
+    r = RecipeReference.loads(ref)
+    with pytest.raises(ConanException) as exc:
+        r.validate_ref()
+    assert error in str(exc)
+
+
+@pytest.mark.parametrize("ref", ["pkg/1.0", "pkg/1.0#9e6f1b3a5c8d4e2f7a0b1c3d5e7f9a2b", "pkg/1.0#1234",
+                                 "pkg/1.0#platform", "pkg/1.0#sys-1.2_a+b"])  # user-defined
+def test_valid_revision(ref):
+    RecipeReference.loads(ref).validate_ref()
+
+
 @pytest.mark.parametrize("pattern, no_uc, user, user_channel, unnamed", [
     ("*", True, True, True, True),
     ("*/*", True, True, True, True),
