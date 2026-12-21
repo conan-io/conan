@@ -3020,3 +3020,30 @@ class TestCmakeConfigProperties:
         tc.run("create pkg")
         tc.run("install app", assert_error=True)
         assert "'cmake_file_names' cannot be set when build_context=True" in tc.out
+
+
+@pytest.mark.parametrize("package_type, location, linkage",
+                         [("static-library", "lib/libpkg.a", True),
+                          ("shared-library", "lib/libpkg.so", False)])
+def test_link_languages_only_static(package_type, location, linkage):
+    c = TestClient()
+    conanfile = textwrap.dedent(f"""
+        from conan import ConanFile
+
+        class Pkg(ConanFile):
+            name = "pkg"
+            version = "0.1"
+            package_type = "{package_type}"
+            languages = "C++"
+
+            def package_info(self):
+                self.cpp_info.libs = ["pkg"]
+                self.cpp_info.location = "{location}"
+                self.cpp_info.type = "{package_type}"
+        """)
+    c.save({"conanfile.py": conanfile})
+    c.run("create .")
+    c.run("install --requires=pkg/0.1 -g CMakeConfigDeps")
+    targets = c.load("pkg-Targets-release.cmake")
+    assert ("IMPORTED_LINK_INTERFACE_LANGUAGES_RELEASE CXX" in targets) is linkage
+    assert ("Target pkg::pkg has CXX linkage but CXX not enabled" in targets) is linkage
