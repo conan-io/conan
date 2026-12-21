@@ -311,22 +311,17 @@ def test_cmake_user_presets_load(existing_user_presets):
     the `conan` object exists in the `vendor` field.
     """
     t = TestClient()
-    #t.run("new -d name=mylib -d version=1.0 -f cmake_lib")
-    #t.run("create . -s:h build_type=Release")
-    #t.run("create . -s:h build_type=Debug")
 
     consumer = textwrap.dedent("""
         from conan import ConanFile
         from conan.tools.cmake import cmake_layout
 
         class Consumer(ConanFile):
-
             settings = "build_type", "os", "arch", "compiler"
             generators = "CMakeToolchain"
 
             def layout(self):
                 cmake_layout(self)
-
     """)
 
     cmakelist = textwrap.dedent("""
