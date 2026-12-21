@@ -59,6 +59,10 @@ class GnuToolchain:
 
         self.cppstd = cppstd_flag(self._conanfile)
         self.arch_flag = architecture_flag(self._conanfile)
+        if self._conanfile.settings.get_safe("compiler") == "msvc" \
+                and self._conanfile.settings.get_safe("arch") == "arm64ec":
+            # ARM64EC is a mode of the msvc ARM64 compiler, selected with this flag
+            self.arch_flag = "-arm64EC"
         self.arch_ld_flag = architecture_link_flag(self._conanfile)
         self.threads_flags = threads_flags(self._conanfile)
         self.libcxx, self.gcc_cxx11_abi = libcxx_flags(self._conanfile)

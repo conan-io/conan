@@ -1,14 +1,16 @@
 from conan.errors import ConanException
 
 
-def _get_gnu_arch(os_, arch):
+def _get_gnu_arch(os_, arch, compiler=None):
+    # ARM64EC is a mode of the msvc ARM64 compiler, it has the same machine as ARM64
+    if arch == "arm64ec" and compiler == "msvc":
+        arch = "armv8"
     # Calculate the arch
     machine = {"x86": "i686",
                "x86_64": "x86_64",
                "armv8": "aarch64",
                "armv8_32": "aarch64",  # https://wiki.linaro.org/Platform/arm64-ilp32
                "armv8.3": "aarch64",
-               "arm64ec": "aarch64",
                "asm.js": "asmjs",
                "wasm": "wasm32",
                "wasm64": "wasm64",
@@ -107,7 +109,7 @@ def _get_gnu_triplet(os_, arch, compiler=None):
     if os_ == "Windows" and compiler is None:
         raise ConanException("'compiler' parameter for 'get_gnu_triplet()' is not specified and "
                              "needed for os=Windows")
-    machine = _get_gnu_arch(os_, arch)
+    machine = _get_gnu_arch(os_, arch, compiler=compiler)
     op_system = _get_gnu_os(os_, arch, compiler=compiler)
     return {
         'machine': machine,

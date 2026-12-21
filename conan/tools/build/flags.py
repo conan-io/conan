@@ -74,9 +74,6 @@ def architecture_flag(conanfile):
             return "/Qm32" if the_os == "Windows" else "-m32"
         elif arch == "x86_64":
             return "/Qm64" if the_os == "Windows" else "-m64"
-    elif compiler == "msvc":
-        if arch == "arm64ec":
-            return "-arm64EC"
     elif compiler == "mcst-lcc":
         return {"e2k-v2": "-march=elbrus-v2",
                 "e2k-v3": "-march=elbrus-v3",
