@@ -30,7 +30,8 @@ class GraphBinariesAnalyzer:
         # These are the nodes with pref (not including PREV) that have been evaluated
         self._evaluated = {}  # {pref: [nodes]}
         compat_folder = HomePaths(home_folder).compatibility_plugin_path
-        self._compatibility = BinaryCompatibility(compat_folder, hook_manager)
+        compat_plugin = global_conf.get("core.graph:compatibility_plugin", choices=("conancenter",))
+        self._compatibility = BinaryCompatibility(compat_folder, hook_manager, compat_plugin)
         unknown_mode = global_conf.get("core.package_id:default_unknown_mode", default="semver_mode")
         non_embed = global_conf.get("core.package_id:default_non_embed_mode", default="minor_mode")
         # recipe_revision_mode already takes into account the package_id
@@ -39,6 +40,7 @@ class GraphBinariesAnalyzer:
         build_mode = global_conf.get("core.package_id:default_build_mode", default=None)
         self._modes = unknown_mode, non_embed, embed_mode, python_mode, build_mode
         self._warn_about_new_compatibility = False
+        self._suggest_conancenter = False
 
     @staticmethod
     def _evaluate_build(node, build_mode):
@@ -312,6 +314,11 @@ class GraphBinariesAnalyzer:
             if compatibles:
                 self._compatible_find_existing_binaries(node, compatibles, remotes, update)
 
+        if (node.binary == BINARY_MISSING and any(r.name == "conancenter" for r in remotes)
+                and node.conanfile.settings.get_safe("compiler") in ("apple-clang", "msvc")
+                and not self._global_conf.get("core.graph:compatibility_plugin")):
+            self._suggest_conancenter = True
+
         if node.binary == BINARY_MISSING and build_mode.allowed(node.conanfile):
             node.should_build = True
             node.build_allowed = True
@@ -513,6 +520,12 @@ class GraphBinariesAnalyzer:
              .info('core.graph:compatibility_mode=optimized', newline=False, fg=Color.BRIGHT_YELLOW)
              .info(" conf\n    and get improved performance when querying multiple "
                    "compatible binaries in remotes.\n"))
+
+        if self._suggest_conancenter:
+            ConanOutput().info("\nSome missing binaries may exist in ConanCenter for older "
+                               "apple-clang or msvc versions.\n    To use them, pass -cc "
+                               "core.graph:compatibility_plugin=conancenter or add that conf to "
+                               "your global.conf.\n")
 
         # Last level is always necessarily a consumer or a virtual
         assert len(levels[-1]) == 1
