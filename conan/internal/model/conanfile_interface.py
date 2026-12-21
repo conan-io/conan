@@ -146,6 +146,10 @@ class ConanFileInterface:
         return self._conanfile.homepage
 
     @property
+    def annotations(self):
+        return self._conanfile.annotations
+
+    @property
     def url(self):
         return self._conanfile.url
 

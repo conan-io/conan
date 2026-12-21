@@ -541,6 +541,47 @@ class TestCyclonedx:
         assert len(set(liba_components)) == len(liba_components) == 2
         assert len(set(liba_deps)) == len(liba_deps) == 2
 
+    def test_sbom_embedded(self, cyclone_version, hook_setup_post_package):
+        """ components declared in the recipe, not being a Conan dependency, are in the SBOM """
+        recipe = textwrap.dedent("""\
+            from conan import ConanFile
+            class Pkg(ConanFile):
+                name = "{name}"
+                version = "1.0"
+                requires = {requires}
+                annotations = {{"embedded": [{{"name": "cjson", "version": "1.7.19",
+                                                "license": "MIT"}}]}}
+            """)
+        tc = hook_setup_post_package
+        tc.save({"dep/conanfile.py": recipe.format(name="dep", requires=None),
+                 "conanfile.py": recipe.format(name="foo", requires='"dep/1.0"')})
+        tc.run("create dep")
+        tc.run("create .")
+        content = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
+
+        foo, dep, cjson = content["components"]  # cjson, declared by both, is only once
+        assert cjson == {"bom-ref": "pkg:generic/cjson@1.7.19", "name": "cjson", "type": "library",
+                         "purl": "pkg:generic/cjson@1.7.19", "version": "1.7.19",
+                         "licenses": [{"license": {"id": "MIT"}}]}
+        deps = {d["ref"]: d.get("dependsOn") for d in content["dependencies"]}
+        assert deps == {foo["bom-ref"]: [dep["bom-ref"], cjson["bom-ref"]],
+                        dep["bom-ref"]: [cjson["bom-ref"]]}
+
+    @pytest.mark.parametrize("declared", ['{"embedded": [{"name": "cjson"}]}',
+                                           '{"embedded": "cjson/1.7.19"}'])
+    def test_sbom_embedded_invalid(self, cyclone_version, hook_setup_post_package, declared):
+        tc = hook_setup_post_package
+        conanfile = textwrap.dedent(f"""\
+            from conan import ConanFile
+            class Foo(ConanFile):
+                name = "foo"
+                version = "1.0"
+                annotations = {declared}
+            """)
+        tc.save({"conanfile.py": conanfile})
+        tc.run("create .", assert_error=True)
+        assert "embedded" in tc.out
+
 
 class TestCyclonedx2:
     # Using the sbom tool with "conan create"
