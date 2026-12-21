@@ -434,9 +434,11 @@ class TestCyclonedx:
         components = {c["name"]: c for c in sbom["components"]}
         assert [c["name"] for c in sbom["components"]].count("zlib") == 1
         assert components["zlib"]["bom-ref"] == "pkg:generic/zlib@1.2.11"
+        assert components["zlib"]["purl"] == "pkg:generic/zlib@1.2.11"
         assert components["zlib"]["type"] == "library"
         assert components["zlib"]["description"] == "embedded"
         assert components["stb"]["bom-ref"] == "pkg:github/nothings/stb@2.0"
+        assert components["stb"]["purl"] == "pkg:github/nothings/stb@2.0"
         assert components["stb"]["type"] == "framework"
 
         dependencies = {d["ref"]: d.get("dependsOn", []) for d in sbom["dependencies"]}
@@ -474,6 +476,55 @@ class TestCyclonedx:
         assert names == {"dep", "app", "stb"} | ({"zlib"} if with_zlib else set())
         dep_component = next(c for c in sbom["components"] if c["name"] == "dep")
         assert dep_component["supplier"] == {"name": "Acme"}
+
+    @staticmethod
+    def _annotations_deps(*names):
+        return json.dumps({"cyclonedx": {"dependencies": [{"name": n, "version": "1"}
+                                                          for n in names]}})
+
+    def _deployer_names(self, tc, cyclone_version, args, folder):
+        method = {"cyclonedx_1_4": "1.4", "cyclonedx_1_6": "1.6"}[cyclone_version]
+        tc.run(f"install {args} --build=missing --deployer=cyclone_{method} "
+               f"--deployer-folder={folder}")
+        sbom = json.loads(tc.load(os.path.join(folder, f"sbom-cyclonedx-{method}.json")))
+        return {c["name"] for c in sbom["components"]}
+
+    def test_sbom_annotations_install(self, cyclone_version):
+        tc = TestClient()
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/metadata.conan/annotations": self._annotations_deps("dep_lib"),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0"),
+                 "app/metadata.conan/annotations": self._annotations_deps("app_lib")})
+        tc.run("export dep")
+        # The local consumer is not exported, its annotations are not loaded
+        names = self._deployer_names(tc, cyclone_version, "app", "consumer")
+        assert names == {"dep", "dep_lib"}
+
+        # Installed as a requirement, the recipe is a dependency of the graph
+        tc.run("export app")
+        names = self._deployer_names(tc, cyclone_version, "--requires=app/1.0", "requires")
+        assert names == {"app", "app_lib", "dep", "dep_lib"}
+
+    def test_sbom_annotations_editable(self, cyclone_version):
+        # Editables are not exported, so the metadata folder is the one next to the recipe
+        tc = TestClient()
+        tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/metadata/.conan/annotations": self._annotations_deps("dep_lib"),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
+        tc.run("editable add dep")
+        names = self._deployer_names(tc, cyclone_version, "app", "out")
+        assert names == {"dep", "dep_lib"}
+
+    def test_sbom_annotations_workspace(self, cyclone_version):
+        tc = TestClient()
+        tc.save({"conanws.yml": "",
+                 "dep/conanfile.py": GenConanfile("dep", "1.0"),
+                 "dep/metadata/.conan/annotations": self._annotations_deps("dep_lib"),
+                 "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
+        tc.run("workspace add dep")
+        tc.run("workspace add app")
+        names = self._deployer_names(tc, cyclone_version, "app", "out")
+        assert names == {"dep", "dep_lib"}
 
     def test_sbom_annotations_platform_requires(self, hook_setup_post_package):
         tc = hook_setup_post_package

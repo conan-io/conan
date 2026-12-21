@@ -260,6 +260,7 @@ def _annotation_extra_info(node):
 def _annotation_deps(node):
     return [{"type": "library",
              "bom-ref": dep.get("purl") or f"pkg:generic/{dep['name']}@{dep['version']}",
+             "purl": dep.get("purl") or f"pkg:generic/{dep['name']}@{dep['version']}",
              **dep} for dep in node.conanfile.annotations.get("cyclonedx", {})
             .get("dependencies", [])]
 
