@@ -88,9 +88,12 @@ class CMakeConfigDeps:
         """
         This method will save the generated files to the ``conanfile.generators_folder`` folder
         """
-        self._conanfile.output.info("The 'CMakeConfigDeps' feature is in preview, and might "
-                                    "get breaking changes in future releases if necessary")
+        self._conanfile.output.warning("CMakeConfigDeps is experimental, and might get "
+                                       "breaking changes in future releases",
+                                       warn_tag="experimental")
         check_duplicated_generator(self, self._conanfile)
+        self._full_cpp_infos = {}
+        self._cmake_filenames = {}
         # Current directory is the generators_folder
         generator_files = self._content()
         for generator_file, content in generator_files.items():
@@ -224,10 +227,9 @@ class CMakeConfigDeps:
         The deduced cpp_info of a dependency. Cached because it is computed from several places
         and it reports deprecation warnings that shouldn't be repeated.
         """
-        key = dep.ref.name
-        if key not in self._full_cpp_infos:
-            self._full_cpp_infos[key] = dep.cpp_info.deduce_full_cpp_info(dep)
-        return self._full_cpp_infos[key]
+        if dep not in self._full_cpp_infos:
+            self._full_cpp_infos[dep] = dep.cpp_info.deduce_full_cpp_info(dep)
+        return self._full_cpp_infos[dep]
 
     def get_cmake_filename(self, dep):
         """
@@ -253,9 +255,8 @@ class CMakeConfigDeps:
 
         :meta private:
         """
-        cmake_config_name = dep.ref.name
-        if cmake_config_name in self._cmake_filenames:
-            return self._cmake_filenames[cmake_config_name]
+        if dep in self._cmake_filenames:
+            return self._cmake_filenames[dep]
 
         ret = {}
         cmake_file_names = self.get_property("cmake_file_names", dep)
@@ -290,7 +291,7 @@ class CMakeConfigDeps:
             full_cpp_info = self._get_full_cpp_info(dep)
             ret[root_filename] = {"components": list(full_cpp_info.components.keys()),
                                   "is_root": True}
-        self._cmake_filenames[cmake_config_name] = ret
+        self._cmake_filenames[dep] = ret
         return ret
 
 
@@ -339,9 +340,16 @@ class _CMakeContextGenerator:
                    else f"{dep.ref.name}::{dep.ref.name}")
         return target_name or default
 
+    @property
+    def lowercase_config_files(self):
+        f = self.base_filename
+        variants = self.get_property("cmake_file_name_variants", check_type=list) or []
+        return f == f.lower() or any(v != f and v.lower() == f.lower() for v in variants)
+
     def get_config_version_info(self):
         f = self.base_filename
-        filename = f"{f}-config-version.cmake" if f == f.lower() else f"{f}ConfigVersion.cmake"
+        filename = (f"{f.lower()}-config-version.cmake" if self.lowercase_config_files
+                    else f"{f}ConfigVersion.cmake")
         policy = self.get_property("cmake_config_version_compat")
         policy = "SameMajorVersion" if policy is None else policy
         if policy not in ("AnyNewerVersion", "SameMajorVersion", "SameMinorVersion", "ExactVersion"):
@@ -367,7 +375,8 @@ class _CMakeContextGenerator:
 
         def info(self):
             f = self._ctx.base_filename
-            filename = f"{f}-config.cmake" if f == f.lower() else f"{f}Config.cmake"
+            filename = (f"{f.lower()}-config.cmake" if self._ctx.lowercase_config_files
+                        else f"{f}Config.cmake")
             dep = self._ctx.dep
 
             conf_extra_vars = dep.conf.get("tools.cmake.cmaketoolchain:extra_variables",
@@ -517,20 +526,22 @@ class _CMakeContextGenerator:
                 return mode.upper() if mode == FIND_MODE_CONFIG else ""
 
             dependencies = {}
-            if self._ctx.is_root:
-                # Preserve the historic behavior: the root config file gets a find_dependency()
-                # for every transitive requirement, regardless of whether some specific
-                # component links to it or not.
-                for d in self._ctx.transitive_reqs.values():
-                    for cmake_filename in self._resolve_dependency_filenames(d, None):
-                        dependencies[cmake_filename] = _get_dep_find_mode(d)
-            for comp_requires in requires.values():
-                for info in comp_requires.values():
-                    dep, comp = info["dependency"]
-                    if dep is self._ctx.dep and comp is not None and comp in components_per_file:
-                        continue  # Requirement resolved within this same CMake config file
-                    for cmake_filename in self._resolve_dependency_filenames(dep, comp):
-                        dependencies[cmake_filename] = _get_dep_find_mode(dep)
+            if not self._ctx.is_build_context:
+                if self._ctx.is_root:
+                    # Preserve the historic behavior: the root config file gets a
+                    # find_dependency() for every transitive requirement, regardless of whether
+                    # some specific component links to it or not.
+                    for d in self._ctx.transitive_reqs.values():
+                        for cmake_filename in self._resolve_dependency_filenames(d, None):
+                            dependencies[cmake_filename] = _get_dep_find_mode(d)
+                for comp_requires in requires.values():
+                    for info in comp_requires.values():
+                        dep, comp = info["dependency"]
+                        if (dep is self._ctx.dep and comp is not None
+                                and comp in components_per_file):
+                            continue  # Requirement resolved within this same CMake config file
+                        for cmake_filename in self._resolve_dependency_filenames(dep, comp):
+                            dependencies[cmake_filename] = _get_dep_find_mode(dep)
 
             extra_mods = self._ctx.get_property("cmake_extra_dependencies", check_type=list) or []
             dependencies.update({extra_mod: "" for extra_mod in extra_mods})
@@ -691,7 +702,7 @@ class _CMakeContextGenerator:
                       "sharedlinkflags": sharedlinkflags,
                       "exelinkflags": exelinkflags,
                       "system_libs": system_libs,
-                      "sources": " ".join(sources)
+                      "sources": ";".join(sources)
                       }
             if objects:
                 # Prebuilt object files need their own IMPORTED OBJECT library, the objects of a
@@ -749,9 +760,10 @@ class _CMakeContextGenerator:
                 target["type"] = lib_type
                 target["location"] = location
                 target["link_location"] = link_location
-                link_languages = info.languages or self._ctx.dep.languages or []
-                link_languages = ["CXX" if c == "C++" else c for c in link_languages]
-                target["link_languages"] = link_languages
+                if lib_type == "STATIC":
+                    link_languages = info.languages or self._ctx.dep.languages or []
+                    link_languages = ["CXX" if c == "C++" else c for c in link_languages]
+                    target["link_languages"] = link_languages
                 if lib_type == "SHARED" and self._ctx.get_property("nosoname", comp_name=comp_name,
                                                               check_type=bool):
                     target["no_soname"] = True
@@ -982,7 +994,7 @@ class _PathGenerator:
                                    f"that differ from the default 'cmake_file_name'='{cmake_filename}'. "
                                    f"They should be the same with different upper/lower cases only.")
                             raise ConanException(msg)
-                pkg_names = set([cmake_filename] + extra_variants)
+                pkg_names = list(dict.fromkeys([cmake_filename] + extra_variants))
                 # https://cmake.org/cmake/help/v3.22/guide/using-dependencies/index.html
                 if cmake_find_mode == FIND_MODE_NONE:
                     cps = glob.glob(os.path.join(dep.package_folder, f"**/{cmake_filename}.cps"),

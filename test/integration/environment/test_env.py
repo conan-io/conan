@@ -1013,3 +1013,58 @@ def test_hardened_sh(path):
         assert f"MYENVVAR1=value1{sep}init1!!" in c.out
         assert f"MYENVVAR2=init2{sep}value2!!" in c.out
         assert f"MYENVVAR3=value3{sep}init3{sep}value4!!" in c.out
+
+
+@pytest.mark.parametrize("source, expected", [("dependency", "-Osource"),
+                                              ("profile", "-Osource"),
+                                              (None, None)])
+def test_new_virtualbuildenv_ignores_changes_to_another_instance(source, expected):
+    c = TestClient()
+    dep = textwrap.dedent("""
+        from conan import ConanFile
+        class Dep(ConanFile):
+            name = "dep"
+            version = "0.1"
+            def package_info(self):
+                self.buildenv_info.append("MYFLAGS", "-Osource")
+        """)
+    app = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.env import VirtualBuildEnv
+        class App(ConanFile):
+            requires = "dep/0.1"
+            def generate(self):
+                env = VirtualBuildEnv(self).environment()
+                env.append("MYFLAGS", "-Oextra")
+                VirtualBuildEnv(self).generate()
+        """)
+    c.save({"dep/conanfile.py": dep if source == "dependency" else GenConanfile("dep", "0.1"),
+            "app/conanfile.py": app,
+            "profile": "[buildenv]\nMYFLAGS=-Osource" if source == "profile" else ""})
+    c.run("create dep")
+    c.run("install app -pr=profile")
+    script = "conanbuildenv.bat" if platform.system() == "Windows" else "conanbuildenv.sh"
+    content = c.load(os.path.join("app", script))
+    assert "-Oextra" not in content
+    assert ("-Osource" in content) == (expected is not None)
+
+    
+def test_previous_env_value_with_braces():
+    c = TestClient()
+    conanfile = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+
+        class Pkg(ConanFile):
+            name = "pkg"
+            version = "0.1"
+            source_buildenv = True
+
+            def source(self):
+                self.output.info(f"MYFLAGS: {os.getenv('MYFLAGS')}")
+        """)
+    c.save({"conanfile.py": conanfile,
+            "profile": "[buildenv]\nMYFLAGS+=-O2\n"})
+    with environment_update({"MYFLAGS": "-DX={a} {} {name}"}):
+        c.run("create . -pr=profile")
+    assert "MYFLAGS: -DX={a} {} {name} -O2" in c.out

@@ -302,8 +302,8 @@ def test_conan_audit_private():
         # Fixed version
         assert "1.2.12" in tc.out
         assert "Zip vulnerability (JFSA)" in tc.out
-        assert 'inherit;">Reason 1</li>' in tc.out  # Positive impact
-        assert 'red;">Reason 2</li>' in tc.out  # Negative impact
+        assert "<li>Reason 1</li>" in tc.out  # Positive impact
+        assert '<li class="reason-bad">Reason 2</li>' in tc.out  # Negative impact
 
     # Now some common errors, like rate limited or missing lib, but it should not fail!
     with proxy_response(400, {"errors": [{"message": "Ref not found"}]}):
@@ -612,6 +612,7 @@ def test_audit_cvss_versions(score, out):
                 assert f'CVSS v3: {score["v3"]["baseScore"]}' in tc.out
         else:
             assert "CVE-2023-45853" in tc.out
+            assert 'id="hide_clean"' in tc.out
             assert f"Critical ({score['preferredBaseScore']})" in tc.out
             if "v4" in score:
                 assert f'CVSS <i>v4</i>: {score["v4"]["baseScore"]}' in tc.out

@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 
 from conan.api.output import ConanOutput
 from conan.errors import ConanException
+from conan.internal.util.agents import skill_hint
 
 
 class OnceArgument(argparse.Action):
@@ -131,6 +132,10 @@ class ConanArgumentParser(argparse.ArgumentParser):
     def __init__(self, conan_api, *args, **kwargs):
         self._conan_api = conan_api
         super().__init__(*args, **kwargs)
+
+    def error(self, message):
+        # argparse prints the usage and this message and exits, without raising a ConanException
+        super().error(skill_hint(message))
 
     def parse_args(self, args=None, namespace=None):
         args = super().parse_args(args)

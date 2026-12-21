@@ -1,4 +1,5 @@
 import json
+import os
 import textwrap
 
 import pytest
@@ -224,6 +225,26 @@ def test_lock_add_error():
     c = TestClient()
     c.run(f"lock add --requires=math/1.0:pid1", assert_error=True)
     assert "ERROR: Invalid recipe reference 'math/1.0:pid1' is a package reference" in c.out
+
+
+@pytest.mark.parametrize("rev", ["", "invalid/rev"])
+def test_lock_add_invalid_revision(rev):
+    # https://github.com/conan-io/conan/issues/20658
+    c = TestClient()
+    c.run(f'lock add --requires="pkg/1.0#{rev}"', assert_error=True)
+    assert f"ERROR: Invalid recipe revision '{rev}' in 'pkg/1.0#{rev}'" in c.out
+    assert not os.path.exists(os.path.join(c.current_folder, "conan.lock"))
+
+
+def test_lock_add_empty_revision_not_written():
+    # The CI scenario of the issue: conan lock add --requires="pkg/1.0#${REV}" with REV unset
+    # must fail early, instead of writing "pkg/1.0#" and breaking later "conan install"
+    c = TestClient()
+    c.run('lock add --requires="pkg/1.0#" --lockfile-out=conan.lock', assert_error=True)
+    assert "Invalid recipe revision '' in 'pkg/1.0#'" in c.out
+    assert not os.path.exists(os.path.join(c.current_folder, "conan.lock"))
+    c.run('install --requires=pkg/1.0', assert_error=True)
+    assert "AssertionError" not in c.out
 
 
 class TestLockRemove:
@@ -515,3 +536,19 @@ class TestLockUpgrade:
         assert "conanfile" in c.out and "conanconfig.yml" in c.out
         # And no YAML parser traceback should leak through
         assert "mapping values are not allowed here" not in c.out
+
+
+@pytest.mark.parametrize("command", ["create .", "build .", "export-pkg .", "graph info .",
+                                     "graph build-order .", "lock create ."])
+def test_installed_config_not_in_lockfile(command):
+    c = TestClient()
+    c.save({"config/conanfile.py": GenConanfile("config").with_package_type("configuration"),
+            "conanfile.py": GenConanfile("pkg", "1.0")})
+    c.run("create config --version=1.0")
+    c.run("create config --version=2.0")
+    c.run("config install-pkg config/1.0 --lockfile-out=conan.lock")
+    c.run("lock upgrade-config --requires=config/[*] --update-config-requires=config/*")
+
+    c.run(f"{command} --lockfile=conan.lock", assert_error=True)
+    assert "ERROR: Installed config packages [config/1.0#" in c.out
+    assert "not in the lockfile" in c.out

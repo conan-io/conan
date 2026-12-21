@@ -103,11 +103,19 @@ def test_conanfile_txt_strict(requires):
 
     client.run("install consumer/conanfile.txt", assert_error=True)
     kind = "build_requires" if requires == "tool_requires" else "requires"
-    assert f"Requirement 'pkg/[>1.0]@user/testing' not in lockfile '{kind}'" in client.out
+    lock = os.path.join(client.current_folder, "consumer", "conan.lock")
+    assert (f"Requirement 'pkg/[>1.0]@user/testing' not in lockfile '{kind}'\n"
+            "To add it and keep the other locked versions, pass --lockfile-partial "
+            f"--lockfile-out=\"{lock}\" to a command that updates lockfiles, such as "
+            "'conan install' or 'conan lock create'.\n") in client.out
 
     client.run("install consumer/conanfile.txt --lockfile-partial")
     assert "pkg/1.2@user/testing" in client.out
     assert "pkg/1.2" not in client.load("consumer/conan.lock")
+
+    client.run(f"install consumer/conanfile.txt --lockfile-partial --lockfile-out=\"{lock}\"")
+    client.run("install consumer/conanfile.txt")
+    assert "pkg/1.2@user/testing" in client.out
 
     # test it is possible to capture new changes too, when not strict, mutating the lockfile
     client.run("install consumer/conanfile.txt --lockfile-partial --lockfile-out=conan.lock")

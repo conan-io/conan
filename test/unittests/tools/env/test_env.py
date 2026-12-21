@@ -296,6 +296,21 @@ def test_dict_access():
     assert dict(env_vars.items()) == {"MyVar": "MyValue"}
 
 
+@pytest.mark.parametrize("previous", ["-DX={a}", "{}", "{{a}}", "{name}", "a}b{"])
+def test_previous_value_with_braces(previous):
+    env = Environment()
+    env.append("MyVar", "-O2")
+    env.prepend_path("MyPath", "MyValue")
+    with environment_update({"MyVar": previous, "MyPath": previous}):
+        env_vars = env.vars(ConanFileMock())
+        assert env_vars["MyVar"] == f"{previous} -O2"
+        assert dict(env_vars.items())["MyVar"] == f"{previous} -O2"
+        assert env_vars["MyPath"].startswith("MyValue")
+        assert env_vars["MyPath"].endswith(previous)
+        with env_vars.apply():
+            assert os.getenv("MyVar") == f"{previous} -O2"
+
+
 def test_env_win_bash():
     conanfile = ConanFileMock()
     conanfile.settings_build = MockSettings({"os": "Windows"})
@@ -548,3 +563,69 @@ def test_apply_restores_only_modified_vars():
             assert os.environ["MyVarOverridden"] == "old"
             assert "MyVarNew" not in os.environ
             assert os.environ["MyVarOther"] == "changed by others"
+
+
+def test_copy_does_not_share_values():
+    env = Environment()
+    env.define("MyVar", "1")
+    env.append("MyList", "a")
+    env.append("MyList", "b")
+    env.append_path("MyPath", "/a")
+    original = env.dumps()
+
+    copied = env.copy()
+    copied.append("MyVar", "2")
+    copied.append("MyList", "c")
+    copied.remove("MyList", "a")
+    copied.prepend_path("MyPath", "/b")
+    assert env.dumps() == original
+
+
+def test_compose_does_not_share_values_with_other():
+    other = Environment()
+    other.append("MyList", "a")
+    other.append_path("MyPath", "/a")
+    original = other.dumps()
+
+    env = Environment()
+    env.compose_env(other)
+    env.append("MyList", "b")
+    env.remove("MyList", "a")
+    env.append_path("MyPath", "/b")
+    assert other.dumps() == original
+
+
+def test_define_list_is_not_modified():
+    flags = ["-a"]
+    env = Environment()
+    env.define("MyFlags", flags)
+    env.append("MyFlags", "-b")
+    assert flags == ["-a"]
+
+
+@pytest.mark.parametrize("line, expected", [
+    ("MYVAR=a+=b", "a+=b"),
+    ("MYVAR=a=+b", "a=+b"),
+    ("MYVAR=a=!b", "a=!b"),
+    ("MYVAR=-DX=+1 -DY=!2", "-DX=+1 -DY=!2"),
+    ("MYVAR=(sep=,)a+=b", "a+=b"),
+    ("MYVAR=(path)/a=+b", "/a=+b"),
+    ("pkg/*:MYVAR=a+=b", "a+=b"),
+    ("MYVAR+=a=b", "a=b"),
+    ("MYVAR=+a=b", "a=b"),
+    ("MYVAR=a=b", "a=b"),
+])
+def test_profile_loads_operator_in_value(line, expected):
+    profile_env = ProfileEnvironment.loads(line)
+    env = profile_env.get_profile_env(RecipeReference.loads("pkg/0.1"))
+    with environment_update({"MYVAR": None}):
+        env_vars = env.vars(ConanFileMock())
+        assert list(env_vars.keys()) == ["MYVAR"]
+        assert env_vars["MYVAR"] == expected
+
+
+def test_profile_loads_unset():
+    profile_env = ProfileEnvironment.loads("MYVAR=!")
+    env = profile_env.get_profile_env(RecipeReference.loads("pkg/0.1"))
+    assert list(env.vars(ConanFileMock()).keys()) == ["MYVAR"]
+    assert env.vars(ConanFileMock())["MYVAR"] == ""

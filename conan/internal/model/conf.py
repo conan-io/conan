@@ -83,6 +83,7 @@ BUILT_IN_CONFS = {
     # Excluded from revision_mode = "scm" dirty and Git().is_dirty() checks
     "core.scm:excluded": "List of excluded patterns for builtin git dirty checks",
     "core.scm:local_url": "By default allows to store local folders as remote url, but not upload them. Use 'allow' for allowing upload and 'block' to completely forbid it",
+    "core.graph:compatibility_plugin": "Set this to 'conancenter' to use compatibility-conancenter.py, which also accepts ConanCenter binaries from older compilers",
     # Compatibility opt-in, to be removed in future versions as optimized behavior becomes default
     "core.graph:compatibility_mode": "(Experimental) Set this to 'optimized' to enable the improved compatibility behaviour when querying multiple compatible binaries in remotes",
     # Tools
@@ -306,6 +307,8 @@ class _ConfValue:
         o_type = other._value_type
 
         important = other._important and not self._important
+        if important:
+            self._important = True
         if v_type is list and o_type is list:
             # If important, we swap values to prioritize the other
             v1, v2 = (other._value, self._value) if important else (self._value, other._value)

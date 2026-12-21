@@ -51,6 +51,17 @@ class TestOptions:
             assert self.sut.potato
         assert "option 'potato' doesn't exist" in str(e.value)
 
+    def test_set_non_existing_option(self):
+        with pytest.raises(ConanException) as e:
+            self.sut.potato = True
+        assert "option 'potato' doesn't exist" in str(e.value)
+
+    def test_set_non_existing_option_frozen(self):
+        self.sut.conan_freeze()
+        with pytest.raises(ConanException) as e:
+            self.sut.potato = True
+        assert "option 'potato' doesn't exist" in str(e.value)
+
     def test_int(self):
         assert 3 == int(self.sut.optimized)
 

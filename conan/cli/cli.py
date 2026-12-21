@@ -18,6 +18,7 @@ from conan.cli.exit_codes import SUCCESS, ERROR_MIGRATION, ERROR_GENERAL, USER_C
     ERROR_SIGTERM, USER_CTRL_BREAK, ERROR_INVALID_CONFIGURATION, ERROR_UNEXPECTED
 from conan import __version__
 from conan.errors import ConanException, ConanInvalidConfiguration, ConanMigrationError
+from conan.internal.util.agents import skill_hint
 from conan.internal.util.files import load
 
 _CONAN_INTERNAL_CUSTOM_COMMANDS_PATH = "_CONAN_INTERNAL_CUSTOM_COMMANDS_PATH"
@@ -272,10 +273,10 @@ class Cli:
         output = ConanOutput()
         assert exception is not None
         if isinstance(exception, ConanInvalidConfiguration):
-            output.error(exception, error_type="exception")
+            output.error(skill_hint(exception), error_type="exception")
             return ERROR_INVALID_CONFIGURATION
         if isinstance(exception, ConanException):
-            output.error(exception, error_type="exception")
+            output.error(skill_hint(exception), error_type="exception")
             return ERROR_GENERAL
         if isinstance(exception, SystemExit):
             if exception.code != 0:
@@ -284,7 +285,7 @@ class Cli:
 
         assert isinstance(exception, Exception)
         output.error(traceback.format_exc(), error_type="exception")
-        output.error(str(exception), error_type="exception")
+        output.error(skill_hint(str(exception)), error_type="exception")
         return ERROR_UNEXPECTED
 
 

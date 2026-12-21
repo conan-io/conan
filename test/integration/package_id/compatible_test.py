@@ -281,6 +281,27 @@ class TestCompatibleIDsTest:
                                     ("efa83b160a55b033c4ea706ddb980cd708e3ba1b", "Cache")})
 
 
+    @pytest.mark.parametrize("update", [False, True])
+    def test_compatible_reused_by_other_configuration(self, update):
+        client = TestClient()
+        pkga = textwrap.dedent("""
+            from conan import ConanFile
+            class Pkg(ConanFile):
+                settings = "build_type"
+                def compatibility(self):
+                    if self.settings.build_type in ("Debug", "RelWithDebInfo"):
+                        return [{"settings": [("build_type", "Release")]}]
+                """)
+        client.save({"pkga/conanfile.py": pkga,
+                     "app/conanfile.py": GenConanfile().with_requires("pkga/0.1")
+                                                       .with_tool_requires("pkga/0.1")})
+        client.run("create pkga --name=pkga --version=0.1 -s build_type=Release "
+                   "-s:b build_type=Release")
+        u = "-u" if update else ""
+        client.run(f"install app -s build_type=Debug -s:b build_type=RelWithDebInfo {u}")
+        assert client.out.count("Found compatible package") == 2
+
+
 class TestNewCompatibility:
 
     def test_compatible_setting(self):
