@@ -8,17 +8,17 @@ from conan.internal.errors import conanfile_exception_formatter
 from conan.errors import ConanException
 from conan.internal.model.manifest import FileTreeManifest
 from conan.api.model import RecipeReference
-from conan.internal.paths import DATA_YML, CONAN_METADATA_SUBFOLDER, CONAN_METADATA_EXPORT_FOLDER
+from conan.internal.paths import DATA_YML, CONAN_METADATA_SUBFOLDER
 from conan.internal.util.files import is_dirty, rmdir, set_dirty, mkdir, clean_dirty, chdir
 
 
 def _export_conan_metadata(conanfile_path, recipe_metadata, output):
-    src = os.path.join(os.path.dirname(conanfile_path), CONAN_METADATA_EXPORT_FOLDER)
+    src = os.path.join(os.path.dirname(conanfile_path), "metadata", CONAN_METADATA_SUBFOLDER)
     if not os.path.isdir(src):
         return
     shutil.copytree(src, os.path.join(recipe_metadata, CONAN_METADATA_SUBFOLDER),
                     dirs_exist_ok=True)
-    output.info(f"Exported '{CONAN_METADATA_EXPORT_FOLDER}' folder to the recipe metadata")
+    output.info(f"Exported 'metadata/{CONAN_METADATA_SUBFOLDER}' folder to the recipe metadata")
 
 
 def cmd_export(loader, cache, hook_manager, global_conf, conanfile_path,

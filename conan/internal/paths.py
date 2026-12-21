@@ -92,5 +92,4 @@ EXPORT_SOURCES_FILE_NAME = "conan_sources.t"
 COMPRESSIONS = "gz", "xz", "zst"
 DATA_YML = "conandata.yml"
 CONAN_METADATA_SUBFOLDER = ".conan"
-CONAN_METADATA_EXPORT_FOLDER = "metadata.conan"  # next to the recipe, copied to metadata/.conan
-CONAN_ANNOTATIONS_FILE = "annotations"
+CONAN_ANNOTATIONS_FILE = "annotations.json"

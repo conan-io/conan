@@ -334,7 +334,7 @@ class ConanFile:
         """
         (Experimental) The annotations of this recipe, a dict with a key per tool, like
         "cyclonedx" for the SBOM, with all its info. Conan loads it from the file
-        ``metadata/.conan/annotations`` (``{}`` if there is none), the recipe can modify it,
+        ``metadata/.conan/annotations.json`` (``{}`` if there is none), the recipe can modify it,
         for example in ``configure()`` depending on the options.
         """
         if self._conan_annotations is None:

@@ -53,8 +53,8 @@ class TestConanMetadataSubfolder:
 
     def test_export_conan_metadata_folder_existing_rrev(self):
         c = TestClient()
-        annotations = os.path.join("metadata.conan", "annotations")
-        other = os.path.join("metadata.conan", "sub", "other.txt")
+        annotations = os.path.join("metadata", ".conan", "annotations.json")
+        other = os.path.join("metadata", ".conan", "sub", "other.txt")
         c.save({"conanfile.py": GenConanfile("pkg", "0.1"),
                 annotations: '{"cyclonedx": {"a": 1}}',
                 other: "other"})
@@ -62,13 +62,13 @@ class TestConanMetadataSubfolder:
         rrev = c.exported_recipe_revision()
         c.run("cache path pkg/0.1 --folder=metadata")
         conan_metadata = os.path.join(str(c.stdout).strip(), CONAN_METADATA_SUBFOLDER)
-        assert load(os.path.join(conan_metadata, "annotations")) == '{"cyclonedx": {"a": 1}}'
+        assert load(os.path.join(conan_metadata, "annotations.json")) == '{"cyclonedx": {"a": 1}}'
         assert load(os.path.join(conan_metadata, "sub", "other.txt")) == "other"
 
         c.save({annotations: '{"cyclonedx": {"b": 1}}'})
         c.run("export .")
         assert c.exported_recipe_revision() == rrev
-        assert load(os.path.join(conan_metadata, "annotations")) == '{"cyclonedx": {"b": 1}}'
+        assert load(os.path.join(conan_metadata, "annotations.json")) == '{"cyclonedx": {"b": 1}}'
         assert load(os.path.join(conan_metadata, "sub", "other.txt")) == "other"
 
     def test_update_conan_metadata_already_in_server(self):
@@ -320,6 +320,6 @@ def test_annotations_custom_key():
     tc.run("create .", assert_error=True)
     assert "pkg/1.0: missing 'signer' annotation" in tc.out
 
-    tc.save({"metadata.conan/annotations": json.dumps({"custom_info": {"signer": "alice"}})})
+    tc.save({"metadata/.conan/annotations.json": json.dumps({"custom_info": {"signer": "alice"}})})
     tc.run("create .")
     assert "Signed by alice" in tc.out

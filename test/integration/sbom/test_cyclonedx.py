@@ -402,13 +402,13 @@ class TestCyclonedx:
         save(hook_path, sbom_hook_post_package.format(cyclone_version=cyclone_version,
                                                       add_build=True, add_tests=True))
         tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
-                 "dep/metadata.conan/annotations": json.dumps({"cyclonedx": {
+                 "dep/metadata/.conan/annotations.json": json.dumps({"cyclonedx": {
                      "extra_info": {"supplier": {"name": "Acme"}},
                      "dependencies": [{"name": "zlib", "version": "1.2.11"}]}}),
                  "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
         tc.run("create dep")
         assert os.path.isfile(os.path.join(tc.exported_layout().metadata(), ".conan",
-                                           "annotations"))
+                                           "annotations.json"))
         tc.run("upload dep/1.0 -r=default -c")
         tc.run("remove * -c")
 
@@ -424,9 +424,9 @@ class TestCyclonedx:
         stb = {"name": "stb", "version": "2.0", "purl": "pkg:github/nothings/stb@2.0",
                "type": "framework"}
         tc.save({"liba/conanfile.py": GenConanfile("liba", "1.0"),
-                 "liba/metadata.conan/annotations": json.dumps({"cyclonedx": {"dependencies": [zlib]}}),
+                 "liba/metadata/.conan/annotations.json": json.dumps({"cyclonedx": {"dependencies": [zlib]}}),
                  "app/conanfile.py": GenConanfile("app", "1.0").with_requires("liba/1.0"),
-                 "app/metadata.conan/annotations": json.dumps({"cyclonedx": {"dependencies": [zlib, stb]}})})
+                 "app/metadata/.conan/annotations.json": json.dumps({"cyclonedx": {"dependencies": [zlib, stb]}})})
         tc.run("create liba")
         tc.run("create app")
         sbom = json.loads(tc.load(os.path.join(tc.created_layout().metadata(), "sbom.cdx.json")))
@@ -467,7 +467,7 @@ class TestCyclonedx:
         content = {"cyclonedx": {"extra_info": {"supplier": {"name": "Acme"}},
                                  "dependencies": [{"name": "stb", "version": "2.0"}]}}
         tc.save({"dep/conanfile.py": dep,
-                 "dep/metadata.conan/annotations": json.dumps(content),
+                 "dep/metadata/.conan/annotations.json": json.dumps(content),
                  "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
         tc.run(f"create dep -o &:with_zlib={with_zlib}")
         tc.run(f"create app -o dep/*:with_zlib={with_zlib}")
@@ -492,9 +492,9 @@ class TestCyclonedx:
     def test_sbom_annotations_install(self, cyclone_version):
         tc = TestClient()
         tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
-                 "dep/metadata.conan/annotations": self._annotations_deps("dep_lib"),
+                 "dep/metadata/.conan/annotations.json": self._annotations_deps("dep_lib"),
                  "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0"),
-                 "app/metadata.conan/annotations": self._annotations_deps("app_lib")})
+                 "app/metadata/.conan/annotations.json": self._annotations_deps("app_lib")})
         tc.run("export dep")
         # The local consumer is not exported, its annotations are not loaded
         names = self._deployer_names(tc, cyclone_version, "app", "consumer")
@@ -509,7 +509,7 @@ class TestCyclonedx:
         # Editables are not exported, so the metadata folder is the one next to the recipe
         tc = TestClient()
         tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
-                 "dep/metadata/.conan/annotations": self._annotations_deps("dep_lib"),
+                 "dep/metadata/.conan/annotations.json": self._annotations_deps("dep_lib"),
                  "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
         tc.run("editable add dep")
         names = self._deployer_names(tc, cyclone_version, "app", "out")
@@ -519,7 +519,7 @@ class TestCyclonedx:
         tc = TestClient()
         tc.save({"conanws.yml": "",
                  "dep/conanfile.py": GenConanfile("dep", "1.0"),
-                 "dep/metadata/.conan/annotations": self._annotations_deps("dep_lib"),
+                 "dep/metadata/.conan/annotations.json": self._annotations_deps("dep_lib"),
                  "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
         tc.run("workspace add dep")
         tc.run("workspace add app")
@@ -540,7 +540,7 @@ class TestCyclonedx:
                                  "extra_info": {"supplier": {"name": "Acme"}}, "future": {"x": 1}},
                    "other_tool": {"x": 1}}
         tc.save({"dep/conanfile.py": GenConanfile("dep", "1.0"),
-                 "dep/metadata.conan/annotations": json.dumps(content),
+                 "dep/metadata/.conan/annotations.json": json.dumps(content),
                  "app/conanfile.py": GenConanfile("app", "1.0").with_requires("dep/1.0")})
         tc.run("create dep")
         tc.run("create app")
