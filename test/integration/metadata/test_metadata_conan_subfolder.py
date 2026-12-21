@@ -1,4 +1,7 @@
+import json
 import os
+import textwrap
+
 import pytest
 
 from conan.internal.paths import CONAN_METADATA_SUBFOLDER
@@ -297,3 +300,26 @@ class TestConanMetadataSubfolder:
         metadata_path2 = str(c2.stdout).strip()
         assert load(os.path.join(metadata_path2, CONAN_METADATA_SUBFOLDER, "info.txt")) == \
             "conan metadata content"
+
+
+def test_annotations_custom_key():
+    # A company wants a "signer" for its recipes. It is not a conanfile attribute,
+    # it is a key of its own in the annotations
+    hook = textwrap.dedent("""\
+        from conan.errors import ConanException
+
+        def post_package(conanfile):
+            signer = conanfile.annotations.get("custom_info", {}).get("signer")
+            if not signer:
+                raise ConanException(f"{conanfile.ref}: missing 'signer' annotation")
+            conanfile.output.info(f"Signed by {signer}")
+        """)
+    tc = TestClient()
+    save(os.path.join(tc.paths.hooks_path, "hook_signer.py"), hook)
+    tc.save({"conanfile.py": GenConanfile("pkg", "1.0")})
+    tc.run("create .", assert_error=True)
+    assert "pkg/1.0: missing 'signer' annotation" in tc.out
+
+    tc.save({"metadata.conan/annotations": json.dumps({"custom_info": {"signer": "alice"}})})
+    tc.run("create .")
+    assert "Signed by alice" in tc.out
