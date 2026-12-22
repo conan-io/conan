@@ -473,7 +473,6 @@ def test_vcvars_arm64ec_autotools():
         [conf]
         tools.microsoft.bash:subsystem=msys2
         tools.microsoft.bash:path=bash.exe
-        #tools.build:compiler_executables={"c": "cl"}
         [buildenv]
         RANLIB=:
         """)
@@ -491,5 +490,74 @@ def test_vcvars_arm64ec_autotools():
     assert "machine (ARM64EC)" in lib_headers
     assert "machine (ARM64)" not in lib_headers
     # An ARM64EC image declares the x64 machine type, to be loaded by the x64 processes
+    assert "machine (x64)" in exe_headers
+    assert "machine (ARM64)" not in exe_headers
+
+
+@pytest.mark.tool("visual_studio", "17")
+@pytest.mark.tool("msys2")
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
+def test_vcvars_arm64ec_make_shared():
+    """ A Makefile that builds a shared library (DLL) and an executable that links with it,
+    using only the CC, CFLAGS and LDFLAGS of AutotoolsToolchain, that knows nothing about
+    ARM64EC. (libtool cannot be used: its symbol parser doesn't understand the "#name" symbols
+    of ARM64EC objects)
+    It requires the ARM64/ARM64EC build tools of Visual Studio
+    """
+    client = TestClient(path_with_spaces=False)
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+        from conan.tools.gnu import Autotools, AutotoolsToolchain
+        class Pkg(ConanFile):
+            settings = "os", "compiler", "build_type", "arch"
+            # AutotoolsToolchain defines --enable-shared/--disable-static from this option
+            options = {"shared": [True, False]}
+            default_options = {"shared": True}
+            win_bash = True
+
+            def generate(self):
+                tc = AutotoolsToolchain(self)
+                tc.generate()
+
+            def build(self):
+                autotools = Autotools(self)
+                autotools.make()
+                self.run("dumpbin -nologo -headers hello.dll")
+                self.run("dumpbin -nologo -headers main.exe")
+        """)
+    makefile = textwrap.dedent("""\
+        all: hello.dll main.exe
+
+        hello.dll: hello.c
+        \t$(CC) $(CFLAGS) -LD hello.c -Fe:hello.dll $(LDFLAGS)
+
+        main.exe: main.c hello.dll
+        \t$(CC) $(CFLAGS) main.c hello.lib -Fe:main.exe $(LDFLAGS)
+        """)
+    not_arm64ec = textwrap.dedent("""\
+        #ifndef _M_ARM64EC
+        #error "Not compiling for ARM64EC"
+        #endif
+        """)
+    profile = textwrap.dedent("""
+        include(default)
+        [settings]
+        arch=arm64ec
+        compiler.version=194
+        [conf]
+        tools.microsoft.bash:subsystem=msys2
+        tools.microsoft.bash:path=bash.exe
+        """)
+    client.save({"conanfile.py": conanfile,
+                 "Makefile": makefile,
+                 "hello.c": not_arm64ec + "__declspec(dllexport) int hello(void) { return 0; }\n",
+                 "main.c": not_arm64ec + "int hello(void);\nint main(void) { return hello(); }\n",
+                 "profile": profile})
+    client.run("build . -pr=profile")
+    dll_headers, exe_headers = str(client.out).split("Dump of file main.exe")
+    assert "Dump of file hello.dll" in dll_headers
+    # The DLL and the executable of ARM64EC declare the x64 machine type
+    assert "machine (x64)" in dll_headers
+    assert "machine (ARM64)" not in dll_headers
     assert "machine (x64)" in exe_headers
     assert "machine (ARM64)" not in exe_headers
