@@ -85,8 +85,11 @@ class ProfileLoader:
         """ Return a Profile object, as the result of merging a potentially existing Profile
         file and the args command-line arguments
         """
-        if conf and any(CORE_CONF_PATTERN.match(c) for c in conf):
-            raise ConanException("[conf] 'core.*' configurations are not allowed in profiles.")
+        core_conf = [c for c in conf or [] if CORE_CONF_PATTERN.match(c)]
+        if core_conf:
+            raise ConanException("[conf] 'core.*' configurations are not allowed in profiles. Pass "
+                                 "them with -cc instead of -c, or put them in global.conf: "
+                                 + " ".join(f"-cc {c}" for c in core_conf))
 
         result = Profile()
         for p in profiles:

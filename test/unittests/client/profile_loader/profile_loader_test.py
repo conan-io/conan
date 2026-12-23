@@ -269,7 +269,9 @@ def test_profile_core_confs_error(conf_name):
 
     with pytest.raises(ConanException) as exc:
         profile_loader.from_cli_args([], [], [], [conf_name], None)
-    assert "[conf] 'core.*' configurations are not allowed in profiles" in str(exc.value)
+    assert str(exc.value) == ("[conf] 'core.*' configurations are not allowed in profiles. Pass "
+                              "them with -cc instead of -c, or put them in global.conf: "
+                              f"-cc {conf_name}")
 
 
 def test_profile_compose_numbers():
