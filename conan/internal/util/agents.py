@@ -8,6 +8,13 @@ AGENT_ENV_VARS = {"CLAUDE_CODE_CHILD_SESSION": "claude-code", "CODEX_SANDBOX": "
                   "COPILOT_CLI": "copilot-cli", "CURSOR_AGENT": "cursor",
                   "OPENCODE": "opencode"}
 SKILL_URL = "https://raw.githubusercontent.com/conan-io/skills/main/skills/conan/SKILL.md"
+# Same variables and names as the ci-info package used by npm:
+# https://github.com/watson/ci-info/blob/master/vendors.json
+CI_ENV_VARS = {"GITHUB_ACTIONS": "github-actions", "GITLAB_CI": "gitlab-ci",
+               "TF_BUILD": "azure-pipelines", "TEAMCITY_VERSION": "teamcity",
+               "BITBUCKET_COMMIT": "bitbucket-pipelines", "CIRCLECI": "circleci",
+               "BUILDKITE": "buildkite", "CODEBUILD_BUILD_ARN": "aws-codebuild",
+               "bamboo_planKey": "bamboo", "APPVEYOR": "appveyor"}
 
 
 def ai_agent():
@@ -22,6 +29,19 @@ def ai_agent():
         if os.getenv(var):
             return agent + suffix
     return None
+
+
+def ci_provider():
+    ci = os.getenv("CI", "")
+    if ci.lower() in ("0", "false", "no", "off"):
+        return None
+    # The Jenkins CLI also uses JENKINS_URL
+    if os.getenv("JENKINS_URL") and os.getenv("BUILD_ID"):
+        return "jenkins"
+    for var, provider in CI_ENV_VARS.items():
+        if os.getenv(var):
+            return provider
+    return "other" if ci else None
 
 
 def skill_hint(error):

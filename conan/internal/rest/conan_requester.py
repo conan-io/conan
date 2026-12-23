@@ -18,7 +18,7 @@ from conan.internal.cache.home_paths import HomePaths
 from conan import __version__
 from conan.internal.loader import load_python_file
 from conan.internal.errors import scoped_traceback
-from conan.internal.util.agents import ai_agent
+from conan.internal.util.agents import ai_agent, ci_provider
 from conan.errors import ConanException
 
 # Capture SSL warnings as pointed out here:
@@ -173,6 +173,7 @@ class ConanRequester:
                                    platform.machine()])
         self._user_agent = "Conan/%s (%s)" % (__version__, platform_info)
         self._ai_agent = ai_agent()
+        self._ci_provider = ci_provider()
 
     @staticmethod
     def _get_retries(max_retries):
@@ -222,9 +223,12 @@ class ConanRequester:
         # Only set User-Agent if none was provided
         if not kwargs["headers"].get("User-Agent"):
             user_agent = self._user_agent
-            # Only ConanCenter, to measure its use by agents without changing other servers
-            if self._ai_agent and urlparse(url).hostname in ("center2.conan.io", "audit.conan.io"):
-                user_agent += f" Agent/{self._ai_agent}"
+            # Only ConanCenter, to measure its use by agents and CI without changing other servers
+            if urlparse(url).hostname in ("center2.conan.io", "audit.conan.io"):
+                if self._ai_agent:
+                    user_agent += f" Agent/{self._ai_agent}"
+                if self._ci_provider:
+                    user_agent += f" CI/{self._ci_provider}"
             kwargs["headers"]["User-Agent"] = user_agent
 
         return kwargs

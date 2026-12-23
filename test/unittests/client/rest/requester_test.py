@@ -6,7 +6,7 @@ from conan.api.conan_api import ConanAPI
 from conan.internal.cache.home_paths import HomePaths
 from conan.internal.model.conf import ConfDefinition
 from conan.internal.rest.conan_requester import ConanRequester
-from conan.internal.util.agents import AGENT_ENV_VARS, ai_agent
+from conan.internal.util.agents import AGENT_ENV_VARS, CI_ENV_VARS, ai_agent, ci_provider
 from conan.internal.util.files import save
 from conan.test.utils.test_files import temp_folder
 
@@ -39,13 +39,31 @@ def test_ai_agent(monkeypatch, env, agent):
     assert ai_agent() == agent
 
 
-def test_ai_agent_only_in_conancenter_user_agent(monkeypatch):
+@pytest.mark.parametrize("env, provider", [
+    ({"CI": "true", "GITHUB_ACTIONS": "true"}, "github-actions"),
+    ({"TF_BUILD": "True"}, "azure-pipelines"),
+    ({"JENKINS_URL": "https://jenkins.example.com/", "BUILD_ID": "42"}, "jenkins"),
+    ({"JENKINS_URL": "https://jenkins.example.com/"}, None),
+    ({"CI": "woodpecker"}, "other"),
+    ({"CI": "false", "GITHUB_ACTIONS": "true"}, None),
+    ({}, None)])
+def test_ci_provider(monkeypatch, env, provider):
+    for var in ["CI", "JENKINS_URL", "BUILD_ID", *CI_ENV_VARS]:
+        monkeypatch.delenv(var, raising=False)
+    for var, value in env.items():
+        monkeypatch.setenv(var, value)
+    assert ci_provider() == provider
+
+
+def test_ai_agent_and_ci_only_in_conancenter_user_agent(monkeypatch):
+    for var in ["CLAUDE_CODE_REMOTE", "JENKINS_URL", *CI_ENV_VARS]:
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("AI_AGENT", "my-agent")
-    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
+    monkeypatch.setenv("CI", "true")
     requester = ConanRequester(ConfDefinition())
     urls = ["https://center2.conan.io/v2/ping", "https://audit.conan.io/",
             "https://myserver.com/artifactory/api/conan/conan/v2/ping"]
     user_agents = [requester._add_kwargs(url, {})["headers"]["User-Agent"] for url in urls]
     user_agent = requester._user_agent
-    assert user_agents == [f"{user_agent} Agent/my-agent", f"{user_agent} Agent/my-agent",
-                           user_agent]
+    assert user_agents == [f"{user_agent} Agent/my-agent CI/other",
+                           f"{user_agent} Agent/my-agent CI/other", user_agent]
