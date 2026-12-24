@@ -160,6 +160,8 @@ class VCVars:
             echo conanvcvars.bat: Activating environment Visual Studio {vs_version} - {vcvarsarch} - winsdk_version={winsdk_version} - vcvars_ver={vcvars_ver}
             {vcvars}
             """)
+        if compiler == "msvc" and conanfile.settings.get_safe("arch") == "arm64ec":
+            content += _arm64ec_environment()
         from conan.tools.env.environment import create_env_script
         conan_vcvars_bat = f"{CONAN_VCVARS}.bat"
         create_env_script(conanfile, content, conan_vcvars_bat, scope)
@@ -182,6 +184,25 @@ class VCVars:
             conan_vcvars_ps1 = f"{CONAN_VCVARS}.ps1"
             create_env_script(conanfile, content_ps1, conan_vcvars_ps1, scope)
             _create_deactivate_vcvars_file(conanfile, conan_vcvars_ps1)
+
+
+def _arm64ec_environment():
+    """ There is no ARM64EC vcvars architecture: vcvars selects the ARM64 tools, and they need
+    extra arguments to target ARM64EC. cl, link and lib read them from these environment
+    variables, so they also apply to the tools that the build scripts launch directly, like
+    the "compile" and "ar-lib" wrappers of AutotoolsToolchain:
+    - CL is prepended to the arguments of cl
+    - _LINK_ and _LIB_ are appended, so they have priority over an ARM64 machine type that the
+      build scripts might define
+
+    The dash form is used because AutotoolsToolchain runs cl from a bash shell, whose path
+    conversion would mangle "/arm64EC".
+    """
+    return textwrap.dedent("""\
+        set "CL=%CL% -arm64EC"
+        set "_LINK_=%_LINK_% -machine:ARM64EC"
+        set "_LIB_=%_LIB_% -machine:ARM64EC"
+        """)
 
 
 def _create_deactivate_vcvars_file(conanfile, filename):
@@ -352,12 +373,14 @@ def _vcvars_arch(conanfile):
         arch = {'x86': 'x86',
                 'x86_64': 'x86_amd64',
                 'armv7': 'x86_arm',
-                'armv8': 'x86_arm64'}.get(arch_host)
+                'armv8': 'x86_arm64',
+                'arm64ec': 'x86_arm64'}.get(arch_host)
     elif arch_build == 'armv8':
         arch = {'x86': 'arm64_x86',
                 'x86_64': 'arm64_x64',
                 'armv7': 'arm64_arm',
-                'armv8': 'arm64'}.get(arch_host)
+                'armv8': 'arm64',
+                'arm64ec': 'arm64'}.get(arch_host)
 
     if not arch:
         raise ConanException('vcvars unsupported architectures %s-%s' % (arch_build, arch_host))
