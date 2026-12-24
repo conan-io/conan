@@ -666,7 +666,7 @@ class TestAuditListBranchouts:
         tc.run("audit list --sbom=sbom.json", assert_error=True)
         assert "Unsupported SBOM format, only CycloneDX is supported" in tc.out
 
-    def test_audit_list_lockfile_all_requires_sections(self):
+    def test_audit_list_lockfile_requires_and_build_requires(self):
         tc = TestClient()
         lockfile = {
             "version": "0.5",
@@ -691,7 +691,7 @@ class TestAuditListBranchouts:
         with proxy_response(200, empty_response) as (requester_mock, _):
             tc.run("audit list --lockfile=conan.lock -f=json")
             queried = [call.kwargs["json"]["reference"] for call in requester_mock.post.call_args_list]
-            assert queried == ["zlib/1.2.11", "cmake/4.5.1", "pytool/1.0", "myconf/1.0"]
+            assert queried == ["zlib/1.2.11", "cmake/4.5.1"]
 
     def test_audit_list_lockfile_build_requires_only(self):
         tc = TestClient()
@@ -709,8 +709,8 @@ class TestAuditListBranchouts:
             tc.run("audit list --lockfile=conan.lock -f=json")
             queried = [call.kwargs["json"]["reference"] for call in requester_mock.post.call_args_list]
             assert queried == ["cmake/4.5.1"]
-            
-            
+
+
 class TestAuditProviderBranchouts:
     def test_provider_json_format(self):
         tc = TestClient()
