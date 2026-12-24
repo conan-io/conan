@@ -1242,7 +1242,7 @@ def test_cmake_toolchain_crossbuild_set_cmake_compiler():
         class SDKConan(ConanFile):
             name = "sdk"
             version = "1.0"
-            generators = "CMakeDeps", "VirtualBuildEnv"
+            generators = "VirtualBuildEnv"
             settings = "os", "compiler", "arch", "build_type"
             exports_sources = "CMakeLists.txt"
             def layout(self):
