@@ -142,8 +142,11 @@ def audit_list(conan_api: ConanAPI, parser, subparser, *args):
     elif args.lockfile:
         lock_file = make_abs_path(args.lockfile)
         lockfile = conan_api.lockfile.get_lockfile(lock_file).serialize()
-        references = [str(RecipeReference.loads(ref[0] if isinstance(ref, tuple) else ref))
-                      for ref in lockfile["requires"]]
+        references = list(dict.fromkeys(
+            str(RecipeReference.loads(ref[0] if isinstance(ref, tuple) else ref))
+            for key in ("requires", "build_requires", "python_requires", "config_requires")
+            for ref in lockfile.get(key, ())
+        ))
     else:
         references = [args.reference]
     return conan_api.audit.list(references, provider)
