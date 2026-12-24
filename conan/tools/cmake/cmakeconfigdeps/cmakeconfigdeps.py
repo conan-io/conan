@@ -316,7 +316,7 @@ class _CMakeContextGenerator:
         self.transitive_reqs = get_transitive_requires(self.consumer_conanfile, dep)
 
         build_type = dep.settings.get_safe(
-            "build_type", str(self.consumer_conanfile.settings.build_type))
+            "build_type", self.consumer_conanfile.settings.get_safe("build_type"))
         self.build_type = build_type
         self.config = build_type.upper() if build_type else None
         config_folder = f"_{self.config}" if self.config else ""

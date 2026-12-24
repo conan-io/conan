@@ -31,12 +31,6 @@ class ConfigTemplate2:
 
         include(${CMAKE_CURRENT_LIST_DIR}/{{ targets_include_file }})
 
-        get_property(isMultiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-        if(NOT isMultiConfig AND NOT CMAKE_BUILD_TYPE)
-           message(FATAL_ERROR "Please, set the CMAKE_BUILD_TYPE variable when calling to CMake "
-                               "adding the '-DCMAKE_BUILD_TYPE=<build_type>' argument.")
-        endif()
-
         {% if components %}
         set({{filename}}_PACKAGE_PROVIDED_COMPONENTS {{components}})
         foreach(comp ${${CMAKE_FIND_PACKAGE_NAME}_FIND_COMPONENTS})
