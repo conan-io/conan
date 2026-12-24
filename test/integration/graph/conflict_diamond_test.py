@@ -137,6 +137,29 @@ def test_no_conflict_exact_version_ranges():
     c.assert_listed_require({"libb/0.1.0": "Cache"})
 
 
+def test_version_range_pattern_diamond():
+    c = TestClient()
+    c.save({"dep/conanfile.py": GenConanfile("dep"),
+            "libc/conanfile.py": GenConanfile("libc", "1.0.0").with_requires("dep/[1.2.*]")})
+    for version in ("1.1.0", "1.2.0", "1.2.5", "1.3.0"):
+        c.run(f"export dep --version={version}")
+    c.run("export libc")
+    c.run('graph info --requires="libc/[>=1.0.0]" --requires="dep/[>=1.0]"')
+    c.assert_listed_require({"dep/1.2.5": "Cache"})
+
+
+def test_conflict_version_range_pattern():
+    c = TestClient()
+    c.save({"dep/conanfile.py": GenConanfile("dep"),
+            "libc/conanfile.py": GenConanfile("libc", "1.0.0").with_requires("dep/[1.2.*]")})
+    for version in ("1.2.5", "1.3.0"):
+        c.run(f"export dep --version={version}")
+    c.run("export libc")
+    c.run('graph info --requires="libc/[>=1.0.0]" --requires="dep/[>=1.3]"', assert_error=True)
+    assert "Version conflict: Conflict between dep/[1.2.*] and dep/[>=1.3]" in c.out
+    assert "could not be resolved" not in c.out
+
+
 def test_conflict_disjoint_ranges_same_bound():
     # https://github.com/conan-io/conan/issues/20552
     # The intersection of the 2 ranges is void, it must be reported as a conflict, not as a
