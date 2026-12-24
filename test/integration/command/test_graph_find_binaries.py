@@ -464,3 +464,155 @@ def test_no_binaries():
     c.run("graph explain --requires=pkg/0.1")
     assert "ERROR: No package binaries exist" in c.out
     # The json is not an issue, it won't have anything as contents
+
+
+class TestExplainAnalysis:
+    """ The analysis of all the missing binaries of the graph, following the causes upstream
+    to find the root causes
+    """
+
+    @pytest.fixture()
+    def client(self):
+        c = TestClient()
+        c.save({"liba/conanfile.py": GenConanfile("liba").with_package_type("static-library"),
+                "libb/conanfile.py": GenConanfile("libb", "1.0")
+                .with_package_type("static-library")
+                .with_requires("liba/[>=1.0 <2]")
+                .with_option("feature", [True, False])
+                .with_default_option("feature", False),
+                "libc/conanfile.py": GenConanfile("libc", "1.0")
+                .with_package_type("shared-library")
+                .with_requires("libb/1.0"),
+                "libd/conanfile.py": GenConanfile("libd", "1.0")
+                .with_package_type("static-library")
+                .with_requires("liba/[>=1.0 <2]"),
+                "app/conanfile.py": GenConanfile("app", "1.0").with_requires("libc/1.0",
+                                                                             "libd/1.0")})
+        c.run("create liba --version=1.0")
+        c.run("create libb")
+        c.run("create libb -o libb/*:feature=True")
+        c.run("create libc")
+        c.run("create libd")
+        return c
+
+    @staticmethod
+    def _by_ref(analysis):
+        return {e["ref"].split("#")[0]: e for e in analysis["nodes"].values()}
+
+    def test_version_range_upstream(self, client):
+        # A new liba/1.1 is resolved by the version ranges of libb and libd, the existing
+        # binaries of libc and libd were built with liba/1.0
+        c = client
+        c.run("create liba --version=1.1")
+        c.run("graph explain app --format=json")
+        analysis = json.loads(c.stdout)["analysis"]
+        nodes = self._by_ref(analysis)
+        assert [analysis["nodes"][i]["ref"].split("#")[0] for i in analysis["missing"]] == \
+               ["libc/1.0", "libd/1.0"]
+        assert len(analysis["root_causes"]) == 1
+        root = analysis["root_causes"][0]
+        assert root["ref"].startswith("liba/1.1")
+        assert root["type"] == "dependency"
+        assert root["change"] == "version"
+        affected = sorted(analysis["nodes"][i]["ref"].split("#")[0] for i in root["affects"])
+        assert affected == ["libc/1.0", "libd/1.0"]
+        assert root["hints"][0].startswith("The version range 'liba/[>=1.0 <2]' required by "
+                                           "libb/1.0, libd/1.0 resolved to liba/1.1.")
+        assert len(root["hints"]) == 2
+        assert "--build=missing:libc/1.0 --build=missing:libd/1.0" in root["hints"][-1]
+
+        libd = nodes["libd/1.0"]
+        assert libd["role"] == "missing"
+        assert libd["root_causes"] == [0]
+        cause = libd["causes"][0]
+        assert cause["change"] == "version"
+        assert cause["expected"] == "liba/1.1.Z"
+        assert cause["existing"] == "liba/1.0.Z"
+        required_by = cause["resolution"]["required_by"]
+        assert {r["ref"].split("#")[0] for r in required_by} == {"libb/1.0", "libd/1.0"}
+        assert all(r["requirement"] == "liba/[>=1.0 <2]" and r["version_range"]
+                   for r in required_by)
+
+    def test_transitive_option(self, client):
+        # libb exists with feature=True, but libc (shared, embedding libb) was only built
+        # against libb feature=False. libc is missing, but the root cause is libb option
+        c = client
+        c.run("graph explain app -o libb/*:feature=True --format=json")
+        analysis = json.loads(c.stdout)["analysis"]
+        nodes = self._by_ref(analysis)
+        assert [analysis["nodes"][i]["ref"].split("#")[0] for i in analysis["missing"]] == \
+               ["libc/1.0"]
+        libc = nodes["libc/1.0"]
+        cause = libc["causes"][0]
+        assert cause["change"] == "package_id"
+        assert cause["propagated"] is True
+        libb = nodes["libb/1.0"]
+        assert libb["role"] == "changed"
+        assert libb["binary"] == "Skip"
+        assert cause["upstream"] == cause["dependency_id"]
+        assert analysis["nodes"][cause["upstream"]] == libb
+        assert libb["previous_package_id"] == cause["existing"].split(":")[1]
+        assert libb["causes"] == [{"type": "options",
+                                   "expected": ["feature=True"],
+                                   "existing": ["feature=False"],
+                                   "message": "Binaries of libb/1.0 were built with different "
+                                              "options: expected feature=True, existing "
+                                              "feature=False"}]
+        assert len(analysis["root_causes"]) == 1
+        root = analysis["root_causes"][0]
+        assert root["ref"].startswith("libb/1.0")
+        assert root["type"] == "options"
+        assert [analysis["nodes"][i]["ref"].split("#")[0] for i in root["affects"]] == \
+               ["libc/1.0"]
+        assert "--build=missing:libc/1.0" in root["hints"][-1]
+        assert libc["root_causes"] == [0]
+
+    def test_text(self, client):
+        c = client
+        c.run("create liba --version=1.1")
+        c.run("graph explain app -o libb/*:feature=True")
+        out = c.stdout[c.stdout.index("Root causes of the missing binaries"):]
+        lines = [line.rstrip() for line in out.splitlines()]
+        assert lines[1] == "  liba/1.1: version changed"
+        assert lines[2] == "    liba/1.1 is now resolved in the graph, but the existing binaries " \
+                           "of libc/1.0, libb/1.0, libd/1.0 were built with liba/1.0, liba/1.0.Z"
+        assert lines[3] == "    Affects: libc/1.0, libd/1.0"
+        assert lines[4].startswith("    - The version range 'liba/[>=1.0 <2]' required by "
+                                   "libb/1.0, libd/1.0 resolved to liba/1.1.")
+        assert lines[5] == "    - Build the affected binaries from source: " \
+                           "--build=missing:libc/1.0 --build=missing:libd/1.0"
+        assert lines[6] == "  libb/1.0: options"
+        assert lines[8] == "    Affects: libc/1.0"
+
+    def test_html(self, client):
+        c = client
+        c.run("create liba --version=1.1")
+        c.run("graph explain app --format=html")
+        assert "<title>conan graph explain</title>" in c.stdout
+        assert '"change": "version"' in c.stdout
+        assert "libd/1.0" in c.stdout
+
+
+def test_explain_analysis_no_binaries_invalid():
+    c = TestClient()
+    c.save({"liba/conanfile.py": GenConanfile("liba", "1.0"),
+            "libb/conanfile.py": GenConanfile("libb", "1.0").with_settings("os")
+           .with_class_attribute("def validate(self):\n"
+                                 "        if self.settings.os == 'Windows':\n"
+                                 "            raise ConanInvalidConfiguration('No Windows')")
+           .with_import("from conan.errors import ConanInvalidConfiguration"),
+            "app/conanfile.py": GenConanfile("app", "1.0").with_requires("liba/1.0",
+                                                                         "libb/1.0")})
+    c.run("export liba")
+    c.run("export libb")
+    c.run("graph explain app -s os=Windows --format=json")
+    analysis = json.loads(c.stdout)["analysis"]
+    causes = {e["ref"].split("#")[0]: e["causes"] for e in analysis["nodes"].values()}
+    assert causes["liba/1.0"][0]["type"] == "no_binaries"
+    assert causes["libb/1.0"] == [{"type": "invalid",
+                                   "message": "The configuration of libb/1.0 is invalid: "
+                                              "No Windows"}]
+    roots = {r["ref"].split("#")[0]: r for r in analysis["root_causes"]}
+    assert roots["liba/1.0"]["hints"] == ["Build the affected binaries from source: "
+                                          "--build=missing:liba/1.0"]
+    assert roots["libb/1.0"]["type"] == "invalid"
