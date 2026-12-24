@@ -37,8 +37,14 @@ class SourcesCachingDownloader:
         if download_cache_folder and not os.path.isabs(download_cache_folder):
             raise ConanException("core.sources:download_cache must be an absolute path")
         source_origins = source_origins or ["origin"]
+        if not sha256:
+            first_url = urls[0] if isinstance(urls, (list, tuple)) and urls else urls
+            is_local_file = isinstance(first_url, str) and first_url.startswith("file:///")
+            if not is_local_file:
+                self._output.warning("download() without sha256 checksum, the downloaded file "
+                                     "cannot be verified", warn_tag="risk_sha256")
         if download_cache_folder and not sha256:
-            self._output.warning("Cannot cache download() without sha256 checksum")
+            self._output.info("Cannot cache download() without sha256 checksum")
             download_cache_folder = None  # Cannot cache
             source_origins = ["origin"]
         if None in source_origins:
