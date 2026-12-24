@@ -8,8 +8,17 @@ from conan.internal.errors import conanfile_exception_formatter
 from conan.errors import ConanException
 from conan.internal.model.manifest import FileTreeManifest
 from conan.api.model import RecipeReference
-from conan.internal.paths import DATA_YML
+from conan.internal.paths import DATA_YML, CONAN_METADATA_SUBFOLDER
 from conan.internal.util.files import is_dirty, rmdir, set_dirty, mkdir, clean_dirty, chdir
+
+
+def _export_conan_metadata(conanfile_path, recipe_metadata, output):
+    src = os.path.join(os.path.dirname(conanfile_path), "metadata", CONAN_METADATA_SUBFOLDER)
+    if not os.path.isdir(src):
+        return
+    shutil.copytree(src, os.path.join(recipe_metadata, CONAN_METADATA_SUBFOLDER),
+                    dirs_exist_ok=True)
+    output.info(f"Exported 'metadata/{CONAN_METADATA_SUBFOLDER}' folder to the recipe metadata")
 
 
 def cmd_export(loader, cache, hook_manager, global_conf, conanfile_path,
@@ -95,6 +104,8 @@ def cmd_export(loader, cache, hook_manager, global_conf, conanfile_path,
     ref.revision = revision
     recipe_layout.reference = ref
     cache.assign_rrev(recipe_layout)
+    # After assign_rrev(): the temporary folder is discarded if the revision already exists
+    _export_conan_metadata(conanfile_path, recipe_layout.metadata(), scoped_output)
     scoped_output.info('Exported to cache folder: %s' % recipe_layout.export())
 
     # TODO: cache2.0: check this part

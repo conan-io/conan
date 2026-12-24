@@ -138,7 +138,7 @@ def audit_list(conan_api: ConanAPI, parser, subparser, *args):
         if sbom.get("bomFormat") != "CycloneDX":
             raise ConanException(f"Unsupported SBOM format, only CycloneDX is supported.")
         purls = [component["purl"] for component in sbom["components"]]
-        references = [purl.split("pkg:conan/")[1].replace("@", "/") for purl in purls]
+        references = [purl.rsplit("/", 1)[-1].replace("@", "/") for purl in purls]
     elif args.lockfile:
         lock_file = make_abs_path(args.lockfile)
         lockfile = conan_api.lockfile.get_lockfile(lock_file).serialize()

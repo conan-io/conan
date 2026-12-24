@@ -328,6 +328,18 @@ def test_conan_audit_private():
         assert "An error occurred while connecting to the 'myprivate' provider" in tc.out
 
 
+def test_conan_audit_sbom_generic_purl():
+    sbom = {"bomFormat": "CycloneDX", "components": [{"purl": "pkg:generic/stb@2.0"}]}
+    tc = TestClient()
+    tc.save({"sbom.cdx.json": json.dumps(sbom)})
+    tc.run("audit provider auth conancenter --token=valid_token")
+
+    with proxy_response(200, {"data": {"query": {"vulnerabilities": {"totalCount": 0, "edges": []}}},
+                              "error": None}):
+        tc.run("audit list --sbom=sbom.cdx.json")
+        assert "stb/2.0" in tc.out
+
+
 @pytest.mark.skipif(sys.version_info < (3, 10),
                     reason="Strict Base64 validation introduced in Python 3.10")
 def test_conan_audit_corrupted_token():
