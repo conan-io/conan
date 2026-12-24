@@ -26,6 +26,63 @@ def test_download_with_sources():
     assert "C++code" == load(os.path.join(source, "otherfile.cpp"))
 
 
+def test_download_no_source():
+    # https://github.com/conan-io/conan/issues/20664
+    client = TestClient(default_server_user=True)
+    client.save({"conanfile.py": GenConanfile("pkg", "0.1").with_exports_sources("*"),
+                 "file.h": "myfile.h"})
+    client.run("create . --user=lasote --channel=stable")
+    client.run("upload pkg/0.1@lasote/stable -r default")
+    client.run("remove pkg/0.1@lasote/stable -c")
+
+    ref = RecipeReference.loads("pkg/0.1@lasote/stable")
+    client.run("download pkg/0.1@lasote/stable -r default --only-recipe --no-source")
+    assert "Downloading recipe 'pkg/0.1@lasote/stable" in client.out
+    assert "sources" not in client.out
+    layout = client.get_latest_ref_layout(ref)
+    assert os.path.exists(layout.conanfile())
+    assert not os.path.exists(layout.export_sources())
+
+    # The sources are still retrieved on demand, when they are necessary to build
+    client.run("install --requires=pkg/0.1@lasote/stable --build=pkg/0.1@lasote/stable -r default")
+    assert "pkg/0.1@lasote/stable: Sources downloaded from 'default'" in client.out
+    assert "myfile.h" == load(os.path.join(layout.export_sources(), "file.h"))
+
+    # Also with package lists, and the binary packages are downloaded too
+    client.run("remove pkg/0.1@lasote/stable -c")
+    client.run("list pkg/0.1@lasote/stable#*:*#* -r=default --format=json", redirect_stdout="pkgs.json")
+    client.run("download --list=pkgs.json -r default --no-source")
+    assert "sources" not in client.out
+    assert "Downloading package 'pkg/0.1@lasote/stable" in client.out
+    assert not os.path.exists(client.get_latest_ref_layout(ref).export_sources())
+
+
+def test_download_sources_after_no_source():
+    # https://github.com/conan-io/conan/issues/20664
+    client = TestClient(default_server_user=True)
+    client.save({"conanfile.py": GenConanfile("pkg", "0.1").with_exports_sources("*"),
+                 "file.h": "myfile.h"})
+    client.run("create . --user=lasote --channel=stable")
+    client.run("upload pkg/0.1@lasote/stable -r default")
+    client.run("remove pkg/0.1@lasote/stable -c")
+
+    ref = RecipeReference.loads("pkg/0.1@lasote/stable")
+    client.run("download pkg/0.1@lasote/stable -r default --only-recipe --no-source")
+    layout = client.get_latest_ref_layout(ref)
+    assert not os.path.exists(layout.export_sources())
+
+    # A download without --no-source completes the recipe already in the cache
+    client.run("download pkg/0.1@lasote/stable -r default --only-recipe")
+    assert "Skip recipe pkg/0.1@lasote/stable" in client.out
+    assert "Downloading 'pkg/0.1@lasote/stable' sources" in client.out
+    assert "myfile.h" == load(os.path.join(layout.export_sources(), "file.h"))
+
+    # And the sources are not downloaded again
+    client.run("download pkg/0.1@lasote/stable -r default --only-recipe")
+    assert "Skip recipe pkg/0.1@lasote/stable" in client.out
+    assert "sources" not in client.out
+
+
 def test_no_user_channel():
     # https://github.com/conan-io/conan/issues/6009
     client = TestClient(default_server_user=True)
