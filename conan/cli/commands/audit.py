@@ -144,7 +144,7 @@ def audit_list(conan_api: ConanAPI, parser, subparser, *args):
         lockfile = conan_api.lockfile.get_lockfile(lock_file).serialize()
         references = list(dict.fromkeys(
             str(RecipeReference.loads(ref[0] if isinstance(ref, tuple) else ref))
-            for key in ("requires", "build_requires", "python_requires", "config_requires")
+            for key in ("requires", "build_requires")
             for ref in lockfile.get(key, ())
         ))
     else:
