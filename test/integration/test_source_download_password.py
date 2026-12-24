@@ -10,6 +10,8 @@ import bottle
 import pytest
 
 from conan.internal.api.uploader import compress_files
+from conan.internal.model.conf import ConfDefinition
+from conan.internal.rest.conan_requester import ConanRequester
 from conan.test.assets.genconanfile import GenConanfile
 from conan.test.utils.file_server import TestFileServer
 from conan.test.utils.test_files import temp_folder
@@ -121,6 +123,48 @@ def test_source_credentials_not_leaked_to_other_mirrors():
                         ("/mirror2/myfile.txt", None, "value")]
     # The recipe headers are not modified either
     assert "Headers: {'X-Custom': 'value'}" in c.out
+
+
+def test_source_credentials_only_for_exact_origin():
+    # Raw string prefix matching sent the credentials to lookalike hosts and to the real host in
+    # URLs with userinfo
+    cache_folder = temp_folder()
+    content = {"credentials": [{"url": "https://repo.example.com", "token": "roottoken"},
+                               {"url": "https://other.example.com/org/", "token": "orgtoken"},
+                               {"url": "http://plain.example.com", "token": "plaintoken"},
+                               {"url": "https://partial.example.com/org/repo-",
+                                "token": "partialtoken"},
+                               {"url": "partial", "token": "legacytoken"}]}
+    save(os.path.join(cache_folder, "source_credentials.json"), json.dumps(content))
+
+    mock_http_requester = mock.MagicMock()
+    with mock.patch("conan.internal.rest.conan_requester.requests", mock_http_requester):
+        requester = ConanRequester(ConfDefinition(), cache_folder)
+
+        def auth(url):
+            requester.get(url=url, source_credentials=True)
+            return requester._http_requester.get.call_args[1]["headers"].get("Authorization")
+
+        assert auth("https://repo.example.com") == "Bearer roottoken"
+        assert auth("https://repo.example.com/") == "Bearer roottoken"
+        assert auth("https://repo.example.com/path/file.tgz") == "Bearer roottoken"
+        assert auth("https://repo.example.com:8443/path/file.tgz") == "Bearer roottoken"
+        assert auth("https://other.example.com/org/file.tgz") == "Bearer orgtoken"
+        assert auth("http://plain.example.com/file.tgz") == "Bearer plaintoken"
+        # path prefixes are not required to end at a path segment, as always
+        assert auth("https://partial.example.com/org/repo-1/file.tgz") == "Bearer partialtoken"
+        assert auth("partial/file.tgz") == "Bearer legacytoken"
+
+        assert auth("https://repo.example.com.attacker.test/file.tgz") is None
+        assert auth("https://repo.example.com@attacker.test/file.tgz") is None
+        assert auth("https://repo.example.com:pwd@attacker.test/file.tgz") is None
+        assert auth("https://attacker.test/https://repo.example.com/file.tgz") is None
+        assert auth("https://repo.example.com:8443@attacker.test/file.tgz") is None
+        assert auth("https://repo.example.com:invalid/file.tgz") is None
+        assert auth("http://repo.example.com/file.tgz") is None
+        assert auth("https://plain.example.com/file.tgz") is None
+        assert auth("https://other.example.com/other/org/file.tgz") is None
+        assert auth("https://partial.example.com/org/other/file.tgz") is None
 
 
 @pytest.mark.skipif(sys.version_info.minor < 12 or platform.system() == "Windows",
