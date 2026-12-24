@@ -167,17 +167,20 @@ class VCVars:
 
         from conan.tools.env.environment import generate_ps1
         if generate_ps1(conanfile):
-            content_ps1 = textwrap.dedent(rf"""
-            if (-not $env:VSCMD_ARG_VCVARS_VER){{
+            content_ps1 = textwrap.dedent(r"""
+            if (-not $env:VSCMD_ARG_VCVARS_VER){
                 Push-Location "$PSScriptRoot"
-                cmd /c "conanvcvars.bat&set" |
-                foreach {{
-                  if ($_ -match "=") {{
-                    $v = $_.split("=", 2); set-item -force -path "ENV:\$($v[0])"  -value "$($v[1])"
-                  }}
-                }}
+                $ps = (Get-Process -Id $PID).Path
+                $env:CONAN_VCVARS_DUMP = '$f = { param($s) if ($s -match "[^\x00-\x7F]") { ,@([uri]::EscapeDataString($s)) } else { $s } }; Get-ChildItem env: | foreach { @{n=&$f $_.Name;v=&$f $_.Value} } | ConvertTo-Json -Compress'
+                $json = cmd /c "conanvcvars.bat >nul & `"$ps`" -NoProfile -Command iex `$env:CONAN_VCVARS_DUMP"
+                ($json | ConvertFrom-Json) | foreach {
+                    $n = if ($_.n -is [array]) { [uri]::UnescapeDataString($_.n[0]) } else { $_.n }
+                    $v = if ($_.v -is [array]) { [uri]::UnescapeDataString($_.v[0]) } else { $_.v }
+                    Set-Item -Force -LiteralPath "ENV:$n" -Value $v
+                }
+                Remove-Item env:CONAN_VCVARS_DUMP
                 Pop-Location
-                write-host conanvcvars.ps1: Activated environment}}
+                write-host conanvcvars.ps1: Activated environment}
             """).strip()
             conan_vcvars_ps1 = f"{CONAN_VCVARS}.ps1"
             create_env_script(conanfile, content_ps1, conan_vcvars_ps1, scope)
