@@ -634,6 +634,7 @@ def test_cmake_toolchain_vars_when_option_declared():
 
 
 @pytest.mark.tool("cmake")
+@pytest.mark.tool("ninja")
 def test_find_program_for_tool_requires():
     """Test that the same reference can be both a tool_requires and a regular requires,
     and that find_program (executables) and find_package (libraries) find the correct ones
@@ -730,7 +731,7 @@ def test_find_program_for_tool_requires():
     client.run("install conanfile_consumer.py -g CMakeToolchain -g CMakeDeps -pr:b build_profile -pr:h host_profile")
 
     with client.chdir("build"):
-        client.run_command("cmake .. -DCMAKE_TOOLCHAIN_FILE=Release/generators/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release")
+        client.run_command("cmake .. -DCMAKE_TOOLCHAIN_FILE=Release/generators/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release -G Ninja")
         # Verify binary executable is found from build context package,
         # and library comes from host context package
         assert f"{build_context_package_folder}/bin/foobin" in client.out
