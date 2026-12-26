@@ -232,8 +232,8 @@ def test_make_with_public_deps_and_component_requires():
            "\tlib \\\n" \
            "\tother\n" in makefile_content
     assert 'CONAN_REQUIRES_SECOND = \\\n' \
-           '\t$(CONAN_REQUIRES_SECOND_MYCOMPONENT) \\\n' \
-           '\t$(CONAN_REQUIRES_SECOND_MYFIRSTCOMP)\n' in makefile_content
+           '\t$(CONAN_REQUIRES_SECOND_MYFIRSTCOMP) \\\n' \
+           '\t$(CONAN_REQUIRES_SECOND_MYCOMPONENT)\n' in makefile_content
     assert 'SYSROOT' not in makefile_content
     assert 'CONAN_REQUIRES_SECOND_MYFIRSTCOMP = mycomponent\n' in makefile_content
     assert 'CONAN_LIBS_LIB = $(CONAN_LIBS_LIB_CMP1)\n' in makefile_content
@@ -301,7 +301,7 @@ def test_make_with_public_deps_and_component_requires_second():
     assert 'CONAN_REQUIRES_OTHER = $(CONAN_REQUIRES_OTHER_CMP3)\n' in make_content
     assert 'CONAN_REQUIRES_OTHER_CMP3 = cmp1\n' in make_content
     assert 'CONAN_COMPONENTS_OTHER = \\\n\tcmp1 \\\n\tcmp2 \\\n\tcmp3\n' in make_content
-    assert 'CONAN_LIBS_OTHER = \\\n\t$(CONAN_LIBS_OTHER_CMP1) \\\n\t$(CONAN_LIBS_OTHER_CMP2)\n' in make_content
+    assert 'CONAN_LIBS_OTHER = \\\n\t$(CONAN_LIBS_OTHER_CMP2) \\\n\t$(CONAN_LIBS_OTHER_CMP1)\n' in make_content
     assert 'CONAN_LIBS_OTHER_CMP1 = $(CONAN_LIB_FLAG)other_cmp1\n' in make_content
     assert 'CONAN_LIBS_OTHER_CMP2 = $(CONAN_LIB_FLAG)other_cmp2\n' in make_content
     assert 'CONAN_LIBS = $(CONAN_LIBS_OTHER)\n' in make_content
@@ -456,3 +456,28 @@ def test_makefile_reference():
     client.run("install --requires=package/0.1.0@user/channel -pr:h default -pr:b default -g MakeDeps")
     makefile_content = client.load(CONAN_MAKEFILE_FILENAME)
     assert 'CONAN_REFERENCE_PACKAGE = package/0.1.0@user/channel\n' in makefile_content
+
+
+def test_makedeps_components_link_order():
+    """A component must be listed before the ones it requires, whatever the declaration order,
+    because static linkers resolve symbols from left to right"""
+    client = TestClient()
+    conanfile = textwrap.dedent("""
+        from conan import ConanFile
+
+        class Recipe(ConanFile):
+            def package_info(self):
+                self.cpp_info.components["mbedcrypto"].libs = ["mbedcrypto"]
+                self.cpp_info.components["mbedx509"].libs = ["mbedx509"]
+                self.cpp_info.components["mbedx509"].requires = ["mbedcrypto"]
+                self.cpp_info.components["libembedtls"].libs = ["mbedtls"]
+                self.cpp_info.components["libembedtls"].requires = ["mbedx509"]
+        """)
+    client.save({"conanfile.py": conanfile})
+    client.run("create . --name=mbedtls --version=1.0")
+    client.run("install --requires=mbedtls/1.0 -g MakeDeps -of=out")
+    content = client.load(f"out/{CONAN_MAKEFILE_FILENAME}")
+    assert 'CONAN_LIBS_MBEDTLS = \\\n' \
+           '\t$(CONAN_LIBS_MBEDTLS_LIBEMBEDTLS) \\\n' \
+           '\t$(CONAN_LIBS_MBEDTLS_MBEDX509) \\\n' \
+           '\t$(CONAN_LIBS_MBEDTLS_MBEDCRYPTO)\n' in content

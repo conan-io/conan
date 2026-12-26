@@ -568,11 +568,12 @@ class DepGenerator:
         """
         return self._info
 
-    def _get_dependency_dirs(self, root: str, dependency) -> dict:
+    def _get_dependency_dirs(self, root: str, dependency, components: list) -> dict:
         """
         List regular directories from cpp_info and format them to be used in the makefile
         :param root: Package root folder
         :param dependency: Dependency object
+        :param components: List of (name, component) in the order to be listed in the makefile
         :return: A dictionary with regular folder name and its formatted path
         """
         dirs = {}
@@ -580,7 +581,7 @@ class DepGenerator:
             cppinfo_value = getattr(dependency.cpp_info, var)
             if not cppinfo_value:  # The root value is not defined, there might be components
                 cppinfo_value = [f"$(CONAN_{var.replace('dirs', '_dirs').upper()}_{_makefy(dependency.ref.name)}_{_makefy(name)})"
-                                 for name, obj in dependency.cpp_info.components.items() if getattr(obj, var.lower())]
+                                 for name, obj in components if getattr(obj, var.lower())]
                 prefix = ""
             formatted_dirs = _get_formatted_dirs(cppinfo_value, root, _makefy(dependency.ref.name))
             if formatted_dirs:
@@ -589,17 +590,18 @@ class DepGenerator:
                 dirs[var] = [_conan_prefix_flag(prefix) + it for it in formatted_dirs]
         return dirs
 
-    def _get_dependency_flags(self, dependency) -> dict:
+    def _get_dependency_flags(self, dependency, components: list) -> dict:
         """
         List common variables from cpp_info and format them to be used in the makefile
         :param dependency: Dependency object
+        :param components: List of (name, component) in the order to be listed in the makefile
         """
         flags = {}
         for var, prefix_var in _common_cppinfo_variables().items():
             cppinfo_value = getattr(dependency.cpp_info, var)
             # Use component cpp_info info when does not provide any value
             if not cppinfo_value:
-                cppinfo_value = [f"$(CONAN_{var.upper()}_{_makefy(dependency.ref.name)}_{_makefy(name)})" for name, obj in dependency.cpp_info.components.items() if getattr(obj, var.lower())]
+                cppinfo_value = [f"$(CONAN_{var.upper()}_{_makefy(dependency.ref.name)}_{_makefy(name)})" for name, obj in components if getattr(obj, var.lower())]
                 # avoid repeating same prefix twice
                 prefix_var = ""
             if "flags" in var:
@@ -633,12 +635,16 @@ class DepGenerator:
         """
         root = self._get_root_folder()
         sysroot = self._get_sysroot(root)
-        dirs = self._get_dependency_dirs(root, self._dep)
-        flags = self._get_dependency_flags(self._dep)
+        sorted_components = self._dep.cpp_info.get_sorted_components()
+        # Static linkers resolve symbols from left to right, so a component must be listed
+        # before the ones it requires
+        link_order = list(reversed(sorted_components.items()))
+        dirs = self._get_dependency_dirs(root, self._dep, link_order)
+        flags = self._get_dependency_flags(self._dep, link_order)
         dep_content_gen = DepContentGenerator(self._dep, self._req, root, sysroot, dirs, flags, self._output)
         content = dep_content_gen.content()
 
-        for comp_name, comp in self._dep.cpp_info.get_sorted_components().items():
+        for comp_name, comp in sorted_components.items():
             component_gen = DepComponentGenerator(self._dep, self._info, comp_name, comp, root, self._output)
             content += component_gen.generate()
 
