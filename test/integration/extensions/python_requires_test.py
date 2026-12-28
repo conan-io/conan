@@ -1448,5 +1448,41 @@ def test_python_requires_same_ref_with_and_without_revision():
                 self.output.info("VALUE: " + self.python_requires["pyreq"].module.VALUE)
         """)
     c.save({"conanfile.py": consumer}, clean_first=True)
-    c.run("install .")
-    assert "VALUE: r1" in c.out
+    c.run("install .", assert_error=True)
+    assert "The python_require 'pyreq' already exists" in c.out
+
+
+def test_python_requires_pinned_and_latest_revision():
+    c = TestClient()
+    pyreq = textwrap.dedent("""
+        from conan import ConanFile
+        VALUE = "{}"
+        class Pkg(ConanFile):
+            name = "pyreq"
+            version = "1.0"
+            package_type = "python-require"
+        """)
+    c.save({"conanfile.py": pyreq.format("r1")})
+    c.run("export .")
+    rrev1 = c.exported_recipe_revision()
+    c.save({"conanfile.py": pyreq.format("r2")})
+    c.run("export .")
+    consumer = textwrap.dedent("""
+        from conan import ConanFile
+        class Pkg(ConanFile):
+            name = "{}"
+            version = "1.0"
+            python_requires = "{}"
+            def build(self):
+                self.output.info("VALUE: " + self.python_requires["pyreq"].module.VALUE)
+        """)
+    c.save({"liba/conanfile.py": consumer.format("liba", f"pyreq/1.0#{rrev1}"),
+            "libb/conanfile.py": consumer.format("libb", "pyreq/1.0"),
+            "app/conanfile.py": GenConanfile().with_requires("libb/1.0", "liba/1.0")})
+    c.run("export liba")
+    c.run("export libb")
+    c.run("install app --build=missing")
+    liba_build = c.out.split("Build step for liba/1.0")[1].split("Package step")[0]
+    libb_build = c.out.split("Build step for libb/1.0")[1].split("Package step")[0]
+    assert "VALUE: r1" in liba_build
+    assert "VALUE: r2" in libb_build
