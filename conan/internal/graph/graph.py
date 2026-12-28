@@ -321,6 +321,9 @@ class Overrides:
     def __repr__(self):
         return repr(self.serialize())
 
+    def __eq__(self, other):
+        return self._overrides == other._overrides
+
     @staticmethod
     def create(nodes):
         overrides = {}
