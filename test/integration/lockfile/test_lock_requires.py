@@ -787,3 +787,13 @@ def test_lock_error():
     c.run(f"install --requires={ref} {settings} --build={ref} "
           "--lockfile=recipes/consumer/conan.lock ")
 
+
+@pytest.mark.parametrize("command, error", [
+    ("merge", "No lockfiles to merge, specify them with --lockfile"),
+    ("remove --requires=pkg/*", "No lockfile specified and default conan.lock not found"),
+    ("update --requires=pkg/1.0", "No lockfile specified and default conan.lock not found")])
+def test_lock_commands_without_lockfile(command, error):
+    c = TestClient()
+    c.run(f"lock {command}", assert_error=True)
+    assert f"ERROR: {error}" in c.out
+    assert "Traceback" not in c.out
