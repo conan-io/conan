@@ -121,12 +121,14 @@ class XcodeDeps:
         for generator_file, content in generator_files.items():
             save(generator_file, content)
 
-    def _conf_xconfig_file(self, require, pkg_name, comp_name, package_folder, transitive_cpp_infos):
+    def _conf_xconfig_file(self, pkg_name, comp_name, package_folder, transitive_cpp_infos):
         """
         content for conan_poco_x86_release.xcconfig, containing the activation
         """
-        def _merged_vars(name):
-            merged = [var for cpp_info in transitive_cpp_infos for var in getattr(cpp_info, name)]
+        def _merged_vars(name, *traits):
+            merged = [var for require, cpp_info in transitive_cpp_infos
+                      if any(getattr(require, trait) for trait in traits)
+                      for var in getattr(cpp_info, name)]
             return list(dict.fromkeys(merged).keys())
 
         # TODO: Investigate if paths can be made relative to "root" folder
@@ -134,36 +136,19 @@ class XcodeDeps:
             'pkg_name': pkg_name,
             'comp_name': comp_name,
             'root': package_folder,
-            'include_dirs': " ".join('"{}"'.format(p) for p in _merged_vars("includedirs")),
-            'lib_dirs': " ".join('"{}"'.format(p) for p in _merged_vars("libdirs")),
-            'libs': " ".join("-l{}".format(lib) for lib in _merged_vars("libs")),
-            'system_libs': " ".join("-l{}".format(sys_lib) for sys_lib in _merged_vars("system_libs")),
-            'frameworkdirs': " ".join('"{}"'.format(p) for p in _merged_vars("frameworkdirs")),
-            'frameworks': " ".join("-framework {}".format(framework) for framework in _merged_vars("frameworks")),
-            'definitions': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("defines")),
-            'c_compiler_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("cflags")),
-            'cxx_compiler_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("cxxflags")),
-            'linker_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("sharedlinkflags")),
-            'exe_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("exelinkflags")),
+            'include_dirs': " ".join('"{}"'.format(p) for p in _merged_vars("includedirs", "headers")),
+            'lib_dirs': " ".join('"{}"'.format(p) for p in _merged_vars("libdirs", "libs")),
+            'libs': " ".join("-l{}".format(lib) for lib in _merged_vars("libs", "libs")),
+            'system_libs': " ".join("-l{}".format(sys_lib) for sys_lib in _merged_vars("system_libs", "headers", "libs")),
+            'frameworkdirs': " ".join('"{}"'.format(p) for p in _merged_vars("frameworkdirs", "headers", "libs")),
+            'frameworks': " ".join("-framework {}".format(framework) for framework in _merged_vars("frameworks", "headers", "libs")),
+            'definitions': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("defines", "headers")),
+            'c_compiler_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("cflags", "headers", "libs")),
+            'cxx_compiler_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("cxxflags", "headers", "libs")),
+            'linker_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("sharedlinkflags", "headers", "libs")),
+            'exe_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("exelinkflags", "headers", "libs")),
             'condition': _xcconfig_conditional(self._conanfile.settings, self.configuration)
         }
-
-        if not require.headers:
-            fields["include_dirs"] = ""
-
-        if not require.libs:
-            fields["lib_dirs"] = ""
-            fields["libs"] = ""
-            fields["system_libs"] = ""
-            fields["frameworkdirs"] = ""
-            fields["frameworks"] = ""
-
-        if not require.libs and not require.headers:
-            fields["definitions"] = ""
-            fields["c_compiler_flags"] = ""
-            fields["cxx_compiler_flags"] = ""
-            fields["linker_flags"] = ""
-            fields["exe_flags"] = ""
 
         template = compiled_template(self._conf_xconfig, trim_blocks=False, lstrip_blocks=False)
         content_multi = template.render(**fields)
@@ -225,13 +210,13 @@ class XcodeDeps:
                                                GLOBAL_XCCONFIG_TEMPLATE,
                                                [self.general_name])
 
-    def _get_content_for_component(self, require, pkg_name, component_name, package_folder, transitive_cpp_infos):
+    def _get_content_for_component(self, pkg_name, component_name, package_folder, transitive_cpp_infos):
         result = {}
 
         conf_name = _xcconfig_settings_filename(self._conanfile.settings, self.configuration)
 
         props_name = "conan_{}_{}{}.xcconfig".format(pkg_name, component_name, conf_name)
-        result[props_name] = self._conf_xconfig_file(require, pkg_name, component_name, package_folder, transitive_cpp_infos)
+        result[props_name] = self._conf_xconfig_file(pkg_name, component_name, package_folder, transitive_cpp_infos)
 
         # The entry point for each package
         file_dep_name = "conan_{}_{}.xcconfig".format(pkg_name, component_name)
@@ -241,14 +226,15 @@ class XcodeDeps:
         return result
 
     @staticmethod
-    def _collect_all_transitive(cpp_info, pkg_dep, all_deps, collected, visited=None):
+    def _collect_all_transitive(cpp_info, require, pkg_dep, all_deps, collected, visited=None):
         """Recursively collect all transitive CppInfo objects (internal and external)
         into a flat list.
 
         :param cpp_info: current CppInfo being processed (root or component)
+        :param require: consumer requirement to pkg_dep
         :param pkg_dep: dependency object owning the cpp_info
-        :param all_deps: dict {ref.name: dep} of all available host/test deps
-        :param collected: output list accumulating the CppInfo objects
+        :param all_deps: dict {ref.name: (require, dep)} of all available host/test deps
+        :param collected: output list accumulating the (require, CppInfo) pairs
         :param visited: set of id(cpp_info) already processed (created automatically)
         """
         if visited is None:
@@ -258,14 +244,14 @@ class XcodeDeps:
         if key in visited:
             return
         visited.add(key)
-        collected.append(cpp_info)
+        collected.append((require, cpp_info))
 
         if cpp_info.requires:
             for req in cpp_info.requires:
                 if "::" not in req:
                     # Internal component from the same package
                     XcodeDeps._collect_all_transitive(
-                        pkg_dep.cpp_info.components.get(req), pkg_dep,
+                        pkg_dep.cpp_info.components.get(req), require, pkg_dep,
                         all_deps, collected, visited)
                 else:
                     XcodeDeps._resolve_external(req, all_deps, collected, visited)
@@ -279,23 +265,23 @@ class XcodeDeps:
         """Resolve and follow an external requirement (pkg::comp)."""
 
         ext_pkg, ext_comp = req.split("::", 1)
-        ext_dep = all_deps.get(ext_pkg)
-        if ext_dep is None:  # skipped or not visible dependency
+        if ext_pkg not in all_deps:  # skipped or not visible dependency
             return
+        require, ext_dep = all_deps[ext_pkg]
 
         if not ext_dep.cpp_info.has_components:
             # Package without components: use root cpp_info directly
-            XcodeDeps._collect_all_transitive(ext_dep.cpp_info, ext_dep, all_deps,
+            XcodeDeps._collect_all_transitive(ext_dep.cpp_info, require, ext_dep, all_deps,
                                               collected, visited)
         elif ext_pkg == ext_comp:
             # Dependency on the whole package (pkg::pkg): collect all its components
             for comp in ext_dep.cpp_info.get_sorted_components().values():
-                XcodeDeps._collect_all_transitive(comp, ext_dep, all_deps,
+                XcodeDeps._collect_all_transitive(comp, require, ext_dep, all_deps,
                                                   collected, visited)
         else:
             # Dependency on a specific component (pkg::comp)
             XcodeDeps._collect_all_transitive(
-                ext_dep.cpp_info.components.get(ext_comp), ext_dep,
+                ext_dep.cpp_info.components.get(ext_comp), require, ext_dep,
                 all_deps, collected, visited)
 
     def _content(self):
@@ -306,8 +292,8 @@ class XcodeDeps:
         # All components are included in the conan_pkgname.xcconfig file
         host_req = self._conanfile.dependencies.host
         test_req = self._conanfile.dependencies.test
-        all_deps = {dep.ref.name: dep
-                    for _, dep in list(host_req.items()) + list(test_req.items())}
+        all_deps = {dep.ref.name: (req, dep)
+                    for req, dep in list(host_req.items()) + list(test_req.items())}
 
         direct_deps = self._conanfile.dependencies.filter({"direct": True,
                                                            "build": False,
@@ -324,23 +310,22 @@ class XcodeDeps:
                     comp_name = _format_name(comp_name)
 
                     transitive_cpp_infos = []
-                    self._collect_all_transitive(comp_cpp_info, dep, all_deps,
+                    self._collect_all_transitive(comp_cpp_info, require, dep, all_deps,
                                                  transitive_cpp_infos)
 
                     # In case dep is editable and package_folder=None
                     pkg_folder = dep.package_folder or dep.recipe_folder
-                    component_content = self._get_content_for_component(require, dep_name, comp_name,
-                                                                        pkg_folder,
+                    component_content = self._get_content_for_component(dep_name, comp_name, pkg_folder,
                                                                         transitive_cpp_infos)
                     include_components_names.append((dep_name, comp_name))
                     result.update(component_content)
             else:
                 transitive_cpp_infos = []
-                self._collect_all_transitive(dep.cpp_info, dep, all_deps,
+                self._collect_all_transitive(dep.cpp_info, require, dep, all_deps,
                                              transitive_cpp_infos)
                 # In case dep is editable and package_folder=None
                 pkg_folder = dep.package_folder or dep.recipe_folder
-                root_content = self._get_content_for_component(require, dep_name, dep_name, pkg_folder,
+                root_content = self._get_content_for_component(dep_name, dep_name, pkg_folder,
                                                                transitive_cpp_infos)
                 include_components_names.append((dep_name, dep_name))
                 result.update(root_content)
