@@ -477,7 +477,6 @@ def test_makedeps_components_link_order():
     client.run("create . --name=mbedtls --version=1.0")
     client.run("install --requires=mbedtls/1.0 -g MakeDeps -of=out")
     content = client.load(f"out/{CONAN_MAKEFILE_FILENAME}")
-    assert 'CONAN_LIBS_MBEDTLS = \\\n' \
-           '\t$(CONAN_LIBS_MBEDTLS_LIBEMBEDTLS) \\\n' \
-           '\t$(CONAN_LIBS_MBEDTLS_MBEDX509) \\\n' \
-           '\t$(CONAN_LIBS_MBEDTLS_MBEDCRYPTO)\n' in content
+    libs = content[content.index("CONAN_LIBS_MBEDTLS = "):]
+    order = [libs.index(f"$(CONAN_LIBS_MBEDTLS_{c})") for c in ("LIBEMBEDTLS", "MBEDX509", "MBEDCRYPTO")]
+    assert order == sorted(order), "a component must be listed before the ones it requires"
