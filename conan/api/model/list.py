@@ -73,18 +73,22 @@ class MultiPackagesList:
         the json format returned by a few commands
         like ``conan graph info`` or ``conan create/install.``
 
+        If neither ``graph_recipes`` nor ``graph_binaries`` are defined, all recipes and binaries
+        are returned. If only one of them is defined, nothing is selected for the other one, except
+        the recipes of the selected binaries. They only filter the ``"Local Cache"`` list,
+        not the lists of the remotes.
+
         :parameter str graphfile: Path to the graph file
         :parameter list[str] graph_recipes: List for kinds of recipes to return.
-            For example ``"cache"`` will return only recipes in the local cache,
-            ``"download"`` will return only recipes that have been downloaded,
+            For example ``"cache"`` will return only recipes that were already in the local cache,
+            ``"downloaded"`` will return only recipes that have been downloaded,
             and passing ``"*"`` will return all recipes.
         :parameter list[str] graph_binaries: List for kinds of binaries to return.
-            For example ``"cache"`` will return only binaries in the local cache,
+            For example ``"cache"`` will return only binaries that were already in the local cache,
             ``"download"`` will return only binaries that have been downloaded,
             ``"build"`` will return only binaries that are built,
-            ``"missing"`` will return only binaries that are missing,
-            ``"invalid"`` will return only binaries that are invalid,
             and passing ``"*"`` will return all binaries.
+            Missing, invalid and skipped binaries are never returned.
         :parameter str context: Context to filter the graph,
             can be ``"host"``, ``"build"``, ``"host-only"`` or ``"build-only"``
         """
