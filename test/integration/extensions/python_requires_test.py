@@ -1423,3 +1423,30 @@ def test_py_requires_override_method():
     tc.run("create myconanfile")
     tc.run("create .")
     assert "MyConanfileBase generate with value mycustomtoolchain" in tc.out
+
+
+def test_python_requires_same_ref_with_and_without_revision():
+    c = TestClient()
+    pyreq = textwrap.dedent("""
+        from conan import ConanFile
+        VALUE = "r1"
+        class Pkg(ConanFile):
+            name = "pyreq"
+            version = "1.0"
+            package_type = "python-require"
+        """)
+    c.save({"conanfile.py": pyreq})
+    c.run("export .")
+    rrev = c.exported_recipe_revision()
+    consumer = textwrap.dedent(f"""
+        from conan import ConanFile
+        class Pkg(ConanFile):
+            name = "pkg"
+            version = "1.0"
+            python_requires = "pyreq/1.0", "pyreq/1.0#{rrev}"
+            def generate(self):
+                self.output.info("VALUE: " + self.python_requires["pyreq"].module.VALUE)
+        """)
+    c.save({"conanfile.py": consumer}, clean_first=True)
+    c.run("install .")
+    assert "VALUE: r1" in c.out
