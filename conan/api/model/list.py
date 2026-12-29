@@ -143,7 +143,7 @@ class MultiPackagesList:
                     if pyrecipe == RECIPE_EDITABLE:
                         continue
                     pyref = RecipeReference.loads(pyref)
-                    if any(r == "*" or r == pyrecipe for r in recipes):
+                    if any(r == "*" or r == pyrecipe.lower() for r in recipes):
                         cache_list.add_ref(pyref)
                     pyremote = pyreq["remote"]
                     if pyremote:
