@@ -1,3 +1,4 @@
+import os
 import platform
 import re
 import textwrap
@@ -165,7 +166,8 @@ def test_autotoolsdeps_macos_rpath_by_package_type(package_type, use_shared_opti
 
 
 @pytest.mark.skipif(platform.system() not in ["Linux", "Darwin"], reason="Autotools")
-def test_autotoolsdeps_macos_rpath_shared_dep_with_components():
+@pytest.mark.parametrize("path_with_spaces", [True, False])
+def test_autotoolsdeps_macos_rpath_shared_dep_with_components(path_with_spaces):
     profile = textwrap.dedent("""
          [settings]
          build_type=Release
@@ -190,7 +192,7 @@ def test_autotoolsdeps_macos_rpath_shared_dep_with_components():
                 .with_require("pkg/1.0")
                 .with_generator("AutotoolsDeps"))
 
-    t = TestClient()
+    t = TestClient(path_with_spaces=path_with_spaces)
     t.save({"dep_pkg/conanfile.py": dep,
             "conanfile.py": consumer,
             "macos": profile})
@@ -198,5 +200,6 @@ def test_autotoolsdeps_macos_rpath_shared_dep_with_components():
     dp_pkg_package_path = t.created_layout().package()
     t.run("install --profile:host=macos")
     deps = t.load("conanautotoolsdeps.sh")
-    assert "nested" in deps
-    assert f'-Wl,-rpath,\\"{dp_pkg_package_path}' in deps
+    libdir = os.path.join(dp_pkg_package_path, "nested/lib")
+    expected = f'\\"{libdir}\\"' if path_with_spaces else libdir
+    assert f"-Wl,-rpath,{expected}" in deps
