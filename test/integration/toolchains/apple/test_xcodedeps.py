@@ -806,3 +806,43 @@ def test_xcodedeps_transitive_traits(components, liba_type, libb_type, traits, h
         assert (value in content) is libs
     for value in ("-bcflag", "-bcxxflag", "-blinkflag", "-lbsystem", "BFramework", "bframeworkdir"):
         assert (value in content) is (headers or libs)
+
+
+def test_xcodedeps_exelinkflags():
+    """ exelinkflags are only applied to executables, resolving the variable with MACH_O_TYPE """
+    c = TestClient()
+    dep = textwrap.dedent("""
+        from conan import ConanFile
+        class Pkg(ConanFile):
+            name = "dep"
+            version = "0.1"
+            def package_info(self):
+                self.cpp_info.components["exe"].exelinkflags = ["-exeflag", '-quoted="value"']
+                self.cpp_info.components["both"].sharedlinkflags = ["-common", "-shared"]
+                self.cpp_info.components["both"].exelinkflags = ["-common", "-exeflag"]
+                self.cpp_info.components["same"].sharedlinkflags = ["-common"]
+                self.cpp_info.components["same"].exelinkflags = ["-common"]
+                self.cpp_info.components["user"].requires = ["exe"]
+        """)
+    c.save({"conanfile.py": dep})
+    c.run("create .")
+    c.run("install --requires=dep/0.1 -g XcodeDeps -s os=Macos -s arch=armv8 -s build_type=Release")
+    condition = "[config=Release][arch=arm64][sdk=macosx*]"
+
+    def _lines(component):
+        return c.load(f"conan_dep_{component}_release_arm64.xcconfig").splitlines()
+
+    for name in ("exe", "user"):
+        content = _lines(name)
+        assert (f'EXELINKFLAGS_dep_{name}_mh_execute{condition} = '
+                r'"-exeflag" "-quoted=\"value\""') in content
+        ldflags = [line for line in content if line.startswith("OTHER_LDFLAGS")]
+        assert len(ldflags) == 1
+        assert ldflags[0].endswith(f" $(EXELINKFLAGS_dep_{name}_$(MACH_O_TYPE))")
+        assert "-exeflag" not in ldflags[0]
+
+    both = _lines("both")
+    assert f'EXELINKFLAGS_dep_both_mh_execute{condition} = "-exeflag"' in both
+    assert any(line.startswith("OTHER_LDFLAGS") and '"-common" "-shared"' in line for line in both)
+
+    assert "EXELINKFLAGS" not in "\n".join(_lines("same"))

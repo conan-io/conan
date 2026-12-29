@@ -70,7 +70,10 @@ class XcodeDeps:
 
         // Link options for {{pkg_name}}::{{comp_name}}
         LIBRARY_SEARCH_PATHS_{{pkg_name}}_{{comp_name}}{{condition}} = {{lib_dirs}}
-        OTHER_LDFLAGS_{{pkg_name}}_{{comp_name}}{{condition}} = {{linker_flags}} {{libs}} {{system_libs}} {{frameworks}}
+        {%- if exe_flags %}
+        EXELINKFLAGS_{{pkg_name}}_{{comp_name}}_mh_execute{{condition}} = {{exe_flags}}
+        {%- endif %}
+        OTHER_LDFLAGS_{{pkg_name}}_{{comp_name}}{{condition}} = {{linker_flags}} {{libs}} {{system_libs}} {{frameworks}}{% if exe_flags %} $(EXELINKFLAGS_{{pkg_name}}_{{comp_name}}_$(MACH_O_TYPE)){% endif %}
         """)
 
     _dep_xconfig = textwrap.dedent("""\
@@ -131,6 +134,10 @@ class XcodeDeps:
                       for var in getattr(cpp_info, name)]
             return list(dict.fromkeys(merged).keys())
 
+        sharedlinkflags = _merged_vars("sharedlinkflags", "headers", "libs")
+        exelinkflags = [flag for flag in _merged_vars("exelinkflags", "headers", "libs")
+                        if flag not in sharedlinkflags]
+
         # TODO: Investigate if paths can be made relative to "root" folder
         fields = {
             'pkg_name': pkg_name,
@@ -145,8 +152,8 @@ class XcodeDeps:
             'definitions': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("defines", "headers")),
             'c_compiler_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("cflags", "headers", "libs")),
             'cxx_compiler_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("cxxflags", "headers", "libs")),
-            'linker_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("sharedlinkflags", "headers", "libs")),
-            'exe_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in _merged_vars("exelinkflags", "headers", "libs")),
+            'linker_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in sharedlinkflags),
+            'exe_flags': " ".join('"{}"'.format(p.replace('"', '\\"')) for p in exelinkflags),
             'condition': _xcconfig_conditional(self._conanfile.settings, self.configuration)
         }
 

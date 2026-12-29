@@ -153,3 +153,67 @@ def test_xcodedeps_definitions_escape():
     client.run_command("./build/Release/app")
     assert 'USER_CONFIG="user_config.h"' in client.out
     assert 'OTHER="other.h"' in client.out
+
+
+@pytest.mark.skipif(platform.system() != "Darwin", reason="Only for MacOS")
+@pytest.mark.tool("xcodebuild")
+@pytest.mark.tool("xcodegen")
+def test_xcodedeps_exelinkflags():
+    """ -stack_size is an error for the linker when it is not linking a main executable, and
+    linking twice the same object file is a duplicated symbols error
+    """
+    client = TestClient(path_with_spaces=False)
+    dep = textwrap.dedent("""
+        import os
+        from conan import ConanFile
+        from conan.tools.files import copy
+
+        class Dep(ConanFile):
+            name = "dep"
+            version = "0.1"
+            settings = "os", "arch", "compiler", "build_type"
+            exports_sources = "dep.c"
+
+            def build(self):
+                self.run("clang -arch arm64 -c dep.c -o dep.o")
+
+            def package(self):
+                copy(self, "dep.o", self.build_folder, self.package_folder)
+
+            def package_info(self):
+                obj = os.path.join(self.package_folder, "dep.o")
+                self.cpp_info.sharedlinkflags = [obj]
+                self.cpp_info.exelinkflags = [obj, "-Wl,-stack_size,0x1000000"]
+        """)
+    client.save({"conanfile.py": dep, "dep.c": "int dep(void) { return 0; }"})
+    client.run("create . -s arch=armv8 -s build_type=Release")
+
+    project = textwrap.dedent("""
+        name: app
+        configFiles:
+          Release: conan_config.xcconfig
+        targets:
+          app:
+            type: tool
+            platform: macOS
+            sources: [main.c]
+          shared:
+            type: library.dynamic
+            platform: macOS
+            sources: [lib.c]
+          static:
+            type: library.static
+            platform: macOS
+            sources: [lib.c]
+        """)
+    client.save({"conanfile.txt": "[requires]\ndep/0.1\n",
+                 "main.c": "int dep(void);\nint main(void) { return dep(); }",
+                 "lib.c": "int dep(void);\nint lib(void) { return dep(); }",
+                 "project.yml": project}, clean_first=True)
+    client.run("install . -s arch=armv8 -s build_type=Release -g XcodeDeps")
+    client.run_command("xcodegen generate")
+    client.run_command("xcodebuild -project app.xcodeproj -alltargets -configuration Release "
+                       "-arch arm64")
+    assert "BUILD SUCCEEDED" in client.out
+    client.run_command("otool -l build/Release/app")
+    assert "stacksize 16777216" in client.out
