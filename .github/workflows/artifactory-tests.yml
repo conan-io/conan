@@ -19,6 +19,7 @@ concurrency:
 jobs:
   artifactory_tests:
     name: Artifactory ${{ matrix.artifactory-version }}
+    if: github.repository == 'conan-io/conan'
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
