@@ -561,9 +561,10 @@ class _CMakeContextGenerator:
                                  f"package_info(). Available components: {available_str}")
 
         @staticmethod
-        def _links_header_dep(pkg_type, dep):
-            return (dep.package_type is PackageType.HEADER and
-                    pkg_type not in (PackageType.SHARED, PackageType.APP))
+        def _links_header_dep(pkg_type, req, dep):
+            return dep.package_type is PackageType.HEADER and (
+                bool(req.transitive_headers)
+                or pkg_type not in (PackageType.SHARED, PackageType.APP))
 
         def _get_component_requires(self, info, components):
             result = {}
@@ -582,7 +583,7 @@ class _CMakeContextGenerator:
                     dep_target = self._ctx.get_cmake_target_name(d)
                     link_feature = self._ctx.get_property("cmake_link_feature", d)
                     result[dep_target] = {
-                        "link": req.libs or self._links_header_dep(pkg_type, d),
+                        "link": req.libs or self._links_header_dep(pkg_type, req, d),
                         "link_feature": link_feature,
                         "dependency": (d, None)
                     }
@@ -623,7 +624,7 @@ class _CMakeContextGenerator:
                             # replace_requires
                             default_target = (f"{transitive_dep.ref.name}::"
                                               f"{transitive_dep.ref.name}")
-                            link = self._links_header_dep(pkg_type, transitive_dep)
+                            link = self._links_header_dep(pkg_type, req, transitive_dep)
                         else:
                             if dep_comp.type is PackageType.APP or dep_comp.exe:
                                 continue  # It doesn't make sense to link a package that is an App

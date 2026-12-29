@@ -1195,13 +1195,17 @@ def test_libs_no_components_multilib_component(requires):
     assert "# Requirement matrix::_common -> base::base (Full link: True)" in matrix_targets
 
 
-@pytest.mark.parametrize("mid_type, components, link", [
-    ("static-library", False, True),
-    ("static-library", True, True),
-    ("header-library", False, True),
-    ("shared-library", False, False),
+@pytest.mark.parametrize("mid_type, components, transitive_headers, link", [
+    ("static-library", False, None, True),
+    ("static-library", True, None, True),
+    ("header-library", False, None, True),
+    ("shared-library", False, None, False),
+    ("shared-library", True, None, False),
+    ("shared-library", False, False, False),
+    ("shared-library", False, True, True),
+    ("shared-library", True, True, True),
 ])
-def test_header_lib_dependency_link(mid_type, components, link):
+def test_header_lib_dependency_link(mid_type, components, transitive_headers, link):
     """
     https://github.com/conan-io/conan/issues/20648
     """
@@ -1215,7 +1219,8 @@ def test_header_lib_dependency_link(mid_type, components, link):
             name = "mid"
             version = "1.0"
             package_type = "{mid_type}"
-            requires = "hdr/1.0"
+            def requirements(self):
+                self.requires("hdr/1.0", transitive_headers={transitive_headers})
             def package_info(self):
                 if {components}:
                     self.cpp_info.components["core"].type = "{mid_type}"
