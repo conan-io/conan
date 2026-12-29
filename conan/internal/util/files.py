@@ -276,12 +276,21 @@ def mkdir(path):
     os.makedirs(path)
 
 
+def tar_ignore_owner_filter(member, _):
+    """ tarfile extraction filter, like "fully_trusted" (the default changed in Python 3.14), but
+    ignoring the owner. Otherwise, when running as root, tarfile changes the owner of the files to
+    the uid/gid stored in the archive, which are the ones of the user that created the package.
+    Python versions without extraction filters (PEP 706) don't call it, and keep changing it
+    """
+    return member.replace(uid=None, gid=None, uname=None, gname=None, deep=False)
+
+
 def tar_extract(fileobj, destination_dir):
     the_tar = tarfile.open(fileobj=fileobj)
     # NOTE: The errorlevel=2 has been removed because it was failing in Win10, it didn't allow to
     # "could not change modification time", with time=0
     # the_tar.errorlevel = 2  # raise exception if any error
-    the_tar.extraction_filter = (lambda member, path: member)  # fully_trusted, avoid Py3.14 break
+    the_tar.extraction_filter = tar_ignore_owner_filter
     the_tar.extractall(path=destination_dir)
     the_tar.close()
 

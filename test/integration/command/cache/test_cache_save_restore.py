@@ -153,6 +153,24 @@ def test_cache_restore_interrupted():
     assert load(os.path.join(str(c2.stdout).strip(), "f.txt")) == "content!!"
 
 
+@pytest.mark.skipif(platform.system() == "Windows", reason="Requires Linux or Mac")
+@pytest.mark.skipif(not hasattr(tarfile, "data_filter"), reason="Requires PEP 706")
+def test_cache_restore_ignore_owner_as_root():
+    """ restoring as root doesn't change the owner of the files to the one in the archive """
+    c = TestClient()
+    c.save({"conanfile.py": GenConanfile("pkg", "1.0").with_package_file("f.txt", "content!!")})
+    c.run("create .")
+    c.run("cache save *:*")
+    cache_path = os.path.join(c.current_folder, "conan_cache_save.tgz")
+
+    c2 = TestClient()
+    with patch("os.geteuid", return_value=0), patch("os.chown") as chown, \
+            patch("os.lchown") as lchown:
+        c2.run(f'cache restore "{cache_path}"')
+    owners = {call[0][1:] for call in chown.call_args_list + lchown.call_args_list}
+    assert owners <= {(-1, -1)}  # -1 leaves the owner unchanged
+
+
 def test_cache_save_downloaded_restore():
     """ what happens if we save packages downloaded from server, not
     created
