@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import platform
+import re
 import ssl
 import sys
 from urllib.parse import urlparse
@@ -31,6 +32,19 @@ logging.captureWarnings(True)
 
 DEFAULT_TIMEOUT = (30, 60)  # connect, read timeouts
 INFINITE_TIMEOUT = -1
+
+
+def _url_matches(url, base_url):
+    """ ``url`` matches ``base_url`` if it starts with it. If ``base_url`` has no path, it must end
+    there (or continue with a port), like if it had a trailing slash. A raw ``startswith()`` would
+    match "https://host.example.attacker.test" or "https://host.example@attacker.test" for a
+    "https://host.example" base_url. Partial path prefixes are still supported.
+    """
+    if not url.startswith(base_url):
+        return False
+    if "://" in base_url and "/" not in base_url.split("://", 1)[1]:
+        return re.match(r"(:\d+)?([/?#]|$)", url[len(base_url):]) is not None
+    return True
 
 
 class _SourceURLCredentials:
@@ -83,7 +97,7 @@ class _SourceURLCredentials:
 
         # Then, try to find the credentials in "_urls"
         for u, creds in self._urls.items():
-            if url.startswith(u):
+            if _url_matches(url, u):
                 token = creds.get("token")
                 if token:
                     kwargs["headers"]["Authorization"] = f"Bearer {token}"
