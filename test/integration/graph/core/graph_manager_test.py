@@ -336,7 +336,7 @@ class TestLinear(GraphManagerTest):
             (liba, True, True, False, shared, (None, None) if not transitive else (True, None), None),
         ])
 
-    @pytest.mark.parametrize("version", [None, ">=2.37-dev"])
+    @pytest.mark.parametrize("version", [None, ">=2.30-dev", ">=2.37-dev"])
     def test_static_shared_transitive_chain(self, version):
         # consumer -> shared1 - transitive_libs = True -> static2 -> static3
         # Consumer needs static2 and static3 in all cases
@@ -370,7 +370,7 @@ class TestLinear(GraphManagerTest):
             (static3, False, True, False, False, (None, None), None),
         ])
 
-    @pytest.mark.parametrize("version", [None, ">=2.37-dev"])
+    @pytest.mark.parametrize("version", [None, ">=2.30-dev", ">=2.37-dev"])
     @pytest.mark.parametrize("libb_shared", [True, False])
     @pytest.mark.parametrize("liba_first", [True, False])
     @pytest.mark.parametrize("transitive", [True, False, None])
@@ -407,7 +407,7 @@ class TestLinear(GraphManagerTest):
 
         # A static libb always needs liba to be linked, a shared one only if it declares it
         needs_liba = not libb_shared or bool(libb_transitive)
-        liba_libs = bool(transitive) and (needs_liba or not version)
+        liba_libs = bool(transitive) and (needs_liba or version != ">=2.37-dev")
         # node, headers, lib, build, run
         _check_transitive(libd, [
             (libc, True, True, False, True),
