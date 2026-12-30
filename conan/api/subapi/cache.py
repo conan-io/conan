@@ -20,7 +20,8 @@ from conan.api.model import RecipeReference
 from conan.internal.api.uploader import PackagePreparator
 from conan.internal.rest.pkg_sign import PkgSignaturesPlugin
 from conan.internal.util.dates import revision_timestamp_now
-from conan.internal.util.files import rmdir, mkdir, remove, save, is_dirty
+from conan.internal.util.files import (rmdir, mkdir, remove, save, is_dirty,
+                                       tar_ignore_owner_filter)
 
 
 class CacheAPI:
@@ -417,7 +418,7 @@ class CacheAPI:
             the_tar = tarfile.open(fileobj=file_handler)
             fileobj = the_tar.extractfile("pkglist.json")
             pkglist = fileobj.read()
-            the_tar.extraction_filter = (lambda member, _: member)  # fully_trusted (Py 3.14)
+            the_tar.extraction_filter = tar_ignore_owner_filter
 
             # The DB is updated first, to extract every folder directly in its final location
             out = ConanOutput()

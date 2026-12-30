@@ -1,6 +1,8 @@
 import os
 import platform
 import tarfile
+from unittest.mock import patch
+
 import pytest
 
 from conan.internal.api.uploader import gzopen_without_timestamps
@@ -61,3 +63,32 @@ class TestTarExtract:
             with open(tgz_file, 'rb') as file_handler:
                 tar_extract(file_handler, destination_dir)
             check_files(destination_dir)
+
+    @pytest.mark.skipif(platform.system() == "Windows", reason="Requires Linux or Mac")
+    @pytest.mark.skipif(not hasattr(tarfile, "data_filter"), reason="Requires PEP 706")
+    def test_ignore_owner_as_root(self):
+        # Running as root, the files must belong to the current user, not to the uid/gid that
+        # the packager had, but the permissions must be kept
+        tmp_folder = temp_folder()
+        tgz_file = os.path.join(tmp_folder, "file.tar.gz")
+        with tarfile.open(tgz_file, "w:gz") as tgz:
+            for name, type_, mode in (("folder", tarfile.DIRTYPE, 0o755),
+                                      ("folder/file", tarfile.REGTYPE, 0o775),
+                                      ("folder/link", tarfile.SYMTYPE, 0o777)):
+                info = tarfile.TarInfo(name)
+                info.type = type_
+                info.mode = mode
+                info.linkname = "file" if type_ == tarfile.SYMTYPE else ""
+                info.uid = info.gid = 1008
+                info.uname = info.gname = "root"  # names have priority over ids if they exist
+                tgz.addfile(info)
+
+        dest = os.path.join(tmp_folder, "dest")
+        with patch("os.geteuid", return_value=0), patch("os.chown") as chown, \
+                patch("os.lchown") as lchown, open(tgz_file, "rb") as file_handler:
+            tar_extract(file_handler, dest)
+
+        owners = {call[0][1:] for call in chown.call_args_list + lchown.call_args_list}
+        assert owners <= {(-1, -1)}  # -1 leaves the owner unchanged
+        assert os.stat(os.path.join(dest, "folder", "file")).st_mode & 0o777 == 0o775
+        assert os.readlink(os.path.join(dest, "folder", "link")) == "file"
