@@ -11,7 +11,7 @@ from conan.test.utils.tools import TestClient
 
 
 @pytest.mark.skipif(platform.system() != "Linux", reason="Only Linux")
-@pytest.mark.tool("cmake")
+@pytest.mark.tool("cmake", "3.27")
 @pytest.mark.parametrize("use_cmakeconfigdeps", [False, True])
 def test_no_soname_flag(use_cmakeconfigdeps):
     """ This test case is testing this graph structure:

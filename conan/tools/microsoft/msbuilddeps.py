@@ -389,7 +389,7 @@ class MSBuildDeps:
                 for required_pkg, required_comp in comp_info.parsed_requires():
                     if required_pkg is not None:  # Points to a component of a different package
                         try:
-                            required = pkg_deps[required_pkg]
+                            required = pkg_deps.get(required_pkg, build=build)
                         except KeyError:  # The transitive dep might have been skipped
                             required = None
                         if required:  # The transitive dep might have been skipped

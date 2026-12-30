@@ -631,7 +631,8 @@ class _CMakeContextGenerator:
                             # the other package can be an APP containing a LIB component
                             # (libtool->automake(app) case) and req.libs may not be defined
                             link = not (pkg_type is PackageType.SHARED and
-                                        dep_comp.type is PackageType.SHARED)
+                                        (dep_comp.type or transitive_dep.package_type)
+                                        is PackageType.SHARED)
                         link = req.libs or link
                         dep_target = self._ctx.get_property("cmake_target_name", transitive_dep, comp)
                         dep_target = dep_target or default_target
