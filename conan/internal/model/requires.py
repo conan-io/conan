@@ -23,6 +23,7 @@ class Requirement:
         self.transitive_headers = transitive_headers
         self._fixed_transitive_headers = transitive_headers
         self.transitive_libs = transitive_libs
+        self._fixed_transitive_libs = transitive_libs
         self.test = False if test is None else test
         self.package_id_mode = package_id_mode
         self.force = False if force is None else force
@@ -129,6 +130,7 @@ class Requirement:
                                   transitive_libs=self.transitive_libs,
                                   consistent=self.consistent)
         requirement._fixed_transitive_headers = self._fixed_transitive_headers
+        requirement._fixed_transitive_libs = self._fixed_transitive_libs
         return requirement
 
     @property
@@ -178,6 +180,7 @@ class Requirement:
             set_if_none("transitive_headers", True)
             set_if_none("_fixed_transitive_headers", True)
             set_if_none("transitive_libs", True)
+            set_if_none("_fixed_transitive_libs", True)
 
     def __hash__(self):
         return hash((self.ref.name, self.build))
@@ -227,6 +230,7 @@ class Requirement:
         self.transitive_headers = self.transitive_headers or other.transitive_headers
         self._fixed_transitive_headers = self._fixed_transitive_headers or other._fixed_transitive_headers
         self.transitive_libs = self.transitive_libs or other.transitive_libs
+        self._fixed_transitive_libs = self._fixed_transitive_libs or other._fixed_transitive_libs
         if not other.test:
             self.test = False  # it it was previously a test, but also required by non-test
         # necessary even if no propagation, order of requires matter
@@ -314,8 +318,12 @@ class Requirement:
         if self._fixed_transitive_headers is not None:
             downstream_require._fixed_transitive_headers = require._fixed_transitive_headers and self._fixed_transitive_headers
 
-        if require.transitive_libs is not None:
-            downstream_require.libs = require.libs and require.transitive_libs
+        transitive_libs = require.transitive_libs
+        if (transitive_libs is not require._fixed_transitive_libs
+                and required_conan_version_policy(source, "2.36.9")):
+            transitive_libs = require._fixed_transitive_libs
+        if transitive_libs is not None:
+            downstream_require.libs = require.libs and transitive_libs
         if self.transitive_libs is not None:
             downstream_require.transitive_libs = self.transitive_libs
 
@@ -331,6 +339,11 @@ class Requirement:
 
             if self.libs is False:
                 downstream_require.libs = False
+
+        # Linkage is transitive, but only for the libs that are actually linked downstream
+        if self._fixed_transitive_libs is False or (self._fixed_transitive_libs
+                                                    and downstream_require.libs):
+            downstream_require._fixed_transitive_libs = self._fixed_transitive_libs
 
         # TODO: Automatic assignment invalidates user possibility of overriding default
         # if required.run is not None:

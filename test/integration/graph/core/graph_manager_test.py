@@ -336,7 +336,7 @@ class TestLinear(GraphManagerTest):
             (liba, True, True, False, shared, (None, None) if not transitive else (True, None), None),
         ])
 
-    @pytest.mark.parametrize("version", [None, ">=2.30-dev"])
+    @pytest.mark.parametrize("version", [None, ">=2.30-dev", ">=2.37-dev"])
     def test_static_shared_transitive_chain(self, version):
         # consumer -> shared1 - transitive_libs = True -> static2 -> static3
         # Consumer needs static2 and static3 in all cases
@@ -345,7 +345,7 @@ class TestLinear(GraphManagerTest):
                 f.write(f'core:policies=["required_conan_version{version}"]')
         self.recipe_cache("static3/0.1", option_shared=False)
         self.recipe_cache("static2/0.1", option_shared=False, requires=["static3/0.1"])
-        shared1 = GenConanfile().with_requirement("static2/0.1", transitive_headers=True)
+        shared1 = GenConanfile().with_requirement("static2/0.1", transitive_libs=True)
         shared1.with_shared_option(True)
         self.recipe_conanfile("shared1/0.1", shared1)
 
@@ -366,8 +366,53 @@ class TestLinear(GraphManagerTest):
         # # node, headers, lib, build, run, (transitive_headers, transitive_libs)
         _check_transitive(consumer, [
             (shared1, True, True, False, True, (None, None), None),
-            (static2, True, False, False, False, (None, None), None),
-            (static3, False, False, False, False, (None, None), None),
+            (static2, False, True, False, False, (None, None), None),
+            (static3, False, True, False, False, (None, None), None),
+        ])
+
+    @pytest.mark.parametrize("version", [None, ">=2.30-dev", ">=2.37-dev"])
+    @pytest.mark.parametrize("libb_shared", [True, False])
+    @pytest.mark.parametrize("liba_first", [True, False])
+    @pytest.mark.parametrize("transitive", [True, False, None])
+    @pytest.mark.parametrize("libb_transitive", [True, None])
+    def test_transitive_libs_duplicate_different_diamond(self, version, libb_shared, liba_first,
+                                                         transitive, libb_transitive):
+        # libd -> libc (shared) - > liba (static)
+        #                      \ - transitive_libs=transitive -> libb -> liba
+        # https://github.com/conan-io/conan/issues/20687
+        self.recipe_cache("liba/0.1", option_shared=False)
+        libb = GenConanfile().with_requirement("liba/0.1", transitive_libs=libb_transitive)
+        self.recipe_conanfile("libb/0.1", libb.with_shared_option(libb_shared))
+
+        libc = GenConanfile().with_shared_option(True)
+        if liba_first:
+            libc.with_requirement("liba/0.1").with_requirement("libb/0.1", transitive_libs=transitive)
+        else:
+            libc.with_requirement("libb/0.1", transitive_libs=transitive).with_requirement("liba/0.1")
+        self.recipe_conanfile("libc/0.1", libc)
+
+        # Only the consumer opts-in to the fix
+        libd = GenConanfile().with_requirement("libc/0.1").with_shared_option(True)
+        if version:
+            libd = str(libd) + f"\nrequired_conan_version = '{version}'"
+        self.recipe_conanfile("libd/0.1", libd)
+
+        deps_graph = self.build_consumer(self.recipe_consumer("consumer/0.1", ["libd/0.1"]))
+
+        assert 5 == len(deps_graph.nodes)
+        libd = deps_graph.root.edges[0].dst
+        libc = libd.edges[0].dst
+        nodes = {e.dst.name: e.dst for e in libc.edges}
+        liba, libb = nodes["liba"], nodes["libb"]
+
+        # A static libb always needs liba to be linked, a shared one only if it declares it
+        needs_liba = not libb_shared or bool(libb_transitive)
+        liba_libs = bool(transitive) and (needs_liba or version != ">=2.37-dev")
+        # node, headers, lib, build, run
+        _check_transitive(libd, [
+            (libc, True, True, False, True),
+            (libb, False, bool(transitive), False, libb_shared),
+            (liba, False, liba_libs, False, False),
         ])
 
     def test_middle_shared_up_static(self):
