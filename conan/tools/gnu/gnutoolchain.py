@@ -237,10 +237,12 @@ class GnuToolchain:
         if not extra_env_vars:
             # Normally, these are the most common default flags used by MSVC in Windows
             if is_msvc(self._conanfile):
+                arch = self._conanfile.settings.get_safe("arch")
                 extra_env_vars = {"CC": "cl -nologo",
                                   "CXX": "cl -nologo",
                                   "LD": "link -nologo",
-                                  "AR": "lib",
+                                  # lib.exe needs the machine type, flags don't reach it
+                                  "AR": ("lib -machine:ARM64EC" if arch == "arm64ec" else "lib"),
                                   "NM": "dumpbin -symbols",
                                   "OBJDUMP": ":",
                                   "RANLIB": ":",
@@ -265,6 +267,10 @@ class GnuToolchain:
         # Update the extra_env attribute with all the compiler values
         for env_var, env_value in extra_env_vars.items():
             self.extra_env.define(env_var, env_value)
+        # link.exe ignores the architecture flags in LDFLAGS but reads from the _LINK_ variable
+        if (is_msvc(self._conanfile)
+                and self._conanfile.settings.get_safe("arch") == "arm64ec"):
+            self.extra_env.append("_LINK_", "-machine:ARM64EC")
 
     def _get_msvc_runtime_flag(self):
         if llvm_clang_front(self._conanfile) == "clang":

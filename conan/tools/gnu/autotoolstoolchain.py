@@ -323,6 +323,13 @@ class AutotoolsToolchain:
                     if intel_defaults:
                         env.define("CC", intel_defaults["c"])
                         env.define("CXX", intel_defaults["cpp"])
+            # lib.exe doesn't take the architecture flags, it needs the ARM64EC machine type,
+            # also when it is called by the configure scripts
+            if compiler_setting == "msvc" and self._conanfile.settings.get_safe("arch") == "arm64ec":
+                env.define("AR", "lib -machine:ARM64EC")
+                # libtool drops the architecture flags when it links a DLL, so link.exe doesn't get
+                # the machine type. link.exe also reads its options from the _LINK_ variable
+                env.append("_LINK_", "-machine:ARM64EC")
 
         env.append("CPPFLAGS", ["-D{}".format(d) for d in self.defines])
         env.append("CXXFLAGS", self.cxxflags)
