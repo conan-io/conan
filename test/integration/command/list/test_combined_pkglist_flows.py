@@ -136,6 +136,30 @@ class TestCreateGraphToPkgList:
         assert len(pkglist) == 2
         assert "96aec08148a2392127462c800e1c8af6" in pkglist["pytool/0.1"]["revisions"]
 
+    def test_graph_pkg_list_python_requires_recipe_kind(self):
+        """
+        --graph-recipes also selects the python_requires by their kind
+        """
+        c = TestClient(default_server_user=True)
+        c.save({"pytool/conanfile.py": GenConanfile("pytool", "0.1"),
+                "zlib/conanfile.py": GenConanfile("zlib", "1.0").with_python_requires("pytool/0.1")})
+        c.run("create pytool")
+        c.run("create zlib")
+        c.run("upload * -c -r=default")
+        c.run("remove * -c")
+
+        def local_refs(kind):
+            c.run(f"list --graph=graph.json --graph-recipes={kind} --format=json")
+            return set(json.loads(c.stdout)["Local Cache"])
+
+        c.run("install --requires=zlib/1.0 --format=json", redirect_stdout="graph.json")
+        assert local_refs("downloaded") == {"pytool/0.1", "zlib/1.0"}
+        assert local_refs("cache") == set()
+
+        c.run("install --requires=zlib/1.0 --format=json", redirect_stdout="graph.json")
+        assert local_refs("downloaded") == set()
+        assert local_refs("cache") == {"pytool/0.1", "zlib/1.0"}
+
     def test_graph_pkg_list_create_python_requires(self):
         """
         include python_requires too
