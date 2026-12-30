@@ -939,9 +939,61 @@ class TestDownloadCacheBackupSources:
         self.client.run("source")
         if download_cache or download_urls:
             assert "Cannot cache download() without sha256 checksum" in self.client.out
+        assert "risk_sha256: download() without sha256 checksum" in self.client.out
         assert f"Sources correctly downloaded from {self.file_server.fake_url}" in self.client.out
         assert "myfile.txt" in os.listdir(self.client.current_folder)
         assert len(os.listdir(self.download_cache_folder)) == 0
+
+    def test_download_no_sha_warnings_as_errors(self):
+        save(os.path.join(self.file_server.store, "internet", "myfile.txt"), "Hello, world!")
+        conanfile = textwrap.dedent(f"""
+        from conan import ConanFile
+        from conan.tools.files import download
+        class Pkg(ConanFile):
+            def source(self):
+                download(self, "{self.file_server.fake_url}/internet/myfile.txt", "myfile.txt")
+        """)
+        self.client.save_home({"global.conf": "core:warnings_as_errors=['risk_sha256']\n"})
+        self.client.save({"conanfile.py": conanfile})
+        self.client.run("source .", assert_error=True)
+        assert "risk_sha256: download() without sha256 checksum" in self.client.out
+        assert "myfile.txt" not in os.listdir(self.client.current_folder)
+
+    def test_download_with_sha_no_warning(self):
+        save(os.path.join(self.file_server.store, "internet", "myfile.txt"), "Hello, world!")
+        sha = "315f5bdb76d078c43b8ac0064e4a0164612b1fce77c869345bfc94c75894edd3"
+        conanfile = textwrap.dedent(f"""
+        from conan import ConanFile
+        from conan.tools.files import download
+        class Pkg(ConanFile):
+            def source(self):
+                download(self, "{self.file_server.fake_url}/internet/myfile.txt", "myfile.txt",
+                         sha256="{sha}")
+        """)
+        self.client.save({"conanfile.py": conanfile})
+        self.client.run("source .")
+        assert "risk_sha256" not in self.client.out
+        assert "myfile.txt" in os.listdir(self.client.current_folder)
+
+    def test_download_no_sha_file_url_no_warning(self):
+        local = os.path.join(self.client.current_folder, "local.txt").replace("\\", "/")
+        save(local, "Hello, world!")
+        url = f"file:///{local}" if not local.startswith("/") else f"file://{local}"
+        self.client.save_home({"global.conf":
+                               f"core.sources:download_cache={self.download_cache_folder}\n"
+                               "core:warnings_as_errors=['risk_sha256']\n"})
+        conanfile = textwrap.dedent(f"""
+        from conan import ConanFile
+        from conan.tools.files import download
+        class Pkg(ConanFile):
+            def source(self):
+                download(self, "{url}", "myfile.txt")
+        """)
+        self.client.save({"conanfile.py": conanfile})
+        self.client.run("source .")
+        assert "risk_sha256" not in self.client.out
+        assert "Cannot cache download() without sha256 checksum" in self.client.out
+        assert "myfile.txt" in os.listdir(self.client.current_folder)
 
     def test_backup_sources_unlisted_url_same_sha_warns(self):
         """New URL(s) with no overlap vs summary JSON for the same cached SHA256 emit a warning once."""
