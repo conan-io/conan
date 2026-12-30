@@ -7,7 +7,9 @@ import pytest
 
 from conan.test.assets.genconanfile import GenConanfile
 from conan.test.assets.sources import gen_function_h, gen_function_cpp
+from conan.test.utils.mocks import ConanFileMock
 from conan.test.utils.tools import TestClient
+from conan.tools.files import replace_in_file
 
 
 new_value = "will_break_next"
@@ -1142,6 +1144,41 @@ class TestHeaders:
         assert "engine/1_0" in c.out
         assert "Conan: Target declared imported INTERFACE library 'engine::engine'" in c.out
         assert "Engine 1_0!" in c.out
+
+    @pytest.mark.parametrize("mid_template", ["cmake_lib", "header_lib"])
+    def test_header_lib_dependency_link(self, mid_template):
+        """
+        https://github.com/conan-io/conan/issues/20648
+        """
+        c = TestClient()
+        c.run("new cmake_lib -d name=base -d version=1.0 -o=base")
+        c.run("create base -tf=")
+        c.run("new header_lib -d name=hdr -d version=1.0 -d requires=base/1.0 -o=hdr")
+        c.run("create hdr -tf=")
+        c.run(f"new {mid_template} -d name=mid -d version=1.0 -d requires=hdr/1.0 -o=mid")
+        c.run(f"create mid -tf= -c tools.cmake.cmakedeps:new={new_value}")
+        c.run("new cmake_exe -d name=app -d version=1.0 -d requires=mid/1.0 -o=app")
+        c.run(f"build app -c tools.cmake.cmakedeps:new={new_value}")
+
+    def test_shared_header_lib_transitive_headers_link(self):
+        """
+        https://github.com/conan-io/conan/issues/20648
+        """
+        c = TestClient()
+        c.run("new cmake_lib -d name=base -d version=1.0 -o=base")
+        c.run("create base -tf= -o *:shared=True")
+        c.run("new header_lib -d name=hdr -d version=1.0 -d requires=base/1.0 -o=hdr")
+        c.run("create hdr -tf= -o *:shared=True")
+        c.run("new cmake_lib -d name=mid -d version=1.0 -d requires=hdr/1.0 -o=mid")
+        replace_in_file(ConanFileMock(), os.path.join(c.current_folder, "mid", "conanfile.py"),
+                        'self.requires("hdr/1.0")',
+                        'self.requires("hdr/1.0", transitive_headers=True, transitive_libs=True)')
+        c.run("create mid -tf= -o *:shared=True "
+              f"-c tools.cmake.cmakedeps:new={new_value}")
+        c.run("new cmake_exe -d name=app -d version=1.0 -d requires=mid/1.0 -o=app")
+        c.save({"app/src/main.cpp": gen_function_cpp(name="main", includes=["mid", "hdr"],
+                                                     calls=["mid", "hdr"])})
+        c.run(f"build app -o *:shared=True -c tools.cmake.cmakedeps:new={new_value}")
 
 
 class TestToolRequires:
