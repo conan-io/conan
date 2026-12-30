@@ -97,14 +97,15 @@ class PyRequireLoader:
             py_requires_ref = RecipeReference.loads(py_requires_ref)
             requirement = Requirement(py_requires_ref)
             resolved_ref = self._resolve_ref(requirement, graph_lock, remotes, update)
+            cache_key = resolved_ref.repr_notime()
             try:
-                py_require = self._cached_py_requires[resolved_ref]
+                py_require = self._cached_py_requires[cache_key]
             except KeyError:
                 pyreq_conanfile = self._load_pyreq_conanfile(loader, graph_lock, resolved_ref,
                                                              remotes, update, check_update)
                 conanfile, module, new_ref, path, recipe_status, remote = pyreq_conanfile
                 py_require = PyRequire(module, conanfile, new_ref, path, recipe_status, remote)
-                self._cached_py_requires[resolved_ref] = py_require
+                self._cached_py_requires[cache_key] = py_require
             result.add_pyrequire(py_require)
         return result
 
