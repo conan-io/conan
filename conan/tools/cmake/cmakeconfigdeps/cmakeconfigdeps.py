@@ -295,6 +295,19 @@ class CMakeConfigDeps:
         return ret
 
 
+def _has_lib_target(info):
+    return not info.exe and bool(info.package_framework or info.frameworks or info.includedirs
+                                 or info.libs or info.system_libs or info.defines or info.requires
+                                 or info.sources or info.objects)
+
+
+def _has_root_lib_target(dep):
+    cpp_info = dep.cpp_info
+    if cpp_info.has_components:
+        return any(_has_lib_target(c) for c in cpp_info.components.values())
+    return _has_lib_target(cpp_info)
+
+
 class _CMakeContextGenerator:
     """Builds filenames and Jinja contexts for one dependency requirement."""
 
@@ -443,10 +456,13 @@ class _CMakeContextGenerator:
                 definitions = ";".join("-D" + cmake_escape_value(d)
                                        for d in aggregated_cppinfo.defines)
                 libs = []
-                if self._ctx.full_cpp_info.has_components:
+                full_cpp_info = self._ctx.full_cpp_info
+                if full_cpp_info.has_components:
                     for component in components:
-                        libs.append(self._ctx.get_cmake_target_name(comp_name=component))
-                else:
+                        info = full_cpp_info.components[component]
+                        if _has_lib_target(info) or info.exe or info.type is PackageType.APP:
+                            libs.append(self._ctx.get_cmake_target_name(comp_name=component))
+                elif _has_lib_target(full_cpp_info) or full_cpp_info.exe:
                     libs.append(self._ctx.get_cmake_target_name())
                 libraries = " ".join(libs) if libs else ""
 
@@ -577,6 +593,8 @@ class _CMakeContextGenerator:
                     if d.package_type is PackageType.APP:
                         continue
                     self._missing_root_target_error(d)
+                    if not _has_root_lib_target(d):
+                        continue
                     dep_target = self._ctx.get_cmake_target_name(d)
                     link_feature = self._ctx.get_property("cmake_link_feature", d)
                     result[dep_target] = {
@@ -590,6 +608,8 @@ class _CMakeContextGenerator:
                 if required_pkg is None:  # Points to a component of same package
                     dep_comp = components.get(required_comp)
                     assert dep_comp, f"Component {required_comp} not found in {dep}"
+                    if not _has_lib_target(dep_comp):
+                        continue
                     dep_target = self._ctx.get_cmake_target_name(comp_name=required_comp)
                     link_feature = self._ctx.get_property("cmake_link_feature",
                                                      comp_name=required_comp)
@@ -617,6 +637,8 @@ class _CMakeContextGenerator:
                             if transitive_dep.package_type is PackageType.APP:
                                 continue  # It doesn't make sense to link a package that is an App
                             self._missing_root_target_error(transitive_dep)
+                            if not _has_root_lib_target(transitive_dep):
+                                continue
                             comp = None
                             # replace_requires
                             default_target = (f"{transitive_dep.ref.name}::"
@@ -625,6 +647,8 @@ class _CMakeContextGenerator:
                         else:
                             if dep_comp.type is PackageType.APP or dep_comp.exe:
                                 continue  # It doesn't make sense to link a package that is an App
+                            if not _has_lib_target(dep_comp):
+                                continue
                             comp = required_comp
                             default_target = f"{required_pkg}::{required_comp}"
                             # requirement of a specific component of the other package;
@@ -665,9 +689,7 @@ class _CMakeContextGenerator:
             return libs
 
         def _get_cmake_lib(self, info, cpp_info_requires, comp_name=None):
-            if info.exe or not (info.package_framework or info.frameworks or info.includedirs
-                                or info.libs or info.system_libs or info.defines or info.requires
-                                or info.sources or info.objects):
+            if not _has_lib_target(info):
                 return None
 
             includedirs = ";".join(self._cmake_pkg_path(i)
