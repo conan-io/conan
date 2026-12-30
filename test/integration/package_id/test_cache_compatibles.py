@@ -462,6 +462,26 @@ class TestDefaultCompat:
         c.run("install --requires=mylib/1.0 -pr:a=macos -s compiler.version=16")
         assert f"Found compatible package '{package_id13}'" in c.out
 
+    @pytest.mark.parametrize("plugin, old, new", [(None, "193", "194"),
+                                                  ("conancenter", "193", "195"),
+                                                  ("conancenter", "17", "21")])
+    def test_older_compiler_version_same_cstd(self, plugin, old, new):
+        c = TestClient()
+        if plugin:
+            c.save_home({"global.conf": f"core.graph:compatibility_plugin={plugin}"})
+        conanfile = GenConanfile("mylib", "1.0").with_settings("os", "compiler")\
+            .with_class_attribute("languages = 'C'")
+        if old == "17":
+            profile = "[settings]\nos=Macos\ncompiler=apple-clang\ncompiler.libcxx=libc++"
+        else:
+            profile = "[settings]\nos=Windows\ncompiler=msvc\ncompiler.runtime=dynamic"
+        c.save({"conanfile.py": conanfile, "profile": profile})
+        c.run(f"create . -pr:a=profile -s compiler.version={old} -s compiler.cstd=11")
+        package_id = c.created_package_id("mylib/1.0")
+        c.run(f"install --requires=mylib/1.0 -pr:a=profile -s compiler.version={new} "
+              "-s compiler.cstd=11")
+        assert f"Found compatible package '{package_id}': compiler.version={old}" in c.out
+
     def test_conancenter_hint(self):
         c = TestClient(servers={"conancenter": TestServer()})
         c.save({"conanfile.py": GenConanfile("mylib", "1.0").with_settings("os", "compiler"),

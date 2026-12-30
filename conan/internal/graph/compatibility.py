@@ -39,7 +39,7 @@ def cppstd_compat(conanfile):
         if cstd_possible_values is None:
             conanfile.output.warning(f'No cstd compatibility defined for compiler "{compiler}"')
         else:
-            factors.append([{"compiler.cstd": v} for v in cstd_possible_values if v != cstd])
+            factors.append([{"compiler.cstd": v} for v in cstd_possible_values])
     return factors
 
 
@@ -113,7 +113,7 @@ def cppstd_compat(conanfile):
         if cstd_possible_values is None:
             conanfile.output.warning(f'No cstd compatibility defined for compiler "{compiler}"')
         else:
-            factors.append([{"compiler.cstd": v} for v in cstd_possible_values if v != cstd])
+            factors.append([{"compiler.cstd": v} for v in cstd_possible_values])
     return factors
 
 
