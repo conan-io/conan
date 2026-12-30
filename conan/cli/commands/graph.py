@@ -8,6 +8,7 @@ from conan.cli.command import conan_command, conan_subcommand
 from conan.cli.commands.list import prepare_pkglist_compact, print_serial
 from conan.cli.formatters.graph import format_graph_html, format_graph_json, format_graph_dot
 from conan.cli.formatters.graph.build_order_html import format_build_order_html
+from conan.cli.formatters.graph.explain_html import format_explain_html
 from conan.cli.formatters.graph.graph_info_text import format_graph_info
 from conan.cli.printers import print_profiles
 from conan.cli.printers.graph import print_graph_packages, print_graph_basic
@@ -26,10 +27,33 @@ def explain_formatter_text(data):
                 if not rrev_info:
                     rrev_info["ERROR"] = "No package binaries exist"
         print_serial(pkglist)
+    _print_root_causes(data.get("analysis"))
+
+
+def _print_root_causes(analysis):
+    root_causes = analysis.get("root_causes") if analysis else None
+    if not root_causes:
+        return
+    labels = {"version": "version changed", "recipe_revision": "recipe revision changed",
+              "added": "new dependency", "removed": "removed dependency",
+              "platform": "os/arch", "no_binaries": "no binaries"}
+    nodes = analysis["nodes"]
+    cli_out_write("Root causes of the missing binaries", fg=Color.BRIGHT_MAGENTA)
+    for root in root_causes:
+        kind = root.get("change") or root["type"]
+        cli_out_write(f"  {root['ref'].split('#')[0]}: {labels.get(kind, kind)}",
+                      fg=Color.BRIGHT_BLUE)
+        cli_out_write(f"    {root['message']}")
+        affects = [nodes[i]["ref"].split("#")[0] for i in root["affects"]]
+        if affects:
+            cli_out_write(f"    Affects: {', '.join(affects)}", fg=Color.BRIGHT_RED)
+        for hint in root["hints"]:
+            cli_out_write(f"    - {hint}", fg=Color.BRIGHT_GREEN)
 
 
 def explain_formatter_json(data):
-    myjson = json.dumps(data, indent=4)
+    myjson = json.dumps({"closest_binaries": data["closest_binaries"],
+                         "analysis": data["analysis"]}, indent=4)
     cli_out_write(myjson)
 
 
@@ -233,7 +257,8 @@ def graph_info(conan_api, parser, subparser, *args):
 
 
 @conan_subcommand(formatters={"text": explain_formatter_text,
-                              "json": explain_formatter_json})
+                              "json": explain_formatter_json,
+                              "html": format_explain_html})
 def graph_explain(conan_api, parser,  subparser, *args):
     """
     Explain what is wrong with the dependency graph, like report missing binaries closest
@@ -290,8 +315,13 @@ def graph_explain(conan_api, parser,  subparser, *args):
     ref, conaninfo = conan_api.graph.find_first_missing_binary(deps_graph, args.missing)
     pkglist = conan_api.list.explain_missing_binaries(ref, conaninfo, remotes)
 
+    ConanOutput().title("Analyzing the causes of the missing binaries")
+    analysis = conan_api.list.explain_graph_missing_binaries(deps_graph, remotes, args.missing)
+
     ConanOutput().title("Closest binaries")
-    return {"closest_binaries": pkglist.serialize()}
+    return {"closest_binaries": pkglist.serialize(),
+            "analysis": analysis,
+            "graph": deps_graph}
 
 
 def outdated_text_formatter(result):
