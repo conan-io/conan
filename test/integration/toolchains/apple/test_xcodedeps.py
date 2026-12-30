@@ -307,8 +307,10 @@ def test_xcodedeps_traits():
     comp1_info = client.load(f"conan_lib_a_cmp1_release_{arch}.xcconfig")
     comp2_info = client.load(f"conan_lib_a_cmp2_release_{arch}.xcconfig")
 
-    assert "cmp1_frameworkdir" not in comp1_info
-    assert "cmp2_frameworkdir" not in comp2_info
+    assert "cmp1_frameworkdir" in comp1_info
+    assert "-lcmp1_lib" not in comp1_info
+    assert "cmp2_frameworkdir" in comp2_info
+    assert "-lcmp2_lib" not in comp2_info
 
     assert "-lcmp1_lib -lcmp1_system_lib -framework cmp1_framework" not in comp1_info
     assert "-lcmp2_lib -lcmp2_system_lib -framework cmp2_framework" not in comp2_info
@@ -741,3 +743,66 @@ def test_dont_add_skipped_xcconfigs_when_required_by_components():
     # Transitive deps no longer generate their own xcconfig files (data is inlined)
     transitive_files = [f for f in os.listdir(client.current_folder) if 'header_transitive' in f and f.endswith('.xcconfig')]
     assert len(transitive_files) == 0, f"Header transitive files should not be generated: {transitive_files}"
+
+
+@pytest.mark.parametrize("components", [True, False])
+@pytest.mark.parametrize("liba_type, libb_type, traits, headers, libs", [
+    ("shared-library", "shared-library", "", False, False),
+    ("shared-library", "shared-library", ", transitive_headers=True", True, False),
+    ("shared-library", "static-library", ", transitive_libs=True", False, True),
+    ("static-library", "static-library", "", False, True),
+    ("header-library", "static-library", "", True, True),
+    ("header-library", "header-library", "", True, False)])
+def test_xcodedeps_transitive_traits(components, liba_type, libb_type, traits, headers, libs):
+    """ the inlined data of a transitive dependency follows the consumer traits for it, with the
+    same criteria as CMakeConfigDeps
+    """
+    c = TestClient()
+    cpp_info = "self.cpp_info.components['cmp']" if components else "self.cpp_info"
+    libb = textwrap.dedent(f"""
+        from conan import ConanFile
+        class Pkg(ConanFile):
+            name = "libb"
+            version = "0.1"
+            package_type = "{libb_type}"
+            def package_info(self):
+                cpp_info = {cpp_info}
+                cpp_info.includedirs = ["binc"]
+                cpp_info.defines = ["BDEF"]
+                cpp_info.libdirs = ["blibdir"]
+                cpp_info.libs = ["blib"]
+                cpp_info.cflags = ["-bcflag"]
+                cpp_info.cxxflags = ["-bcxxflag"]
+                cpp_info.sharedlinkflags = ["-blinkflag"]
+                cpp_info.system_libs = ["bsystem"]
+                cpp_info.frameworks = ["BFramework"]
+                cpp_info.frameworkdirs = ["bframeworkdir"]
+        """)
+    liba = textwrap.dedent(f"""
+        from conan import ConanFile
+        class Pkg(ConanFile):
+            name = "liba"
+            version = "0.1"
+            package_type = "{liba_type}"
+            def requirements(self):
+                self.requires("libb/0.1"{traits})
+            def package_info(self):
+                cpp_info = {cpp_info}
+                cpp_info.includedirs = ["ainc"]
+                cpp_info.system_libs = ["asystem"]
+                cpp_info.requires = ["libb::{'cmp' if components else 'libb'}"]
+        """)
+    c.save({"libb/conanfile.py": libb, "liba/conanfile.py": liba})
+    c.run("create libb")
+    c.run("create liba")
+    c.run("install --requires=liba/0.1 -g XcodeDeps -s os=Macos -s arch=armv8 -s build_type=Release")
+    name = "cmp" if components else "liba"
+    content = c.load(f"conan_liba_{name}_release_arm64.xcconfig")
+    assert "ainc" in content
+    assert "-lasystem" in content
+    for value in ("binc", "BDEF"):
+        assert (value in content) is headers
+    for value in ("blibdir", "-lblib"):
+        assert (value in content) is libs
+    for value in ("-bcflag", "-bcxxflag", "-blinkflag", "-lbsystem", "BFramework", "bframeworkdir"):
+        assert (value in content) is (headers or libs)
