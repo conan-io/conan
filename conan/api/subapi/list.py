@@ -1,4 +1,5 @@
 import os
+import re
 from typing import Dict
 
 from conan.api.model import PackagesList, MultiPackagesList, ListPattern, Remote
@@ -257,6 +258,29 @@ class ListAPI:
                     pkg_info = packages.get(PkgReference(p.ref, p.package_id))
                     select_bundle.add_pref(p, pkg_info)
         return select_bundle
+
+    def search(self, pattern: ListPattern, remote: Remote) -> PackagesList:
+        """Search for recipes in a remote. If there is no version in the pattern and the name is
+        not found, the error message lists the recipes whose name contains its first word,
+        without the "lib" prefix.
+
+        :parameter ListPattern pattern: Search criteria
+        :parameter Remote remote: Remote to search in
+        """
+        try:
+            return self.select(pattern, remote=remote)
+        except NotFoundException as e:
+            # First word: glfw3 -> glfw, boost-asio -> boost, x264 -> x264
+            word = re.match(r"(?:lib)?([a-z]{2,}|\w{3,})", (pattern.name or "").lower())
+            if word and not pattern.version:
+                query = f"*{word.group(1)}*"
+                similar = _search_recipes(self._api_helpers, query, remote=remote)
+                names = sorted({ref.name for ref in similar})
+                if names:
+                    more = f", ... ({len(names) - 30} more)" if len(names) > 30 else ""
+                    raise NotFoundException(f"{e}. Recipes matching '{query}': "
+                                            f"{', '.join(names[:30])}{more}")
+            raise
 
     def explain_missing_binaries(self, ref, conaninfo, remotes):
         """ (Preview) Explain why a binary is missing in the cache
