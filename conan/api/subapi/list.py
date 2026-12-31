@@ -268,9 +268,7 @@ class ListAPI:
         try:
             return self.select(pattern, remote=remote)
         except NotFoundException as e:
-            # Names shorter than 3 characters would match too many unrelated recipes
             if not pattern.version and len(pattern.name or "") >= 3:
-                # Recipe names are lowercase, but the search in ConanCenter is case-sensitive
                 query = f"*{pattern.name.lower()}*"
                 similar = _search_recipes(self._api_helpers, query, remote=remote)
                 names = sorted({ref.name for ref in similar})
