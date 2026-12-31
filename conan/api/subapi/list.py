@@ -258,6 +258,28 @@ class ListAPI:
                     select_bundle.add_pref(p, pkg_info)
         return select_bundle
 
+    def search(self, pattern: ListPattern, remote: Remote) -> PackagesList:
+        """Search for recipes in a remote. If there is no version in the pattern and the name is
+        not found, the error message lists the recipes whose name contains it.
+
+        :parameter ListPattern pattern: Search criteria
+        :parameter Remote remote: Remote to search in
+        """
+        try:
+            return self.select(pattern, remote=remote)
+        except NotFoundException as e:
+            # Names shorter than 3 characters would match too many unrelated recipes
+            if not pattern.version and len(pattern.name or "") >= 3:
+                # Recipe names are lowercase, but the search in ConanCenter is case-sensitive
+                query = f"*{pattern.name.lower()}*"
+                similar = _search_recipes(self._api_helpers, query, remote=remote)
+                names = sorted({ref.name for ref in similar})
+                if names:
+                    more = f", ... ({len(names) - 30} more)" if len(names) > 30 else ""
+                    raise NotFoundException(f"{e}. Recipes matching '{query}': "
+                                            f"{', '.join(names[:30])}{more}")
+            raise
+
     def explain_missing_binaries(self, ref, conaninfo, remotes):
         """ (Preview) Explain why a binary is missing in the cache
         """

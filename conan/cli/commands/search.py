@@ -28,7 +28,7 @@ def search(conan_api: ConanAPI, parser, *args):
     results = {}
     for remote in remotes:
         try:
-            pkglist = conan_api.list.select(ref_pattern, package_query=None, remote=remote)
+            pkglist = conan_api.list.search(ref_pattern, remote)
         except Exception as e:
             results[remote.name] = {"error": str(e)}
         else:

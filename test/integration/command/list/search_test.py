@@ -252,3 +252,29 @@ def test_no_user_channel_error():
     c.run("search pkg/*@ -r=default")
     assert "pkg/1.0" in c.out
     assert "user/channel" not in c.out
+
+
+@pytest.mark.parametrize("ref, similar", [
+    ("curl", ". Recipes matching '*curl*': curlpp, libcurl"),
+    ("CURL", ". Recipes matching '*curl*': curlpp, libcurl"),
+    ("curl/1.0", ""),
+    ("cu", "")])
+def test_search_similar_names(ref, similar):
+    c = TestClient(default_server_user=True)
+    c.save({"conanfile.py": GenConanfile()})
+    for recipe in ("curlpp", "libcurl", "zlib"):
+        c.run(f"export . --name={recipe} --version=1.0")
+        c.run(f"export . --name={recipe} --version=2.0")
+    c.run("upload * -r=default -c")
+    c.run("remove * -c")
+    c.run(f"search {ref}")
+    assert f"default\n  ERROR: Recipe '{ref}' not found{similar}\n" in c.out
+
+
+def test_search_similar_names_limit():
+    c = TestClient(default_server_user=True)
+    refs = [RecipeReference(f"lib{i:02}", "1.0") for i in range(32)]
+    with patch("conan.api.subapi.list._search_recipes", side_effect=[[], refs]):
+        c.run("search lib")
+    names = ", ".join(f"lib{i:02}" for i in range(30))
+    assert f"Recipe 'lib' not found. Recipes matching '*lib*': {names}, ... (2 more)\n" in c.out
