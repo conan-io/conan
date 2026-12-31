@@ -11,7 +11,7 @@ from conan.test.assets.sources import gen_function_cpp
 from conan.test.utils.scm import create_local_git_repo, git_add_changes_commit, git_create_bare_repo
 from conan.test.utils.test_files import temp_folder
 from conan.test.utils.tools import TestClient
-from conan.internal.util.files import rmdir, save_files, save
+from conan.internal.util.files import load, rmdir, save_files, save
 
 
 @pytest.mark.tool("git")
@@ -138,6 +138,20 @@ class TestGitBasicCapture:
 
         conf_excluded = f'core.scm:excluded+=["other.txt"]'
         save(c.paths.global_conf_path, conf_excluded)
+        c.run("export .")
+        assert "pkg/0.1: DIRTY: False" in c.out
+
+    def test_git_excluded_non_ascii(self):
+        # git quotes and escapes these paths in its output
+        c = TestClient()
+        c.save({"conanfile.py": self.conanfile,
+                "café/файл.txt": ""})
+        c.init_git_repo()
+        c.save({"café/файл.txt": "changed",
+                "日本 new.txt": "new"})
+        c.run("export .")
+        assert "pkg/0.1: DIRTY: True" in c.out
+        save(c.paths.global_conf_path, 'core.scm:excluded=["café/*", "日本 new.txt"]')
         c.run("export .")
         assert "pkg/0.1: DIRTY: False" in c.out
 
@@ -1125,6 +1139,35 @@ class TestGitIncluded:
         c.run("create .")
         assert "SOURCES: ['.gitignore', 'conanfile.py', 'myfile.other', 'sub']!!" in c.out
         assert "SOURCES_SUB: ['otherfile']!!" in c.out
+
+    def test_git_included_non_ascii(self):
+        # git quotes and escapes these paths in its output
+        conanfile = textwrap.dedent("""
+            import os
+            import shutil
+            from conan import ConanFile
+            from conan.tools.scm import Git
+
+            class Pkg(ConanFile):
+                name = "pkg"
+                version = "0.1"
+
+                def export_sources(self):
+                    for i in Git(self).included_files():
+                        dst = os.path.join(self.export_sources_folder, i)
+                        os.makedirs(os.path.dirname(dst), exist_ok=True)
+                        shutil.copy2(i, dst)
+            """)
+
+        c = TestClient()
+        c.save({"conanfile.py": conanfile,
+                "with space.txt": "",
+                "café/файл.txt": "contents"})
+        c.init_git_repo()
+        c.run("export .")
+        export_sources = c.exported_layout().export_sources()
+        assert load(os.path.join(export_sources, "café", "файл.txt")) == "contents"
+        assert os.path.exists(os.path.join(export_sources, "with space.txt"))
 
     def test_git_included_subfolder(self):
         conanfile = textwrap.dedent("""

@@ -1,5 +1,6 @@
 import fnmatch
 import os
+import re
 
 from conan.api.output import Color
 from conan.tools.files import chdir, update_conandata
@@ -7,6 +8,15 @@ from conan.errors import ConanException
 from conan.internal.model.conf import ConfDefinition
 from conan.internal.util.files import mkdir
 from conan.internal.util.runners import check_output_runner
+
+
+def _unquote_paths(line):
+    """ git wraps in double quotes the paths with "unusual" characters, like non-ASCII ones, and
+    escapes them C-style, with the UTF-8 bytes in octal: "caf\\303\\251.txt" """
+    def _unescape(match):
+        path = match.group(1).encode("utf-8").decode("unicode_escape")
+        return path.encode("latin-1").decode("utf-8", errors="surrogateescape")
+    return re.sub(r'"((?:[^"\\]|\\.)*)"', _unescape, line)
 
 
 class Git:
@@ -149,7 +159,7 @@ class Git:
         lines = [line.strip() for line in status.splitlines()]
         # line is of the form STATUS PATH, get the path by splitting
         # (Taking into account that STATUS is one word, PATH might be many)
-        lines = [line.split(maxsplit=1)[1].strip('"') for line in lines if line]
+        lines = [_unquote_paths(line.split(maxsplit=1)[1]) for line in lines if line]
         lines = [line for line in lines if not any(fnmatch.fnmatch(line, p) for p in self._excluded)]
         self._conanfile.output.debug(f"Filtered git status: {lines}")
         return bool(lines)
@@ -267,7 +277,7 @@ class Git:
         :return: List of files.
         """
         files = self.run("ls-files --full-name --others --cached --exclude-standard")
-        files = files.splitlines()
+        files = [_unquote_paths(f) for f in files.splitlines()]
         return files
 
     def coordinates_to_conandata(self, repository=False):
