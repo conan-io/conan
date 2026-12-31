@@ -12,7 +12,8 @@ from conan.internal.util.runners import check_output_runner
 
 def _unquote_paths(line):
     """ git wraps in double quotes the paths with "unusual" characters, like non-ASCII ones, and
-    escapes them C-style, with the UTF-8 bytes in octal: "caf\\303\\251.txt" """
+    escapes them C-style, with the UTF-8 bytes in octal: "caf\\303\\251.txt"
+    The git commands force core.quotePath=true, otherwise non-ASCII paths are not escaped """
     def _unescape(match):
         path = match.group(1).encode("utf-8").decode("unicode_escape")
         return path.encode("latin-1").decode("utf-8", errors="surrogateescape")
@@ -151,7 +152,8 @@ class Git:
         :return: True, if the current folder is dirty. Otherwise, False.
         """
         path = '' if repository else '.'
-        status = self.run(f"status {path} --short --no-branch --untracked-files").strip()
+        status = self.run(f"-c core.quotePath=true status {path} --short --no-branch "
+                          "--untracked-files").strip()
         self._conanfile.output.debug(f"Git status:\n{status}")
         if not self._excluded:
             return bool(status)
@@ -276,7 +278,8 @@ class Git:
 
         :return: List of files.
         """
-        files = self.run("ls-files --full-name --others --cached --exclude-standard")
+        files = self.run("-c core.quotePath=true ls-files --full-name --others --cached "
+                         "--exclude-standard")
         files = [_unquote_paths(f) for f in files.splitlines()]
         return files
 

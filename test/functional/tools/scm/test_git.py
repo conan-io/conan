@@ -155,6 +155,19 @@ class TestGitBasicCapture:
         c.run("export .")
         assert "pkg/0.1: DIRTY: False" in c.out
 
+    def test_git_excluded_quotepath_disabled(self):
+        # U+2028 is a line separator for str.splitlines()
+        c = TestClient()
+        c.save({"conanfile.py": self.conanfile})
+        c.init_git_repo()
+        c.run_command("git config core.quotePath false")
+        c.save({"new\u2028file.txt": ""})
+        c.run("export .")
+        assert "pkg/0.1: DIRTY: True" in c.out
+        save(c.paths.global_conf_path, 'core.scm:excluded=["new*file.txt"]')
+        c.run("export .")
+        assert "pkg/0.1: DIRTY: False" in c.out
+
 
 @pytest.mark.tool("git")
 class TestGitCaptureSCM:
@@ -1168,6 +1181,28 @@ class TestGitIncluded:
         export_sources = c.exported_layout().export_sources()
         assert load(os.path.join(export_sources, "café", "файл.txt")) == "contents"
         assert os.path.exists(os.path.join(export_sources, "with space.txt"))
+
+    def test_git_included_quotepath_disabled(self):
+        # U+2028 is a line separator for str.splitlines()
+        conanfile = textwrap.dedent("""
+            from conan import ConanFile
+            from conan.tools.scm import Git
+
+            class Pkg(ConanFile):
+                name = "pkg"
+                version = "0.1"
+
+                def export(self):
+                    self.output.info(f"INCLUDED: {ascii(Git(self).included_files())}")
+            """)
+
+        c = TestClient()
+        c.save({"conanfile.py": conanfile,
+                "new\u2028file.txt": ""})
+        c.init_git_repo()
+        c.run_command("git config core.quotePath false")
+        c.run("export .")
+        assert r"INCLUDED: ['conanfile.py', 'new\u2028file.txt']" in c.out
 
     def test_git_included_subfolder(self):
         conanfile = textwrap.dedent("""
