@@ -1,4 +1,5 @@
 import os
+import re
 from typing import Dict
 
 from conan.api.model import PackagesList, MultiPackagesList, ListPattern, Remote
@@ -260,7 +261,8 @@ class ListAPI:
 
     def search(self, pattern: ListPattern, remote: Remote) -> PackagesList:
         """Search for recipes in a remote. If there is no version in the pattern and the name is
-        not found, the error message lists the recipes whose name contains it.
+        not found, the error message lists the recipes whose name contains its first word,
+        without the "lib" prefix.
 
         :parameter ListPattern pattern: Search criteria
         :parameter Remote remote: Remote to search in
@@ -268,8 +270,11 @@ class ListAPI:
         try:
             return self.select(pattern, remote=remote)
         except NotFoundException as e:
-            if not pattern.version and len(pattern.name or "") >= 3:
-                query = f"*{pattern.name.lower()}*"
+            # Only the first word: the recipe of "glfw3" is "glfw" and "boost-asio" is in "boost".
+            # Names without a word, like "x264", keep their digits
+            word = re.match(r"(?:lib)?([a-z]{2,}|\w{3,})", (pattern.name or "").lower())
+            if word and not pattern.version:
+                query = f"*{word.group(1)}*"
                 similar = _search_recipes(self._api_helpers, query, remote=remote)
                 names = sorted({ref.name for ref in similar})
                 if names:

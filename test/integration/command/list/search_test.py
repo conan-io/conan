@@ -257,12 +257,17 @@ def test_no_user_channel_error():
 @pytest.mark.parametrize("ref, similar", [
     ("curl", ". Recipes matching '*curl*': curlpp, libcurl"),
     ("CURL", ". Recipes matching '*curl*': curlpp, libcurl"),
+    ("curl4", ". Recipes matching '*curl*': curlpp, libcurl"),
+    ("libcurl-dev", ". Recipes matching '*curl*': curlpp, libcurl"),
+    ("qt6", ". Recipes matching '*qt*': qt"),
+    ("x264", ". Recipes matching '*x264*': libx264"),
+    ("@user", ""),
     ("curl/1.0", ""),
-    ("cu", "")])
+    ("c", "")])
 def test_search_similar_names(ref, similar):
     c = TestClient(default_server_user=True)
     c.save({"conanfile.py": GenConanfile()})
-    for recipe in ("curlpp", "libcurl", "zlib"):
+    for recipe in ("curlpp", "libcurl", "libx264", "qt"):
         c.run(f"export . --name={recipe} --version=1.0")
         c.run(f"export . --name={recipe} --version=2.0")
     c.run("upload * -r=default -c")
