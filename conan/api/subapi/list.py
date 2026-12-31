@@ -270,8 +270,7 @@ class ListAPI:
         try:
             return self.select(pattern, remote=remote)
         except NotFoundException as e:
-            # Only the first word: the recipe of "glfw3" is "glfw" and "boost-asio" is in "boost".
-            # Names without a word, like "x264", keep their digits
+            # First word: glfw3 -> glfw, boost-asio -> boost, x264 -> x264
             word = re.match(r"(?:lib)?([a-z]{2,}|\w{3,})", (pattern.name or "").lower())
             if word and not pattern.version:
                 query = f"*{word.group(1)}*"
