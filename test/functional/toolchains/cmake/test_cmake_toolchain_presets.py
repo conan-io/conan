@@ -311,29 +311,22 @@ def test_cmake_user_presets_load(existing_user_presets):
     the `conan` object exists in the `vendor` field.
     """
     t = TestClient()
-    t.run("new -d name=mylib -d version=1.0 -f cmake_lib")
-    t.run("create . -s:h build_type=Release")
-    t.run("create . -s:h build_type=Debug")
 
     consumer = textwrap.dedent("""
         from conan import ConanFile
         from conan.tools.cmake import cmake_layout
 
         class Consumer(ConanFile):
-
             settings = "build_type", "os", "arch", "compiler"
-            requires = "mylib/1.0"
-            generators = "CMakeToolchain", "CMakeDeps"
+            generators = "CMakeToolchain"
 
             def layout(self):
                 cmake_layout(self)
-
     """)
 
     cmakelist = textwrap.dedent("""
         cmake_minimum_required(VERSION 3.1)
         project(PackageTest NONE)
-        find_package(mylib REQUIRED CONFIG)
         """)
 
     user_presets = None
@@ -575,7 +568,7 @@ class TestEnvironmentInPresets:
         c = _init_client
 
         # do a first conan install with env disabled just to test that the conf works
-        c.run("install . -g CMakeToolchain -g CMakeDeps "
+        c.run("install . -g CMakeToolchain "
               "-c tools.cmake.cmaketoolchain:presets_environment=disabled")
 
         presets_path = os.path.join("build", "Release", "generators", "CMakePresets.json") \
@@ -585,8 +578,8 @@ class TestEnvironmentInPresets:
 
         assert presets["configurePresets"][0].get("env") is None
 
-        c.run("install . -g CMakeToolchain -g CMakeDeps")
-        c.run("install . -g CMakeToolchain -g CMakeDeps -s:h build_type=Debug")
+        c.run("install . -g CMakeToolchain")
+        c.run("install . -g CMakeToolchain -s:h build_type=Debug")
 
         # test that the buildenv is correctly injected to configure and build steps
         # that the runenv is not injected to configure, but it is when running tests
@@ -618,7 +611,7 @@ class TestEnvironmentInPresets:
 
         consumer = textwrap.dedent("""
             from conan import ConanFile
-            from conan.tools.cmake import cmake_layout, CMakeToolchain, CMakeDeps
+            from conan.tools.cmake import cmake_layout, CMakeToolchain
             from conan.tools.env import VirtualBuildEnv, VirtualRunEnv, Environment
 
             class mypkgRecipe(ConanFile):
@@ -645,8 +638,6 @@ class TestEnvironmentInPresets:
                     env = env.vars(self)
                     env.save_script("other_env")
 
-                    deps = CMakeDeps(self)
-                    deps.generate()
                     tc = CMakeToolchain(self)
                     tc.presets_build_environment = buildenv.environment().compose_env(env)
                     tc.presets_run_environment = runenv.environment()
