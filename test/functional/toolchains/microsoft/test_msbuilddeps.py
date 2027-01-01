@@ -901,6 +901,7 @@ def test_build_requires():
             <ProjectGuid>{6F392A05-B151-490C-9505-B2A49720C4D9}</ProjectGuid>
             <Keyword>Win32Proj</Keyword>
             <RootNamespace>MyProject</RootNamespace>
+            <WindowsTargetPlatformVersion>$(WindowsSDKVersion.TrimEnd('\'))</WindowsTargetPlatformVersion>
           </PropertyGroup>
           <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
 

@@ -316,6 +316,7 @@ def test_msys2_and_msbuild():
       <PropertyGroup Label="Globals">
         <ProjectGuid>{B58316C0-C78A-4E9B-AE8F-5D6368CE3840}</ProjectGuid>
         <Keyword>Win32Proj</Keyword>
+        <WindowsTargetPlatformVersion>$(WindowsSDKVersion.TrimEnd('\'))</WindowsTargetPlatformVersion>
       </PropertyGroup>
       <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
       <PropertyGroup>
