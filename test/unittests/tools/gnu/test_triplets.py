@@ -34,6 +34,7 @@ from conan.errors import ConanException
     ["Windows", "x86", "msvc", "i686-unknown-windows"],
     ["Windows", "x86_64", "msvc", "x86_64-unknown-windows"],
     ["Windows", "armv8", "msvc", "aarch64-unknown-windows"],
+    ["Windows", "arm64ec", "msvc", "aarch64-unknown-windows"],
     ["Windows", "x86", "gcc", "i686-w64-mingw32"],
     ["Windows", "x86_64", "gcc", "x86_64-w64-mingw32"],
     ["Darwin", "x86_64", None, "x86_64-apple-darwin"],
@@ -71,7 +72,7 @@ from conan.errors import ConanException
 def test_get_gnu_triplet(os_, arch, compiler, expected):
     info = _get_gnu_triplet(os_, arch, compiler)
     assert info["triplet"] == expected
-    assert info["machine"] == _get_gnu_arch(os_, arch)
+    assert info["machine"] == _get_gnu_arch(os_, arch, compiler)
     assert info["system"] == _get_gnu_os(os_, arch, compiler)
 
 

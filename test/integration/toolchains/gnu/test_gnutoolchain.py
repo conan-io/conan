@@ -677,3 +677,19 @@ def test_gnutoolchain_asflags_sysroot():
     toolchain = client.load("conangnutoolchain.sh")
     assert "ASFLAGS" in toolchain
     assert "--sysroot /my/sysroot" in toolchain
+
+
+@pytest.mark.skipif(platform.system() != "Windows", reason="Requires Windows")
+def test_msvc_arm64ec_ar():
+    """ lib.exe cannot get the ARM64EC machine type from the flags, GnuToolchain adds it to AR """
+    client = TestClient(path_with_spaces=False)
+    client.save({"conanfile.txt": "[generators]\nGnuToolchain"})
+    client.run('install . -s os=Windows -s arch=arm64ec -s compiler=msvc -s compiler.version=194 '
+               '-s compiler.runtime=dynamic '
+               '-c tools.microsoft.msbuild:installation_path=C:/')
+    assert 'set "AR=lib -machine:ARM64EC"' in client.load("conangnutoolchain.bat")
+
+    client.run('install . -s os=Windows -s arch=armv8 -s compiler=msvc -s compiler.version=194 '
+               '-s compiler.runtime=dynamic '
+               '-c tools.microsoft.msbuild:installation_path=C:/')
+    assert 'set "AR=lib"' in client.load("conangnutoolchain.bat")
