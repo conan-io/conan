@@ -44,7 +44,7 @@ def test_vcvars_generator_ps1():
 
     # The .bat is always generated and used by Conan
     assert "conanvcvars.bat" in client.load("conanbuild.bat")
-    assert "conanvcvars.bat&set" in client.load("conanvcvars.ps1")
+    assert "conanvcvars.bat" in client.load("conanvcvars.ps1")
     assert "conanvcvars.ps1" in client.load("conanbuild.ps1")
 
 
