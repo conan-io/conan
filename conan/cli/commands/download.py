@@ -25,6 +25,9 @@ def download(conan_api: ConanAPI, parser, *args):
                              "If revision is not specified, it is assumed latest one.")
     parser.add_argument("--only-recipe", action='store_true', default=False,
                         help='Download only the recipe/s, not the binary packages.')
+    parser.add_argument("--no-source", action='store_true', default=False,
+                        help='Do not download the recipe "exports_sources". They will be '
+                             'retrieved later only if needed, e.g. to build from source.')
     parser.add_argument('-p', '--package-query', default=None, action=OnceArgument,
                         help="Only download packages matching a specific query. e.g: os=Windows AND "
                              "(arch=x86 OR compiler=gcc)")
@@ -57,7 +60,7 @@ def download(conan_api: ConanAPI, parser, *args):
         package_list = conan_api.list.select(ref_pattern, args.package_query, remote)
 
     if package_list:
-        conan_api.download.download_full(package_list, remote, args.metadata)
+        conan_api.download.download_full(package_list, remote, args.metadata, args.no_source)
     else:
         ConanOutput().warning(f"No packages were downloaded because the package list is empty.")
 

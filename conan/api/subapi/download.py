@@ -1,3 +1,4 @@
+import os
 import time
 from multiprocessing.pool import ThreadPool
 from typing import Optional, List
@@ -16,10 +17,14 @@ class DownloadAPI:
         self._conan_api = conan_api
         self._api_helpers = api_helpers
 
-    def recipe(self, ref: RecipeReference, remote: Remote, metadata: Optional[List[str]] = None):
+    def recipe(self, ref: RecipeReference, remote: Remote, metadata: Optional[List[str]] = None,
+               no_source: bool = False):
         """Download the recipe specified in the ref from the remote.
         If the recipe is already in the cache it will be skipped,
-        but the specified metadata will be downloaded."""
+        but the specified metadata will be downloaded.
+
+        :param no_source: If True, the ``exports_sources`` of the recipe will not be downloaded.
+            They will be retrieved later only if necessary (e.g. to build from source)."""
         output = ConanOutput()
         assert ref.revision, f"Reference '{ref}' must have revision"
         try:
@@ -28,6 +33,10 @@ class DownloadAPI:
             pass
         else:
             output.info(f"Skip recipe {ref.repr_notime()} download, already in cache")
+            if not no_source and not os.path.exists(recipe_layout.export_sources()):
+                # The recipe was previously downloaded without its sources, complete it
+                output.info(f"Downloading '{str(ref)}' sources")
+                self._api_helpers.remote_manager.get_recipe_sources(ref, recipe_layout, remote)
             if metadata:
                 self._api_helpers.remote_manager.get_recipe_metadata(
                     ref, remote, metadata, recipe_layout.download_export())
@@ -42,9 +51,10 @@ class DownloadAPI:
             ref.timestamp = server_ref.timestamp
         recipe_layout = self._api_helpers.remote_manager.get_recipe(ref, remote, metadata)
 
-        # Download the sources too, don't be lazy
-        output.info(f"Downloading '{str(ref)}' sources")
-        self._api_helpers.remote_manager.get_recipe_sources(ref, recipe_layout, remote)
+        if not no_source:
+            # Download the sources too, don't be lazy
+            output.info(f"Downloading '{str(ref)}' sources")
+            self._api_helpers.remote_manager.get_recipe_sources(ref, recipe_layout, remote)
         return True
 
     def package(self, pref: PkgReference, remote: Remote, metadata: Optional[List[str]] = None):
@@ -99,12 +109,15 @@ class DownloadAPI:
         self._api_helpers.remote_manager.get_package_metadata(pref, remote, metadata, folder)
 
     def download_full(self, package_list: PackagesList, remote: Remote,
-                      metadata: Optional[List[str]] = None):
+                      metadata: Optional[List[str]] = None, no_source: bool = False):
         """Download the recipes and packages specified in the ``package_list`` from the remote,
-        parallelized based on ``core.download:parallel``"""
+        parallelized based on ``core.download:parallel``
+
+        :param no_source: If True, the ``exports_sources`` of the recipes will not be downloaded.
+        """
         def _download_pkglist(pkglist):
             for ref, packages in pkglist.items():
-                self.recipe(ref, remote, metadata)
+                self.recipe(ref, remote, metadata, no_source)
                 ref_dict = pkglist.recipe_dict(ref)
                 ref_dict.pop("files", None)
                 ref_dict.pop("upload-urls", None)
